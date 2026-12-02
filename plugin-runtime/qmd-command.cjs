@@ -3679,6 +3679,19 @@ CREATE TABLE IF NOT EXISTS index_state (
         sql: `
 ALTER TABLE candidates ADD COLUMN origin_json TEXT;
     `.trim()
+      },
+      {
+        // Empty by default. Provisioning/enrollment is separate operator work.
+        // Authority for the legacy admission guard only. The source-governance
+        // context is not yet loaded from or bound to this record.
+        version: 12,
+        name: "add_source_classification_authority",
+        sql: `
+CREATE TABLE source_classification_authority (
+  singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+  registry_json TEXT NOT NULL
+);
+    `.trim()
       }
     ];
   }
@@ -25551,7 +25564,7 @@ var require_from_json_schema = __commonJS({
     var _checks = __importStar(require_checks2());
     var _iso = __importStar(require_iso());
     var _schemas = __importStar(require_schemas2());
-    var z16 = {
+    var z18 = {
       ..._schemas,
       ..._checks,
       iso: _iso
@@ -25665,7 +25678,7 @@ var require_from_json_schema = __commonJS({
       throw new Error(`Reference not found: ${ref}`);
     }
     function checkObjectGuards(objectSchema, guards) {
-      const guard = z16.transform((value) => value).check((payload) => {
+      const guard = z18.transform((value) => value).check((payload) => {
         const value = payload.value;
         if (typeof value !== "object" || value === null || Array.isArray(value))
           return;
@@ -25794,7 +25807,7 @@ var require_from_json_schema = __commonJS({
       return n === 1 ? "element" : "elements";
     }
     function checkArrayGuards(arraySchema, guards) {
-      const guard = z16.transform((value) => value).check((payload) => {
+      const guard = z18.transform((value) => value).check((payload) => {
         const items = payload.value;
         if (!Array.isArray(items))
           return;
@@ -25851,7 +25864,7 @@ var require_from_json_schema = __commonJS({
         return void 0;
       }
       if (restSchema === void 0 || restSchema === true) {
-        return z16.any();
+        return z18.any();
       }
       return convertSchema(restSchema, ctx);
     }
@@ -25859,7 +25872,7 @@ var require_from_json_schema = __commonJS({
     function convertBaseSchema(schema, ctx) {
       if (schema.not !== void 0) {
         if (typeof schema.not === "object" && Object.keys(schema.not).length === 0) {
-          return z16.never();
+          return z18.never();
         }
         throw new Error("not is not supported in Zod (except { not: {} } for never)");
       }
@@ -25881,7 +25894,7 @@ var require_from_json_schema = __commonJS({
           return ctx.refs.get(refPath);
         }
         if (ctx.processing.has(refPath)) {
-          return z16.lazy(() => {
+          return z18.lazy(() => {
             if (!ctx.refs.has(refPath)) {
               throw new Error(`Circular reference not resolved: ${refPath}`);
             }
@@ -25898,25 +25911,25 @@ var require_from_json_schema = __commonJS({
       if (schema.enum !== void 0) {
         const enumValues = schema.enum;
         if (ctx.version === "openapi-3.0" && schema.nullable === true && enumValues.length === 1 && enumValues[0] === null) {
-          return z16.null();
+          return z18.null();
         }
         if (enumValues.length === 0) {
-          return z16.never();
+          return z18.never();
         }
         if (enumValues.length === 1) {
-          return z16.literal(enumValues[0]);
+          return z18.literal(enumValues[0]);
         }
         if (enumValues.every((v) => typeof v === "string")) {
-          return z16.enum(enumValues);
+          return z18.enum(enumValues);
         }
-        const literalSchemas = enumValues.map((v) => z16.literal(v));
+        const literalSchemas = enumValues.map((v) => z18.literal(v));
         if (literalSchemas.length < 2) {
           return literalSchemas[0];
         }
-        return z16.union([literalSchemas[0], literalSchemas[1], ...literalSchemas.slice(2)]);
+        return z18.union([literalSchemas[0], literalSchemas[1], ...literalSchemas.slice(2)]);
       }
       if (schema.const !== void 0) {
-        return z16.literal(schema.const);
+        return z18.literal(schema.const);
       }
       const type = schema.type;
       if (Array.isArray(type)) {
@@ -25925,74 +25938,74 @@ var require_from_json_schema = __commonJS({
           return convertBaseSchema(typeSchema, ctx);
         });
         if (typeSchemas.length === 0) {
-          return z16.never();
+          return z18.never();
         }
         if (typeSchemas.length === 1) {
           return typeSchemas[0];
         }
-        return z16.union(typeSchemas);
+        return z18.union(typeSchemas);
       }
       if (!type) {
-        return z16.any();
+        return z18.any();
       }
       let zodSchema;
       switch (type) {
         case "string": {
-          let stringSchema = z16.string();
+          let stringSchema = z18.string();
           if (schema.format) {
             const format = schema.format;
             if (format === "email") {
-              stringSchema = stringSchema.check(z16.email());
+              stringSchema = stringSchema.check(z18.email());
             } else if (format === "uri" || format === "uri-reference") {
-              stringSchema = stringSchema.check(z16.url());
+              stringSchema = stringSchema.check(z18.url());
             } else if (format === "uuid" || format === "guid") {
-              stringSchema = stringSchema.check(z16.uuid());
+              stringSchema = stringSchema.check(z18.uuid());
             } else if (format === "date-time") {
-              stringSchema = stringSchema.check(z16.iso.datetime({ offset: true }));
+              stringSchema = stringSchema.check(z18.iso.datetime({ offset: true }));
             } else if (format === "date") {
-              stringSchema = stringSchema.check(z16.iso.date());
+              stringSchema = stringSchema.check(z18.iso.date());
             } else if (format === "time") {
-              stringSchema = stringSchema.check(z16.regex(fullTime));
+              stringSchema = stringSchema.check(z18.regex(fullTime));
             } else if (format === "duration") {
-              stringSchema = stringSchema.check(z16.iso.duration());
+              stringSchema = stringSchema.check(z18.iso.duration());
             } else if (format === "hostname") {
-              stringSchema = stringSchema.check(z16.hostname());
+              stringSchema = stringSchema.check(z18.hostname());
             } else if (format === "ipv4") {
-              stringSchema = stringSchema.check(z16.ipv4());
+              stringSchema = stringSchema.check(z18.ipv4());
             } else if (format === "ipv6") {
-              stringSchema = stringSchema.check(z16.ipv6());
+              stringSchema = stringSchema.check(z18.ipv6());
             } else if (format === "mac") {
-              stringSchema = stringSchema.check(z16.mac());
+              stringSchema = stringSchema.check(z18.mac());
             } else if (format === "cidr") {
-              stringSchema = stringSchema.check(z16.cidrv4());
+              stringSchema = stringSchema.check(z18.cidrv4());
             } else if (format === "cidr-v6") {
-              stringSchema = stringSchema.check(z16.cidrv6());
+              stringSchema = stringSchema.check(z18.cidrv6());
             } else if (format === "base64") {
-              stringSchema = stringSchema.check(z16.base64());
+              stringSchema = stringSchema.check(z18.base64());
             } else if (format === "base64url") {
-              stringSchema = stringSchema.check(z16.base64url());
+              stringSchema = stringSchema.check(z18.base64url());
             } else if (format === "e164") {
-              stringSchema = stringSchema.check(z16.e164());
+              stringSchema = stringSchema.check(z18.e164());
             } else if (format === "credit_card") {
-              stringSchema = stringSchema.check(z16.creditCard());
+              stringSchema = stringSchema.check(z18.creditCard());
             } else if (format === "iban") {
-              stringSchema = stringSchema.check(z16.iban());
+              stringSchema = stringSchema.check(z18.iban());
             } else if (format === "jwt") {
-              stringSchema = stringSchema.check(z16.jwt());
+              stringSchema = stringSchema.check(z18.jwt());
             } else if (format === "emoji") {
-              stringSchema = stringSchema.check(z16.emoji());
+              stringSchema = stringSchema.check(z18.emoji());
             } else if (format === "nanoid") {
-              stringSchema = stringSchema.check(z16.nanoid());
+              stringSchema = stringSchema.check(z18.nanoid());
             } else if (format === "cuid") {
-              stringSchema = stringSchema.check(z16.cuid());
+              stringSchema = stringSchema.check(z18.cuid());
             } else if (format === "cuid2") {
-              stringSchema = stringSchema.check(z16.cuid2());
+              stringSchema = stringSchema.check(z18.cuid2());
             } else if (format === "ulid") {
-              stringSchema = stringSchema.check(z16.ulid());
+              stringSchema = stringSchema.check(z18.ulid());
             } else if (format === "xid") {
-              stringSchema = stringSchema.check(z16.xid());
+              stringSchema = stringSchema.check(z18.xid());
             } else if (format === "ksuid") {
-              stringSchema = stringSchema.check(z16.ksuid());
+              stringSchema = stringSchema.check(z18.ksuid());
             }
           }
           if (typeof schema.minLength === "number") {
@@ -26009,7 +26022,7 @@ var require_from_json_schema = __commonJS({
         }
         case "number":
         case "integer": {
-          let numberSchema = type === "integer" ? z16.number().int() : z16.number();
+          let numberSchema = type === "integer" ? z18.number().int() : z18.number();
           if (typeof schema.minimum === "number" && schema.exclusiveMinimum !== true) {
             numberSchema = numberSchema.min(schema.minimum);
           }
@@ -26033,11 +26046,11 @@ var require_from_json_schema = __commonJS({
           break;
         }
         case "boolean": {
-          zodSchema = z16.boolean();
+          zodSchema = z18.boolean();
           break;
         }
         case "null": {
-          zodSchema = z16.null();
+          zodSchema = z18.null();
           break;
         }
         case "object": {
@@ -26055,22 +26068,22 @@ var require_from_json_schema = __commonJS({
             const looseRecords = [];
             for (const pattern of patternKeys) {
               const patternValue = convertSchema(patternProps[pattern], ctx);
-              const keySchema = z16.string().regex(new RegExp(pattern));
-              looseRecords.push(z16.looseRecord(keySchema, patternValue));
+              const keySchema = z18.string().regex(new RegExp(pattern));
+              looseRecords.push(z18.looseRecord(keySchema, patternValue));
             }
             const schemasToIntersect = [];
             if (Object.keys(shape).length > 0) {
-              schemasToIntersect.push(z16.object(shape).passthrough());
+              schemasToIntersect.push(z18.object(shape).passthrough());
             }
             schemasToIntersect.push(...looseRecords);
             if (schemasToIntersect.length === 0) {
-              zodSchema = z16.object({}).passthrough();
+              zodSchema = z18.object({}).passthrough();
             } else if (schemasToIntersect.length === 1) {
               zodSchema = schemasToIntersect[0];
             } else {
-              let result = z16.intersection(schemasToIntersect[0], schemasToIntersect[1]);
+              let result = z18.intersection(schemasToIntersect[0], schemasToIntersect[1]);
               for (let i = 2; i < schemasToIntersect.length; i++) {
-                result = z16.intersection(result, schemasToIntersect[i]);
+                result = z18.intersection(result, schemasToIntersect[i]);
               }
               zodSchema = result;
             }
@@ -26100,7 +26113,7 @@ var require_from_json_schema = __commonJS({
               });
             }
           } else {
-            const objectSchema = z16.object(shape);
+            const objectSchema = z18.object(shape);
             if (schema.additionalProperties === false) {
               zodSchema = objectSchema.strict();
             } else if (additionalSchema) {
@@ -26130,30 +26143,30 @@ var require_from_json_schema = __commonJS({
             const tupleItems = prefixItems.map((item) => convertSchema(item, ctx));
             const positionalItems = applyMinItems(tupleItems, minItems);
             const rest = !Array.isArray(items) ? getTupleRest(items, ctx) : void 0;
-            const tupleSchema = z16.tuple(positionalItems);
+            const tupleSchema = z18.tuple(positionalItems);
             zodSchema = rest ? tupleSchema.rest(rest) : tupleSchema;
             if (typeof schema.minItems === "number") {
-              zodSchema = zodSchema.check(z16.minLength(schema.minItems));
+              zodSchema = zodSchema.check(z18.minLength(schema.minItems));
             }
             if (typeof schema.maxItems === "number") {
-              zodSchema = zodSchema.check(z16.maxLength(schema.maxItems));
+              zodSchema = zodSchema.check(z18.maxLength(schema.maxItems));
             }
           } else if (Array.isArray(items)) {
             const minItems = typeof schema.minItems === "number" ? schema.minItems : 0;
             const tupleItems = items.map((item) => convertSchema(item, ctx));
             const positionalItems = applyMinItems(tupleItems, minItems);
             const rest = getTupleRest(schema.additionalItems, ctx);
-            const tupleSchema = z16.tuple(positionalItems);
+            const tupleSchema = z18.tuple(positionalItems);
             zodSchema = rest ? tupleSchema.rest(rest) : tupleSchema;
             if (typeof schema.minItems === "number") {
-              zodSchema = zodSchema.check(z16.minLength(schema.minItems));
+              zodSchema = zodSchema.check(z18.minLength(schema.minItems));
             }
             if (typeof schema.maxItems === "number") {
-              zodSchema = zodSchema.check(z16.maxLength(schema.maxItems));
+              zodSchema = zodSchema.check(z18.maxLength(schema.maxItems));
             }
           } else if (items !== void 0) {
             const element = convertSchema(items, ctx);
-            let arraySchema = z16.array(element);
+            let arraySchema = z18.array(element);
             if (typeof schema.minItems === "number") {
               arraySchema = arraySchema.min(schema.minItems);
             }
@@ -26162,7 +26175,7 @@ var require_from_json_schema = __commonJS({
             }
             zodSchema = arraySchema;
           } else {
-            zodSchema = z16.array(z16.any());
+            zodSchema = z18.array(z18.any());
           }
           if (schema.uniqueItems === true || schema.contains !== void 0) {
             zodSchema = checkArrayGuards(zodSchema, {
@@ -26181,37 +26194,37 @@ var require_from_json_schema = __commonJS({
     }
     function convertSchema(schema, ctx) {
       if (typeof schema === "boolean") {
-        return schema ? z16.any() : z16.never();
+        return schema ? z18.any() : z18.never();
       }
       let baseSchema = convertBaseSchema(schema, ctx);
       const hasExplicitType = schema.type || schema.enum !== void 0 || schema.const !== void 0;
       if (schema.anyOf && Array.isArray(schema.anyOf)) {
         const options = schema.anyOf.map((s) => convertSchema(s, ctx));
-        const anyOfUnion = z16.union(options);
-        baseSchema = hasExplicitType ? z16.intersection(baseSchema, anyOfUnion) : anyOfUnion;
+        const anyOfUnion = z18.union(options);
+        baseSchema = hasExplicitType ? z18.intersection(baseSchema, anyOfUnion) : anyOfUnion;
       }
       if (schema.oneOf && Array.isArray(schema.oneOf)) {
         const options = schema.oneOf.map((s) => convertSchema(s, ctx));
-        const oneOfUnion = z16.xor(options);
-        baseSchema = hasExplicitType ? z16.intersection(baseSchema, oneOfUnion) : oneOfUnion;
+        const oneOfUnion = z18.xor(options);
+        baseSchema = hasExplicitType ? z18.intersection(baseSchema, oneOfUnion) : oneOfUnion;
       }
       if (schema.allOf && Array.isArray(schema.allOf)) {
         if (schema.allOf.length === 0) {
-          baseSchema = hasExplicitType ? baseSchema : z16.any();
+          baseSchema = hasExplicitType ? baseSchema : z18.any();
         } else {
           let result = hasExplicitType ? baseSchema : convertSchema(schema.allOf[0], ctx);
           const startIdx = hasExplicitType ? 0 : 1;
           for (let i = startIdx; i < schema.allOf.length; i++) {
-            result = z16.intersection(result, convertSchema(schema.allOf[i], ctx));
+            result = z18.intersection(result, convertSchema(schema.allOf[i], ctx));
           }
           baseSchema = result;
         }
       }
       if (schema.nullable === true && ctx.version === "openapi-3.0") {
-        baseSchema = z16.nullable(baseSchema);
+        baseSchema = z18.nullable(baseSchema);
       }
       if (schema.readOnly === true) {
-        baseSchema = z16.readonly(baseSchema);
+        baseSchema = z18.readonly(baseSchema);
       }
       if (schema.default !== void 0) {
         baseSchema = baseSchema.default(schema.default);
@@ -26262,7 +26275,7 @@ var require_from_json_schema = __commonJS({
     }
     function fromJSONSchema(schema, params) {
       if (typeof schema === "boolean") {
-        return schema ? z16.any() : z16.never();
+        return schema ? z18.any() : z18.never();
       }
       let normalized;
       try {
@@ -26931,9 +26944,9 @@ var require_zod = __commonJS({
     };
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.default = exports2.z = void 0;
-    var z16 = __importStar(require_external());
-    exports2.z = z16;
-    exports2.default = z16;
+    var z18 = __importStar(require_external());
+    exports2.z = z18;
+    exports2.default = z18;
     __exportStar(require_external(), exports2);
     (function() {
       var keys = Object.getOwnPropertyNames(exports2);
@@ -27046,7 +27059,7 @@ var init_enums = __esm({
       // the memory's id, or the candidate's id for the candidate-copy receipt.
       "redacted",
       // Human-escalation HOLD (Epic K bead K6, decision `000-docs/053-AT-DECR`,
-      // reusing the 014-AT-DECR recommend / pipeline-owns split). Three receipts,
+      // reusing the 014-AT-DECR recommend / pipeline-owns split). Receipts,
       // all with `memoryId` = the CANDIDATE's id:
       //   - `held`             — a deterministic rule outcome put the candidate on
       //                          hold. `details` carries the triggers, the declared
@@ -27061,7 +27074,9 @@ var init_enums = __esm({
       // The `action` column has no CHECK constraint, so these need no migration.
       "held",
       "hold_recommended",
-      "hold_resolved"
+      "hold_resolved",
+      // Escalation intent/outcome; metadata only, never notification body or title.
+      "hold_escalated"
     ]);
     ProposerRole = import_zod.z.enum(["admin", "member"]);
     Audience = import_zod.z.enum(["tenant", "admins", "owner"]);
@@ -27141,24 +27156,40 @@ var init_common = __esm({
   }
 });
 
+// ../bobs-big-brain-registrar/packages/schema/dist/source-evidence-boundary.js
+var import_zod3, UnsupportedSourceEvidenceFields;
+var init_source_evidence_boundary = __esm({
+  "../bobs-big-brain-registrar/packages/schema/dist/source-evidence-boundary.js"() {
+    "use strict";
+    import_zod3 = __toESM(require_zod(), 1);
+    UnsupportedSourceEvidenceFields = {
+      sourceEvidence: import_zod3.z.never().optional(),
+      sourceAssertion: import_zod3.z.never().optional(),
+      sourceClassification: import_zod3.z.never().optional(),
+      assertion: import_zod3.z.never().optional()
+    };
+  }
+});
+
 // ../bobs-big-brain-registrar/packages/schema/dist/memory-candidate.js
-var import_zod3, PrePolicyFlags, MEMORY_CANDIDATE_SCHEMA_VERSION, OriginChannel, CandidateOrigin, MemoryCandidate;
+var import_zod4, PrePolicyFlags, MEMORY_CANDIDATE_SCHEMA_VERSION, OriginChannel, CandidateOrigin, MemoryCandidate;
 var init_memory_candidate = __esm({
   "../bobs-big-brain-registrar/packages/schema/dist/memory-candidate.js"() {
     "use strict";
-    import_zod3 = __toESM(require_zod(), 1);
+    init_source_evidence_boundary();
+    import_zod4 = __toESM(require_zod(), 1);
     init_enums();
     init_common();
-    PrePolicyFlags = import_zod3.z.object({
-      potentialSecret: import_zod3.z.boolean().default(false),
-      lowConfidence: import_zod3.z.boolean().default(false),
-      duplicateSuspect: import_zod3.z.boolean().default(false)
+    PrePolicyFlags = import_zod4.z.object({
+      potentialSecret: import_zod4.z.boolean().default(false),
+      lowConfidence: import_zod4.z.boolean().default(false),
+      duplicateSuspect: import_zod4.z.boolean().default(false)
     });
     MEMORY_CANDIDATE_SCHEMA_VERSION = "1";
-    OriginChannel = import_zod3.z.string().regex(/^[a-z0-9][a-z0-9-]*$/).max(64);
-    CandidateOrigin = import_zod3.z.object({
+    OriginChannel = import_zod4.z.string().regex(/^[a-z0-9][a-z0-9-]*$/).max(64);
+    CandidateOrigin = import_zod4.z.object({
       /** HMAC-SHA256 of (id, tenantId, capturedAt) under the installation secret — lowercase hex. */
-      tokenHmac: import_zod3.z.string().regex(/^[0-9a-f]{64}$/),
+      tokenHmac: import_zod4.z.string().regex(/^[0-9a-f]{64}$/),
       /** Which capture surface minted this (e.g. `local-mcp`, `team-mcp`). Self-asserted in local mode (H4). */
       channel: OriginChannel,
       /** When the token was minted (ISO-8601). Informational; the HMAC binds `capturedAt`, not this. */
@@ -27167,8 +27198,9 @@ var init_memory_candidate = __esm({
       message: "origin.channel 'unattested' is reserved receipt vocabulary for candidates without an origin \u2014 a client cannot claim it",
       path: ["channel"]
     });
-    MemoryCandidate = import_zod3.z.object({
-      schemaVersion: import_zod3.z.literal(MEMORY_CANDIDATE_SCHEMA_VERSION).default(MEMORY_CANDIDATE_SCHEMA_VERSION),
+    MemoryCandidate = import_zod4.z.object({
+      ...UnsupportedSourceEvidenceFields,
+      schemaVersion: import_zod4.z.literal(MEMORY_CANDIDATE_SCHEMA_VERSION).default(MEMORY_CANDIDATE_SCHEMA_VERSION),
       id: Uuid,
       status: CandidateStatus,
       source: MemorySource,
@@ -27195,26 +27227,26 @@ var init_memory_candidate = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/curated-memory.js
-var import_zod4, PolicyEvaluation, SupersessionLink, CuratedMemory;
+var import_zod5, PolicyEvaluation, SupersessionLink, CuratedMemory;
 var init_curated_memory = __esm({
   "../bobs-big-brain-registrar/packages/schema/dist/curated-memory.js"() {
     "use strict";
-    import_zod4 = __toESM(require_zod(), 1);
+    import_zod5 = __toESM(require_zod(), 1);
     init_enums();
     init_common();
-    PolicyEvaluation = import_zod4.z.object({
+    PolicyEvaluation = import_zod5.z.object({
       policyId: Uuid,
       ruleId: NonEmptyString,
-      result: import_zod4.z.enum(["pass", "fail", "flag"]),
-      reason: import_zod4.z.string().optional(),
+      result: import_zod5.z.enum(["pass", "fail", "flag"]),
+      reason: import_zod5.z.string().optional(),
       evaluatedAt: IsoDatetime
     });
-    SupersessionLink = import_zod4.z.object({
+    SupersessionLink = import_zod5.z.object({
       supersededBy: Uuid,
       reason: NonEmptyString,
       linkedAt: IsoDatetime
     });
-    CuratedMemory = import_zod4.z.object({
+    CuratedMemory = import_zod5.z.object({
       id: Uuid,
       candidateId: Uuid,
       source: MemorySource,
@@ -27228,12 +27260,12 @@ var init_curated_memory = __esm({
       metadata: ContentMetadata.default({ filePaths: [], tags: [] }),
       lifecycle: MemoryLifecycleState,
       contentHash: Sha256Hash,
-      policyEvaluations: import_zod4.z.array(PolicyEvaluation).default([]),
+      policyEvaluations: import_zod5.z.array(PolicyEvaluation).default([]),
       supersession: SupersessionLink.optional(),
       promotedAt: IsoDatetime,
       promotedBy: Author,
       updatedAt: IsoDatetime,
-      version: import_zod4.z.number().int().positive().default(1)
+      version: import_zod5.z.number().int().positive().default(1)
     }).refine((data) => {
       if (data.lifecycle === "superseded") {
         return data.supersession !== void 0;
@@ -27247,126 +27279,144 @@ var init_curated_memory = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/governance-policy.js
-var import_zod5, PolicyRule, GovernancePolicy;
+var import_zod6, PolicyRule, GovernancePolicy;
 var init_governance_policy = __esm({
   "../bobs-big-brain-registrar/packages/schema/dist/governance-policy.js"() {
     "use strict";
-    import_zod5 = __toESM(require_zod(), 1);
+    import_zod6 = __toESM(require_zod(), 1);
     init_enums();
     init_common();
-    PolicyRule = import_zod5.z.object({
+    PolicyRule = import_zod6.z.object({
       id: NonEmptyString,
       type: PolicyRuleType,
       action: PolicyRuleAction,
-      enabled: import_zod5.z.boolean().default(true),
-      priority: import_zod5.z.number().int().min(0).default(0),
-      parameters: import_zod5.z.record(import_zod5.z.string(), import_zod5.z.unknown()).default({}),
-      description: import_zod5.z.string().optional()
+      enabled: import_zod6.z.boolean().default(true),
+      priority: import_zod6.z.number().int().min(0).default(0),
+      parameters: import_zod6.z.record(import_zod6.z.string(), import_zod6.z.unknown()).default({}),
+      description: import_zod6.z.string().optional()
     });
-    GovernancePolicy = import_zod5.z.object({
+    GovernancePolicy = import_zod6.z.object({
       id: Uuid,
       name: NonEmptyString,
       tenantId: TenantId,
-      rules: import_zod5.z.array(PolicyRule).min(1),
-      enabled: import_zod5.z.boolean().default(true),
-      version: import_zod5.z.number().int().positive().default(1),
+      rules: import_zod6.z.array(PolicyRule).min(1),
+      enabled: import_zod6.z.boolean().default(true),
+      version: import_zod6.z.number().int().positive().default(1),
       createdAt: IsoDatetime,
       updatedAt: IsoDatetime
     });
   }
 });
 
+// ../bobs-big-brain-registrar/packages/schema/dist/contradiction-references.js
+var import_zod7, ContradictionReferences;
+var init_contradiction_references = __esm({
+  "../bobs-big-brain-registrar/packages/schema/dist/contradiction-references.js"() {
+    "use strict";
+    import_zod7 = __toESM(require_zod(), 1);
+    init_common();
+    ContradictionReferences = import_zod7.z.discriminatedUnion("status", [
+      import_zod7.z.object({
+        status: import_zod7.z.literal("available"),
+        references: import_zod7.z.array(import_zod7.z.object({ memoryId: Uuid, title: NonEmptyString }).strict()).refine((rows) => new Set(rows.map((row) => row.memoryId.toLowerCase())).size === rows.length, "Duplicate memory reference")
+      }).strict(),
+      import_zod7.z.object({ status: import_zod7.z.literal("unavailable") }).strict()
+    ]);
+  }
+});
+
 // ../bobs-big-brain-registrar/packages/schema/dist/search.js
-var import_zod6, Pagination, SearchQuery, SearchHit, SearchResult;
+var import_zod8, Pagination, SearchQuery, SearchHit, SearchResult;
 var init_search = __esm({
   "../bobs-big-brain-registrar/packages/schema/dist/search.js"() {
     "use strict";
-    import_zod6 = __toESM(require_zod(), 1);
+    import_zod8 = __toESM(require_zod(), 1);
     init_enums();
     init_common();
-    Pagination = import_zod6.z.object({
-      page: import_zod6.z.number().int().min(1).default(1),
-      pageSize: import_zod6.z.number().int().min(1).max(100).default(20)
+    init_contradiction_references();
+    Pagination = import_zod8.z.object({
+      page: import_zod8.z.number().int().min(1).default(1),
+      pageSize: import_zod8.z.number().int().min(1).max(100).default(20)
     });
-    SearchQuery = import_zod6.z.object({
+    SearchQuery = import_zod8.z.object({
       query: NonEmptyString,
       scope: SearchScope,
       tenantId: TenantId.optional(),
-      categories: import_zod6.z.array(MemoryCategory).optional(),
+      categories: import_zod8.z.array(MemoryCategory).optional(),
       dateFrom: IsoDatetime.optional(),
       dateTo: IsoDatetime.optional(),
       pagination: Pagination.default({ page: 1, pageSize: 20 })
     });
-    SearchHit = import_zod6.z.object({
+    SearchHit = import_zod8.z.object({
       /**
-       * UUID of the governed memory this hit resolves to. Present on the SQLite
-       * metadata path; absent on the qmd retrieval path, where a hit is anchored
-       * by its `citation` (qmd:// URI) rather than a store row.
+       * UUID of the governed memory this hit resolves to. Current API search
+       * supplies it on both SQLite and qmd paths. Optional for older consumers.
        */
       memoryId: Uuid.optional(),
       title: NonEmptyString,
-      snippet: import_zod6.z.string(),
-      score: import_zod6.z.number().min(0).max(1),
-      /** Governed memory category. Absent on qmd hits, which carry `collection`. */
+      snippet: import_zod8.z.string(),
+      score: import_zod8.z.number().min(0).max(1),
+      /** Current governed memory category. Optional for older consumers. */
       category: MemoryCategory.optional(),
       /**
-       * The tamper-evident citation for this hit — a `qmd://<collection>/<file>`
-       * URI emitted by qmd. This is the wedge: every retrieved answer is anchored
-       * to a verifiable source, not just recalled. Present on the qmd path.
+       * Current governed memory locator, `qmd://<collection>/<uuid>.md`, on the
+       * qmd path. It does not attest export/index freshness or authenticate content.
        */
-      citation: import_zod6.z.string().optional(),
+      citation: import_zod8.z.string().optional(),
       /** qmd collection the hit came from (e.g. `kb-curated`). Present on the qmd path. */
-      collection: import_zod6.z.string().optional(),
-      highlightedContent: import_zod6.z.string().optional(),
-      matchedAt: IsoDatetime
+      collection: import_zod8.z.string().optional(),
+      highlightedContent: import_zod8.z.string().optional(),
+      matchedAt: IsoDatetime,
+      /** Missing/unavailable is not evidence of zero conflicts. Counts are visible references only. */
+      contradictions: ContradictionReferences.optional()
     });
-    SearchResult = import_zod6.z.object({
-      hits: import_zod6.z.array(SearchHit),
-      totalCount: import_zod6.z.number().int().min(0),
+    SearchResult = import_zod8.z.object({
+      hits: import_zod8.z.array(SearchHit),
+      totalCount: import_zod8.z.number().int().min(0),
       query: NonEmptyString,
       scope: SearchScope,
-      page: import_zod6.z.number().int().min(1),
-      pageSize: import_zod6.z.number().int().min(1),
-      hasMore: import_zod6.z.boolean()
+      page: import_zod8.z.number().int().min(1),
+      pageSize: import_zod8.z.number().int().min(1),
+      hasMore: import_zod8.z.boolean()
     });
   }
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/audit-event.js
-var import_zod7, AuditEvent;
+var import_zod9, AuditEvent;
 var init_audit_event = __esm({
   "../bobs-big-brain-registrar/packages/schema/dist/audit-event.js"() {
     "use strict";
-    import_zod7 = __toESM(require_zod(), 1);
+    import_zod9 = __toESM(require_zod(), 1);
     init_enums();
     init_common();
-    AuditEvent = import_zod7.z.object({
+    AuditEvent = import_zod9.z.object({
       id: Uuid,
       action: AuditAction,
       memoryId: Uuid,
       tenantId: TenantId,
       actor: Author,
       reason: NonEmptyString.optional(),
-      details: import_zod7.z.record(import_zod7.z.string(), import_zod7.z.unknown()).default({}),
+      details: import_zod9.z.record(import_zod9.z.string(), import_zod9.z.unknown()).default({}),
       timestamp: IsoDatetime
     });
   }
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/lifecycle.js
-var import_zod8, TransitionRequest, RecategorizeRequest;
+var import_zod10, TransitionRequest, RecategorizeRequest;
 var init_lifecycle = __esm({
   "../bobs-big-brain-registrar/packages/schema/dist/lifecycle.js"() {
     "use strict";
     init_enums();
     init_common();
-    import_zod8 = __toESM(require_zod(), 1);
-    TransitionRequest = import_zod8.z.object({
+    import_zod10 = __toESM(require_zod(), 1);
+    TransitionRequest = import_zod10.z.object({
       reason: NonEmptyString,
       actor: Author,
       supersededBy: Uuid.optional()
     });
-    RecategorizeRequest = import_zod8.z.object({
+    RecategorizeRequest = import_zod10.z.object({
       category: MemoryCategory,
       reason: NonEmptyString,
       actor: Author
@@ -27386,6 +27436,8 @@ var init_dist2 = __esm({
     init_search();
     init_audit_event();
     init_lifecycle();
+    init_contradiction_references();
+    init_source_evidence_boundary();
   }
 });
 
@@ -27399,83 +27451,83 @@ var init_enum_membership = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/candidate-repository.js
-var import_zod9, CandidateRowSchema;
+var import_zod11, CandidateRowSchema;
 var init_candidate_repository = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/repositories/candidate-repository.js"() {
     "use strict";
-    import_zod9 = __toESM(require_zod(), 1);
+    import_zod11 = __toESM(require_zod(), 1);
     init_dist2();
     init_dist();
     init_enum_membership();
-    CandidateRowSchema = import_zod9.z.object({
-      id: import_zod9.z.string(),
-      status: import_zod9.z.string(),
-      source: import_zod9.z.string(),
-      content: import_zod9.z.string(),
-      title: import_zod9.z.string(),
-      category: import_zod9.z.string(),
-      trust_level: import_zod9.z.string(),
-      author_json: import_zod9.z.string(),
-      tenant_id: import_zod9.z.string(),
-      metadata_json: import_zod9.z.string(),
-      pre_policy_flags_json: import_zod9.z.string(),
-      content_hash: import_zod9.z.string(),
-      captured_at: import_zod9.z.string(),
-      created_at: import_zod9.z.string(),
+    CandidateRowSchema = import_zod11.z.object({
+      id: import_zod11.z.string(),
+      status: import_zod11.z.string(),
+      source: import_zod11.z.string(),
+      content: import_zod11.z.string(),
+      title: import_zod11.z.string(),
+      category: import_zod11.z.string(),
+      trust_level: import_zod11.z.string(),
+      author_json: import_zod11.z.string(),
+      tenant_id: import_zod11.z.string(),
+      metadata_json: import_zod11.z.string(),
+      pre_policy_flags_json: import_zod11.z.string(),
+      content_hash: import_zod11.z.string(),
+      captured_at: import_zod11.z.string(),
+      created_at: import_zod11.z.string(),
       /** Optional write-time provenance attestation (H1) — NULL on every pre-H1 row. */
-      origin_json: import_zod9.z.string().nullable()
+      origin_json: import_zod11.z.string().nullable()
     });
   }
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/memory-repository.js
-var import_zod10, MemoryRowSchema;
+var import_zod12, MemoryRowSchema;
 var init_memory_repository = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/repositories/memory-repository.js"() {
     "use strict";
-    import_zod10 = __toESM(require_zod(), 1);
+    import_zod12 = __toESM(require_zod(), 1);
     init_dist2();
     init_enum_membership();
-    MemoryRowSchema = import_zod10.z.object({
-      id: import_zod10.z.string(),
-      candidate_id: import_zod10.z.string(),
-      source: import_zod10.z.string(),
-      content: import_zod10.z.string(),
-      title: import_zod10.z.string(),
-      category: import_zod10.z.string(),
-      trust_level: import_zod10.z.string(),
-      sensitivity: import_zod10.z.string(),
-      author_json: import_zod10.z.string(),
-      tenant_id: import_zod10.z.string(),
-      metadata_json: import_zod10.z.string(),
-      lifecycle: import_zod10.z.string(),
-      content_hash: import_zod10.z.string(),
-      policy_evaluations_json: import_zod10.z.string(),
-      supersession_json: import_zod10.z.string().nullable(),
-      promoted_at: import_zod10.z.string(),
-      promoted_by_json: import_zod10.z.string(),
-      updated_at: import_zod10.z.string(),
-      version: import_zod10.z.number()
+    MemoryRowSchema = import_zod12.z.object({
+      id: import_zod12.z.string(),
+      candidate_id: import_zod12.z.string(),
+      source: import_zod12.z.string(),
+      content: import_zod12.z.string(),
+      title: import_zod12.z.string(),
+      category: import_zod12.z.string(),
+      trust_level: import_zod12.z.string(),
+      sensitivity: import_zod12.z.string(),
+      author_json: import_zod12.z.string(),
+      tenant_id: import_zod12.z.string(),
+      metadata_json: import_zod12.z.string(),
+      lifecycle: import_zod12.z.string(),
+      content_hash: import_zod12.z.string(),
+      policy_evaluations_json: import_zod12.z.string(),
+      supersession_json: import_zod12.z.string().nullable(),
+      promoted_at: import_zod12.z.string(),
+      promoted_by_json: import_zod12.z.string(),
+      updated_at: import_zod12.z.string(),
+      version: import_zod12.z.number()
     });
   }
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/policy-repository.js
-var import_zod11, PolicyRowSchema;
+var import_zod13, PolicyRowSchema;
 var init_policy_repository = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/repositories/policy-repository.js"() {
     "use strict";
-    import_zod11 = __toESM(require_zod(), 1);
+    import_zod13 = __toESM(require_zod(), 1);
     init_dist2();
-    PolicyRowSchema = import_zod11.z.object({
-      id: import_zod11.z.string(),
-      name: import_zod11.z.string(),
-      tenant_id: import_zod11.z.string(),
-      rules_json: import_zod11.z.string(),
-      enabled: import_zod11.z.number(),
-      version: import_zod11.z.number(),
-      created_at: import_zod11.z.string(),
-      updated_at: import_zod11.z.string()
+    PolicyRowSchema = import_zod13.z.object({
+      id: import_zod13.z.string(),
+      name: import_zod13.z.string(),
+      tenant_id: import_zod13.z.string(),
+      rules_json: import_zod13.z.string(),
+      enabled: import_zod13.z.number(),
+      version: import_zod13.z.number(),
+      created_at: import_zod13.z.string(),
+      updated_at: import_zod13.z.string()
     });
   }
 });
@@ -27488,25 +27540,25 @@ var init_audit_chain = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/audit-repository.js
-var import_zod12, AuditRowSchema;
+var import_zod14, AuditRowSchema;
 var init_audit_repository = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/repositories/audit-repository.js"() {
     "use strict";
-    import_zod12 = __toESM(require_zod(), 1);
+    import_zod14 = __toESM(require_zod(), 1);
     init_dist2();
     init_audit_chain();
-    AuditRowSchema = import_zod12.z.object({
-      id: import_zod12.z.string(),
-      action: import_zod12.z.string(),
-      memory_id: import_zod12.z.string(),
-      tenant_id: import_zod12.z.string(),
-      actor_json: import_zod12.z.string(),
-      reason: import_zod12.z.string().nullable(),
-      details_json: import_zod12.z.string(),
-      timestamp: import_zod12.z.string(),
-      entry_hash: import_zod12.z.string().nullable().optional(),
-      prev_entry_hash: import_zod12.z.string().nullable().optional(),
-      hash_version: import_zod12.z.number().int().nullable().optional()
+    AuditRowSchema = import_zod14.z.object({
+      id: import_zod14.z.string(),
+      action: import_zod14.z.string(),
+      memory_id: import_zod14.z.string(),
+      tenant_id: import_zod14.z.string(),
+      actor_json: import_zod14.z.string(),
+      reason: import_zod14.z.string().nullable(),
+      details_json: import_zod14.z.string(),
+      timestamp: import_zod14.z.string(),
+      entry_hash: import_zod14.z.string().nullable().optional(),
+      prev_entry_hash: import_zod14.z.string().nullable().optional(),
+      hash_version: import_zod14.z.number().int().nullable().optional()
     });
   }
 });
@@ -27591,48 +27643,48 @@ var init_audit_anchor = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/exception-manifest.js
-var import_zod13, TAMPER_REASONS, TAMPER_REASON_SET, ExceptionManifestEntrySchema, ExceptionManifestSchema;
+var import_zod15, TAMPER_REASONS, TAMPER_REASON_SET, ExceptionManifestEntrySchema, ExceptionManifestSchema;
 var init_exception_manifest = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/exception-manifest.js"() {
     "use strict";
-    import_zod13 = __toESM(require_zod(), 1);
+    import_zod15 = __toESM(require_zod(), 1);
     TAMPER_REASONS = [
       "ENTRY_HASH_MISMATCH",
       "PREV_LINK_MISMATCH",
       "PREV_LINK_AND_ENTRY_HASH_MISMATCH"
     ];
     TAMPER_REASON_SET = new Set(TAMPER_REASONS);
-    ExceptionManifestEntrySchema = import_zod13.z.object({
+    ExceptionManifestEntrySchema = import_zod15.z.object({
       /** Audit row primary key. Names the exception uniquely. */
-      id: import_zod13.z.string(),
+      id: import_zod15.z.string(),
       /** The row's CURRENT stored `entry_hash` at manifest-generation time (nullable). */
-      entryHash: import_zod13.z.string().nullable(),
+      entryHash: import_zod15.z.string().nullable(),
       /** The row's CURRENT stored `prev_entry_hash` (null for the first chained row). */
-      prevEntryHash: import_zod13.z.string().nullable(),
+      prevEntryHash: import_zod15.z.string().nullable(),
       /** The row's stored `hash_version` (1 = pre-migration v1 form, 2 = v2). */
-      hashVersion: import_zod13.z.number(),
+      hashVersion: import_zod15.z.number(),
       /** The row's monotonic write-order key. Part of the pinned identity. */
-      seq: import_zod13.z.number(),
+      seq: import_zod15.z.number(),
       /**
        * The tamper reason this exception covers. The classifier requires the live
        * break's reason to still match this — a documented ENTRY_HASH_MISMATCH that
        * later reads as PREV_LINK_MISMATCH is drift, not the same exception.
        * CHAIN_FORK is intentionally NOT a permitted value.
        */
-      reason: import_zod13.z.enum(TAMPER_REASONS)
+      reason: import_zod15.z.enum(TAMPER_REASONS)
     });
-    ExceptionManifestSchema = import_zod13.z.object({
-      schemaVersion: import_zod13.z.literal(1),
+    ExceptionManifestSchema = import_zod15.z.object({
+      schemaVersion: import_zod15.z.literal(1),
       /** Optional brain identifier (a manifest is brain-specific data); null when absent. */
-      brainId: import_zod13.z.string().nullable().optional(),
+      brainId: import_zod15.z.string().nullable().optional(),
       /** ISO-8601 timestamp the manifest was generated. */
-      generatedAt: import_zod13.z.string(),
+      generatedAt: import_zod15.z.string(),
       /** Frozen count of entries. `readManifest` HARD-asserts entries.length === this (R2). */
-      entryCount: import_zod13.z.number(),
+      entryCount: import_zod15.z.number(),
       /** The pinned exceptions. */
-      entries: import_zod13.z.array(ExceptionManifestEntrySchema),
+      entries: import_zod15.z.array(ExceptionManifestEntrySchema),
       /** SHA-256 hex over the canonical body (everything above, entries sorted). */
-      manifestHash: import_zod13.z.string()
+      manifestHash: import_zod15.z.string()
     });
   }
 });
@@ -27655,37 +27707,54 @@ var init_audit_verify_merge = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/export-state-repository.js
-var import_zod14, ExportStateRowSchema;
+var import_zod16, ExportStateRowSchema;
 var init_export_state_repository = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/repositories/export-state-repository.js"() {
     "use strict";
-    import_zod14 = __toESM(require_zod(), 1);
-    ExportStateRowSchema = import_zod14.z.object({
-      target_id: import_zod14.z.string(),
-      last_exported_at: import_zod14.z.string(),
-      updated_at: import_zod14.z.string()
+    import_zod16 = __toESM(require_zod(), 1);
+    ExportStateRowSchema = import_zod16.z.object({
+      target_id: import_zod16.z.string(),
+      last_exported_at: import_zod16.z.string(),
+      updated_at: import_zod16.z.string()
     });
   }
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/index-state-repository.js
-var import_zod15, IndexStateRowSchema;
+var import_zod17, IndexStateRowSchema;
 var init_index_state_repository = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/repositories/index-state-repository.js"() {
     "use strict";
-    import_zod15 = __toESM(require_zod(), 1);
-    IndexStateRowSchema = import_zod15.z.object({
-      tenant_id: import_zod15.z.string(),
-      last_indexed_at: import_zod15.z.string(),
-      updated_at: import_zod15.z.string()
+    import_zod17 = __toESM(require_zod(), 1);
+    IndexStateRowSchema = import_zod17.z.object({
+      tenant_id: import_zod17.z.string(),
+      last_indexed_at: import_zod17.z.string(),
+      updated_at: import_zod17.z.string()
     });
   }
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/memory-links-repository.js
+var READABLE_ENDPOINTS_SQL;
 var init_memory_links_repository = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/repositories/memory-links-repository.js"() {
     "use strict";
+    init_dist();
+    READABLE_ENDPOINTS_SQL = ["source_memory_id", "target_memory_id"].map((column) => `
+  EXISTS (
+    SELECT 1 FROM curated_memories m
+    WHERE m.id = ml.${column}
+      AND (@tenantId IS NULL OR m.tenant_id = @tenantId)
+      AND (@allowedTenantIds IS NULL OR m.tenant_id IN (SELECT value FROM json_each(@allowedTenantIds)))
+      AND (
+        (json_extract(m.metadata_json, '$.audience') IS NULL AND @legacyVisible = 1)
+        OR (
+          json_type(m.metadata_json, '$.audience') = 'text'
+          AND json_extract(m.metadata_json, '$.audience') IN (SELECT value FROM json_each(@audiences))
+        )
+      )
+  )
+`).join(" AND ");
   }
 });
 
@@ -27703,6 +27772,26 @@ var init_existing_database = __esm({
     "use strict";
     import_better_sqlite36 = __toESM(require("better-sqlite3"), 1);
     init_schema();
+  }
+});
+
+// ../bobs-big-brain-registrar/packages/store/dist/contradiction-references.js
+var init_contradiction_references2 = __esm({
+  "../bobs-big-brain-registrar/packages/store/dist/contradiction-references.js"() {
+    "use strict";
+    init_dist();
+    init_dist2();
+    init_memory_repository();
+    init_memory_links_repository();
+  }
+});
+
+// ../bobs-big-brain-registrar/packages/store/dist/current-search-hits.js
+var init_current_search_hits = __esm({
+  "../bobs-big-brain-registrar/packages/store/dist/current-search-hits.js"() {
+    "use strict";
+    init_dist();
+    init_dist2();
   }
 });
 
@@ -27729,6 +27818,8 @@ var init_dist3 = __esm({
     init_memory_links_repository();
     init_import_batch_repository();
     init_existing_database();
+    init_contradiction_references2();
+    init_current_search_hits();
   }
 });
 

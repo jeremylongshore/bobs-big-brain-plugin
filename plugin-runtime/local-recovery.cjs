@@ -265,10 +265,10 @@ var require_util = __commonJS({
     function cloneDef(schema) {
       return mergeDefs(schema._zod.def);
     }
-    function getElementAtPath(obj, path) {
-      if (!path)
+    function getElementAtPath(obj, path2) {
+      if (!path2)
         return obj;
-      return path.reduce((acc, key) => acc?.[key], obj);
+      return path2.reduce((acc, key) => acc?.[key], obj);
     }
     function promiseAllObject(promisesObj) {
       const keys = Object.keys(promisesObj);
@@ -609,11 +609,11 @@ var require_util = __commonJS({
       }
       return false;
     }
-    function prefixIssues(path, issues) {
+    function prefixIssues(path2, issues) {
       return issues.map((iss) => {
         var _a;
         (_a = iss).path ?? (_a.path = []);
-        iss.path.unshift(path);
+        iss.path.unshift(path2);
         return iss;
       });
     }
@@ -1159,16 +1159,16 @@ var require_errors = __commonJS({
     }
     function formatError(error, mapper = (issue) => issue.message) {
       const fieldErrors = { _errors: [] };
-      const processError = (error2, path = []) => {
+      const processError = (error2, path2 = []) => {
         for (const issue of error2.issues) {
           if (issue.code === "invalid_union" && issue.errors.length) {
-            issue.errors.map((issues) => processError({ issues }, [...path, ...issue.path]));
+            issue.errors.map((issues) => processError({ issues }, [...path2, ...issue.path]));
           } else if (issue.code === "invalid_key") {
-            processError({ issues: issue.issues }, [...path, ...issue.path]);
+            processError({ issues: issue.issues }, [...path2, ...issue.path]);
           } else if (issue.code === "invalid_element") {
-            processError({ issues: issue.issues }, [...path, ...issue.path]);
+            processError({ issues: issue.issues }, [...path2, ...issue.path]);
           } else {
-            const fullpath = [...path, ...issue.path];
+            const fullpath = [...path2, ...issue.path];
             if (fullpath.length === 0) {
               fieldErrors._errors.push(mapper(issue));
             } else {
@@ -1207,17 +1207,17 @@ var require_errors = __commonJS({
     }
     function treeifyError(error, mapper = (issue) => issue.message) {
       const result = { errors: [] };
-      const processError = (error2, path = []) => {
+      const processError = (error2, path2 = []) => {
         var _a;
         for (const issue of error2.issues) {
           if (issue.code === "invalid_union" && issue.errors.length) {
-            issue.errors.map((issues) => processError({ issues }, [...path, ...issue.path]));
+            issue.errors.map((issues) => processError({ issues }, [...path2, ...issue.path]));
           } else if (issue.code === "invalid_key") {
-            processError({ issues: issue.issues }, [...path, ...issue.path]);
+            processError({ issues: issue.issues }, [...path2, ...issue.path]);
           } else if (issue.code === "invalid_element") {
-            processError({ issues: issue.issues }, [...path, ...issue.path]);
+            processError({ issues: issue.issues }, [...path2, ...issue.path]);
           } else {
-            const fullpath = [...path, ...issue.path];
+            const fullpath = [...path2, ...issue.path];
             if (fullpath.length === 0) {
               result.errors.push(mapper(issue));
               continue;
@@ -1256,8 +1256,8 @@ var require_errors = __commonJS({
     }
     function toDotPath(_path) {
       const segs = [];
-      const path = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-      for (const seg of path) {
+      const path2 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+      for (const seg of path2) {
         if (typeof seg === "number")
           segs.push(`[${seg}]`);
         else if (typeof seg === "symbol")
@@ -3389,15 +3389,15 @@ var require_schemas = __commonJS({
         const syms = normalized.symbolKeys;
         const doc = new doc_js_1.Doc(["payload", "ctx"], { shape, inst, memo, syms });
         const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
-        const prefixStr = (id, k) => `
-          let ${id}_ab = false;
-          for (let i = 0; i < ${id}.issues.length; i++) {
-            const iss = ${id}.issues[i];
+        const prefixStr = (id2, k) => `
+          let ${id2}_ab = false;
+          for (let i = 0; i < ${id2}.issues.length; i++) {
+            const iss = ${id2}.issues[i];
             iss.path = iss.path ? [${k}, ...iss.path] : [${k}];
             payload.issues.push(iss);
-            if (iss.continue !== true) ${id}_ab = true;
+            if (iss.continue !== true) ${id2}_ab = true;
           }
-          if (${id}_ab && ctx && ctx.abortEarly) {
+          if (${id2}_ab && ctx && ctx.abortEarly) {
             payload.value = newResult;
             return payload;
           }`;
@@ -3411,34 +3411,34 @@ var require_schemas = __commonJS({
         for (const key of normalized.allKeys) {
           if (key === "__proto__")
             continue;
-          const id = ids[key];
+          const id2 = ids[key];
           const k = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : util.esc(key);
           const isPresent = `${k} in input`;
           const schema = shape[key];
           const optin = schema?._zod?.optin;
           const isOptionalIn = optin !== void 0;
           const isOptionalOut = schema?._zod?.optout === "optional";
-          doc.write(`const ${id} = ${parseStr(k)};`);
+          doc.write(`const ${id2} = ${parseStr(k)};`);
           if (isOptionalIn && isOptionalOut) {
-            const assign = optin === "optional" ? `${id}_present` : `${id}.value !== undefined || ${id}_present`;
+            const assign = optin === "optional" ? `${id2}_present` : `${id2}.value !== undefined || ${id2}_present`;
             doc.write(`
-        const ${id}_present = ${isPresent};
-        if (!${id}.issues.length || ${id}_present) {
-          if (${id}.issues.length) {${prefixStr(id, k)}
+        const ${id2}_present = ${isPresent};
+        if (!${id2}.issues.length || ${id2}_present) {
+          if (${id2}.issues.length) {${prefixStr(id2, k)}
           }
 
           if (${assign}) {
-            newResult[${k}] = ${id}.value;
+            newResult[${k}] = ${id2}.value;
           }
         }
 
       `);
           } else if (!isOptionalIn) {
             doc.write(`
-        const ${id}_present = ${isPresent};
-        if (${id}.issues.length) {${prefixStr(id, k)}
+        const ${id2}_present = ${isPresent};
+        if (${id2}.issues.length) {${prefixStr(id2, k)}
         }
-        if (!${id}_present && !${id}.issues.length) {
+        if (!${id2}_present && !${id2}.issues.length) {
           payload.issues.push({
             code: "invalid_type",
             expected: "nonoptional",
@@ -3451,22 +3451,22 @@ var require_schemas = __commonJS({
           }
         }
 
-        if (${id}_present) {
-          newResult[${k}] = ${id}.value;
+        if (${id2}_present) {
+          newResult[${k}] = ${id2}.value;
         }
 
       `);
           } else {
             doc.write(`
-        if (${id}.issues.length) {${prefixStr(id, k)}
+        if (${id2}.issues.length) {${prefixStr(id2, k)}
         }
       `);
             if (optin === "defaulted") {
-              doc.write(`newResult[${k}] = ${id}.value;`);
+              doc.write(`newResult[${k}] = ${id2}.value;`);
             } else {
               doc.write(`
-        if (${id}.value !== undefined || ${isPresent}) {
-          newResult[${k}] = ${id}.value;
+        if (${id2}.value !== undefined || ${isPresent}) {
+          newResult[${k}] = ${id2}.value;
         }
       `);
             }
@@ -10323,8 +10323,8 @@ var require_lt = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.default = default_1;
     var util = __importStar(require_util());
-    var capitalizeFirstCharacter = (text2) => {
-      return text2.charAt(0).toUpperCase() + text2.slice(1);
+    var capitalizeFirstCharacter = (text3) => {
+      return text3.charAt(0).toUpperCase() + text3.slice(1);
     };
     function getUnitTypeFromNumber(number) {
       const abs = Math.abs(number);
@@ -18278,26 +18278,26 @@ var require_to_json_schema = __commonJS({
         return;
       const idToSchema = /* @__PURE__ */ new Map();
       for (const entry of ctx.seen.entries()) {
-        const id = ctx.metadataRegistry.get(entry[0])?.id;
-        if (id) {
-          const existing = idToSchema.get(id);
+        const id2 = ctx.metadataRegistry.get(entry[0])?.id;
+        if (id2) {
+          const existing = idToSchema.get(id2);
           if (existing && existing !== entry[0]) {
-            throw new Error(`Duplicate schema id "${id}" detected during JSON Schema conversion. Two different schemas cannot share the same id when converted together.`);
+            throw new Error(`Duplicate schema id "${id2}" detected during JSON Schema conversion. Two different schemas cannot share the same id when converted together.`);
           }
-          idToSchema.set(id, entry[0]);
+          idToSchema.set(id2, entry[0]);
         }
       }
       const makeURI = (entry) => {
         const defsSegment = ctx.target === "draft-2020-12" ? "$defs" : "definitions";
         if (ctx.external) {
           const externalId = ctx.external.registry.get(entry[0])?.id;
-          const uriGenerator = ctx.external.uri ?? ((id2) => id2);
+          const uriGenerator = ctx.external.uri ?? ((id3) => id3);
           if (externalId) {
             return { ref: uriGenerator(externalId) };
           }
-          const id = entry[1].defId ?? entry[1].schema.id ?? `schema${ctx.counter++}`;
-          entry[1].defId = id;
-          return { defId: id, ref: `${uriGenerator("__shared")}#/${defsSegment}/${encodeJSONPointerSegment(id)}` };
+          const id2 = entry[1].defId ?? entry[1].schema.id ?? `schema${ctx.counter++}`;
+          entry[1].defId = id2;
+          return { defId: id2, ref: `${uriGenerator("__shared")}#/${defsSegment}/${encodeJSONPointerSegment(id2)}` };
         }
         const uriPrefix = `#`;
         const defUriPrefix = `${uriPrefix}/${defsSegment}/`;
@@ -18345,8 +18345,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
             continue;
           }
         }
-        const id = ctx.metadataRegistry.get(entry[0])?.id;
-        if (id) {
+        const id2 = ctx.metadataRegistry.get(entry[0])?.id;
+        if (id2) {
           extractToDef(entry);
           continue;
         }
@@ -18579,10 +18579,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       } else {
       }
       if (ctx.external?.uri) {
-        const id = ctx.external.registry.get(schema)?.id;
-        if (!id)
+        const id2 = ctx.external.registry.get(schema)?.id;
+        if (!id2)
           throw new Error("Schema is missing an `id` property");
-        result.$id = ctx.external.uri(id);
+        result.$id = ctx.external.uri(id2);
       }
       assignProps(result, root.defId ? root.schema : root.def ?? root.schema);
       const rootMetaId = ctx.metadataRegistry.get(schema)?.id;
@@ -19274,7 +19274,7 @@ var require_json_schema_processors = __commonJS({
       const values = json2.enum ?? (json2.const !== void 0 ? [json2.const] : void 0);
       if (!numericType && !values?.some((v) => typeof v === "number"))
         return json2;
-      const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json2;
+      const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id: id2, ...rest } = json2;
       if (rest.enum)
         rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
       else if (typeof rest.const === "number")
@@ -21891,7 +21891,7 @@ var require_from_json_schema = __commonJS({
     var _checks = __importStar(require_checks2());
     var _iso = __importStar(require_iso());
     var _schemas = __importStar(require_schemas2());
-    var z17 = {
+    var z33 = {
       ..._schemas,
       ..._checks,
       iso: _iso
@@ -21990,13 +21990,13 @@ var require_from_json_schema = __commonJS({
       if (!ref.startsWith("#")) {
         throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
       }
-      const path = ref.slice(1).split("/").filter(Boolean);
-      if (path.length === 0) {
+      const path2 = ref.slice(1).split("/").filter(Boolean);
+      if (path2.length === 0) {
         return ctx.rootSchema;
       }
       const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-      if (path[0] === defsKey) {
-        const key = path[1] === void 0 ? void 0 : decodeJSONPointerSegment(path[1]);
+      if (path2[0] === defsKey) {
+        const key = path2[1] === void 0 ? void 0 : decodeJSONPointerSegment(path2[1]);
         if (!key || !ctx.defs[key]) {
           throw new Error(`Reference not found: ${ref}`);
         }
@@ -22005,7 +22005,7 @@ var require_from_json_schema = __commonJS({
       throw new Error(`Reference not found: ${ref}`);
     }
     function checkObjectGuards(objectSchema, guards) {
-      const guard = z17.transform((value) => value).check((payload) => {
+      const guard = z33.transform((value) => value).check((payload) => {
         const value = payload.value;
         if (typeof value !== "object" || value === null || Array.isArray(value))
           return;
@@ -22134,7 +22134,7 @@ var require_from_json_schema = __commonJS({
       return n === 1 ? "element" : "elements";
     }
     function checkArrayGuards(arraySchema, guards) {
-      const guard = z17.transform((value) => value).check((payload) => {
+      const guard = z33.transform((value) => value).check((payload) => {
         const items = payload.value;
         if (!Array.isArray(items))
           return;
@@ -22191,7 +22191,7 @@ var require_from_json_schema = __commonJS({
         return void 0;
       }
       if (restSchema === void 0 || restSchema === true) {
-        return z17.any();
+        return z33.any();
       }
       return convertSchema(restSchema, ctx);
     }
@@ -22199,7 +22199,7 @@ var require_from_json_schema = __commonJS({
     function convertBaseSchema(schema, ctx) {
       if (schema.not !== void 0) {
         if (typeof schema.not === "object" && Object.keys(schema.not).length === 0) {
-          return z17.never();
+          return z33.never();
         }
         throw new Error("not is not supported in Zod (except { not: {} } for never)");
       }
@@ -22221,7 +22221,7 @@ var require_from_json_schema = __commonJS({
           return ctx.refs.get(refPath);
         }
         if (ctx.processing.has(refPath)) {
-          return z17.lazy(() => {
+          return z33.lazy(() => {
             if (!ctx.refs.has(refPath)) {
               throw new Error(`Circular reference not resolved: ${refPath}`);
             }
@@ -22238,25 +22238,25 @@ var require_from_json_schema = __commonJS({
       if (schema.enum !== void 0) {
         const enumValues = schema.enum;
         if (ctx.version === "openapi-3.0" && schema.nullable === true && enumValues.length === 1 && enumValues[0] === null) {
-          return z17.null();
+          return z33.null();
         }
         if (enumValues.length === 0) {
-          return z17.never();
+          return z33.never();
         }
         if (enumValues.length === 1) {
-          return z17.literal(enumValues[0]);
+          return z33.literal(enumValues[0]);
         }
         if (enumValues.every((v) => typeof v === "string")) {
-          return z17.enum(enumValues);
+          return z33.enum(enumValues);
         }
-        const literalSchemas = enumValues.map((v) => z17.literal(v));
+        const literalSchemas = enumValues.map((v) => z33.literal(v));
         if (literalSchemas.length < 2) {
           return literalSchemas[0];
         }
-        return z17.union([literalSchemas[0], literalSchemas[1], ...literalSchemas.slice(2)]);
+        return z33.union([literalSchemas[0], literalSchemas[1], ...literalSchemas.slice(2)]);
       }
       if (schema.const !== void 0) {
-        return z17.literal(schema.const);
+        return z33.literal(schema.const);
       }
       const type = schema.type;
       if (Array.isArray(type)) {
@@ -22265,74 +22265,74 @@ var require_from_json_schema = __commonJS({
           return convertBaseSchema(typeSchema, ctx);
         });
         if (typeSchemas.length === 0) {
-          return z17.never();
+          return z33.never();
         }
         if (typeSchemas.length === 1) {
           return typeSchemas[0];
         }
-        return z17.union(typeSchemas);
+        return z33.union(typeSchemas);
       }
       if (!type) {
-        return z17.any();
+        return z33.any();
       }
       let zodSchema;
       switch (type) {
         case "string": {
-          let stringSchema = z17.string();
+          let stringSchema = z33.string();
           if (schema.format) {
             const format = schema.format;
             if (format === "email") {
-              stringSchema = stringSchema.check(z17.email());
+              stringSchema = stringSchema.check(z33.email());
             } else if (format === "uri" || format === "uri-reference") {
-              stringSchema = stringSchema.check(z17.url());
+              stringSchema = stringSchema.check(z33.url());
             } else if (format === "uuid" || format === "guid") {
-              stringSchema = stringSchema.check(z17.uuid());
+              stringSchema = stringSchema.check(z33.uuid());
             } else if (format === "date-time") {
-              stringSchema = stringSchema.check(z17.iso.datetime({ offset: true }));
+              stringSchema = stringSchema.check(z33.iso.datetime({ offset: true }));
             } else if (format === "date") {
-              stringSchema = stringSchema.check(z17.iso.date());
+              stringSchema = stringSchema.check(z33.iso.date());
             } else if (format === "time") {
-              stringSchema = stringSchema.check(z17.regex(fullTime));
+              stringSchema = stringSchema.check(z33.regex(fullTime));
             } else if (format === "duration") {
-              stringSchema = stringSchema.check(z17.iso.duration());
+              stringSchema = stringSchema.check(z33.iso.duration());
             } else if (format === "hostname") {
-              stringSchema = stringSchema.check(z17.hostname());
+              stringSchema = stringSchema.check(z33.hostname());
             } else if (format === "ipv4") {
-              stringSchema = stringSchema.check(z17.ipv4());
+              stringSchema = stringSchema.check(z33.ipv4());
             } else if (format === "ipv6") {
-              stringSchema = stringSchema.check(z17.ipv6());
+              stringSchema = stringSchema.check(z33.ipv6());
             } else if (format === "mac") {
-              stringSchema = stringSchema.check(z17.mac());
+              stringSchema = stringSchema.check(z33.mac());
             } else if (format === "cidr") {
-              stringSchema = stringSchema.check(z17.cidrv4());
+              stringSchema = stringSchema.check(z33.cidrv4());
             } else if (format === "cidr-v6") {
-              stringSchema = stringSchema.check(z17.cidrv6());
+              stringSchema = stringSchema.check(z33.cidrv6());
             } else if (format === "base64") {
-              stringSchema = stringSchema.check(z17.base64());
+              stringSchema = stringSchema.check(z33.base64());
             } else if (format === "base64url") {
-              stringSchema = stringSchema.check(z17.base64url());
+              stringSchema = stringSchema.check(z33.base64url());
             } else if (format === "e164") {
-              stringSchema = stringSchema.check(z17.e164());
+              stringSchema = stringSchema.check(z33.e164());
             } else if (format === "credit_card") {
-              stringSchema = stringSchema.check(z17.creditCard());
+              stringSchema = stringSchema.check(z33.creditCard());
             } else if (format === "iban") {
-              stringSchema = stringSchema.check(z17.iban());
+              stringSchema = stringSchema.check(z33.iban());
             } else if (format === "jwt") {
-              stringSchema = stringSchema.check(z17.jwt());
+              stringSchema = stringSchema.check(z33.jwt());
             } else if (format === "emoji") {
-              stringSchema = stringSchema.check(z17.emoji());
+              stringSchema = stringSchema.check(z33.emoji());
             } else if (format === "nanoid") {
-              stringSchema = stringSchema.check(z17.nanoid());
+              stringSchema = stringSchema.check(z33.nanoid());
             } else if (format === "cuid") {
-              stringSchema = stringSchema.check(z17.cuid());
+              stringSchema = stringSchema.check(z33.cuid());
             } else if (format === "cuid2") {
-              stringSchema = stringSchema.check(z17.cuid2());
+              stringSchema = stringSchema.check(z33.cuid2());
             } else if (format === "ulid") {
-              stringSchema = stringSchema.check(z17.ulid());
+              stringSchema = stringSchema.check(z33.ulid());
             } else if (format === "xid") {
-              stringSchema = stringSchema.check(z17.xid());
+              stringSchema = stringSchema.check(z33.xid());
             } else if (format === "ksuid") {
-              stringSchema = stringSchema.check(z17.ksuid());
+              stringSchema = stringSchema.check(z33.ksuid());
             }
           }
           if (typeof schema.minLength === "number") {
@@ -22349,7 +22349,7 @@ var require_from_json_schema = __commonJS({
         }
         case "number":
         case "integer": {
-          let numberSchema = type === "integer" ? z17.number().int() : z17.number();
+          let numberSchema = type === "integer" ? z33.number().int() : z33.number();
           if (typeof schema.minimum === "number" && schema.exclusiveMinimum !== true) {
             numberSchema = numberSchema.min(schema.minimum);
           }
@@ -22373,11 +22373,11 @@ var require_from_json_schema = __commonJS({
           break;
         }
         case "boolean": {
-          zodSchema = z17.boolean();
+          zodSchema = z33.boolean();
           break;
         }
         case "null": {
-          zodSchema = z17.null();
+          zodSchema = z33.null();
           break;
         }
         case "object": {
@@ -22395,22 +22395,22 @@ var require_from_json_schema = __commonJS({
             const looseRecords = [];
             for (const pattern of patternKeys) {
               const patternValue = convertSchema(patternProps[pattern], ctx);
-              const keySchema = z17.string().regex(new RegExp(pattern));
-              looseRecords.push(z17.looseRecord(keySchema, patternValue));
+              const keySchema = z33.string().regex(new RegExp(pattern));
+              looseRecords.push(z33.looseRecord(keySchema, patternValue));
             }
             const schemasToIntersect = [];
             if (Object.keys(shape).length > 0) {
-              schemasToIntersect.push(z17.object(shape).passthrough());
+              schemasToIntersect.push(z33.object(shape).passthrough());
             }
             schemasToIntersect.push(...looseRecords);
             if (schemasToIntersect.length === 0) {
-              zodSchema = z17.object({}).passthrough();
+              zodSchema = z33.object({}).passthrough();
             } else if (schemasToIntersect.length === 1) {
               zodSchema = schemasToIntersect[0];
             } else {
-              let result = z17.intersection(schemasToIntersect[0], schemasToIntersect[1]);
+              let result = z33.intersection(schemasToIntersect[0], schemasToIntersect[1]);
               for (let i = 2; i < schemasToIntersect.length; i++) {
-                result = z17.intersection(result, schemasToIntersect[i]);
+                result = z33.intersection(result, schemasToIntersect[i]);
               }
               zodSchema = result;
             }
@@ -22440,7 +22440,7 @@ var require_from_json_schema = __commonJS({
               });
             }
           } else {
-            const objectSchema = z17.object(shape);
+            const objectSchema = z33.object(shape);
             if (schema.additionalProperties === false) {
               zodSchema = objectSchema.strict();
             } else if (additionalSchema) {
@@ -22470,30 +22470,30 @@ var require_from_json_schema = __commonJS({
             const tupleItems = prefixItems.map((item) => convertSchema(item, ctx));
             const positionalItems = applyMinItems(tupleItems, minItems);
             const rest = !Array.isArray(items) ? getTupleRest(items, ctx) : void 0;
-            const tupleSchema = z17.tuple(positionalItems);
+            const tupleSchema = z33.tuple(positionalItems);
             zodSchema = rest ? tupleSchema.rest(rest) : tupleSchema;
             if (typeof schema.minItems === "number") {
-              zodSchema = zodSchema.check(z17.minLength(schema.minItems));
+              zodSchema = zodSchema.check(z33.minLength(schema.minItems));
             }
             if (typeof schema.maxItems === "number") {
-              zodSchema = zodSchema.check(z17.maxLength(schema.maxItems));
+              zodSchema = zodSchema.check(z33.maxLength(schema.maxItems));
             }
           } else if (Array.isArray(items)) {
             const minItems = typeof schema.minItems === "number" ? schema.minItems : 0;
             const tupleItems = items.map((item) => convertSchema(item, ctx));
             const positionalItems = applyMinItems(tupleItems, minItems);
             const rest = getTupleRest(schema.additionalItems, ctx);
-            const tupleSchema = z17.tuple(positionalItems);
+            const tupleSchema = z33.tuple(positionalItems);
             zodSchema = rest ? tupleSchema.rest(rest) : tupleSchema;
             if (typeof schema.minItems === "number") {
-              zodSchema = zodSchema.check(z17.minLength(schema.minItems));
+              zodSchema = zodSchema.check(z33.minLength(schema.minItems));
             }
             if (typeof schema.maxItems === "number") {
-              zodSchema = zodSchema.check(z17.maxLength(schema.maxItems));
+              zodSchema = zodSchema.check(z33.maxLength(schema.maxItems));
             }
           } else if (items !== void 0) {
             const element = convertSchema(items, ctx);
-            let arraySchema = z17.array(element);
+            let arraySchema = z33.array(element);
             if (typeof schema.minItems === "number") {
               arraySchema = arraySchema.min(schema.minItems);
             }
@@ -22502,7 +22502,7 @@ var require_from_json_schema = __commonJS({
             }
             zodSchema = arraySchema;
           } else {
-            zodSchema = z17.array(z17.any());
+            zodSchema = z33.array(z33.any());
           }
           if (schema.uniqueItems === true || schema.contains !== void 0) {
             zodSchema = checkArrayGuards(zodSchema, {
@@ -22521,37 +22521,37 @@ var require_from_json_schema = __commonJS({
     }
     function convertSchema(schema, ctx) {
       if (typeof schema === "boolean") {
-        return schema ? z17.any() : z17.never();
+        return schema ? z33.any() : z33.never();
       }
       let baseSchema = convertBaseSchema(schema, ctx);
       const hasExplicitType = schema.type || schema.enum !== void 0 || schema.const !== void 0;
       if (schema.anyOf && Array.isArray(schema.anyOf)) {
         const options = schema.anyOf.map((s) => convertSchema(s, ctx));
-        const anyOfUnion = z17.union(options);
-        baseSchema = hasExplicitType ? z17.intersection(baseSchema, anyOfUnion) : anyOfUnion;
+        const anyOfUnion = z33.union(options);
+        baseSchema = hasExplicitType ? z33.intersection(baseSchema, anyOfUnion) : anyOfUnion;
       }
       if (schema.oneOf && Array.isArray(schema.oneOf)) {
         const options = schema.oneOf.map((s) => convertSchema(s, ctx));
-        const oneOfUnion = z17.xor(options);
-        baseSchema = hasExplicitType ? z17.intersection(baseSchema, oneOfUnion) : oneOfUnion;
+        const oneOfUnion = z33.xor(options);
+        baseSchema = hasExplicitType ? z33.intersection(baseSchema, oneOfUnion) : oneOfUnion;
       }
       if (schema.allOf && Array.isArray(schema.allOf)) {
         if (schema.allOf.length === 0) {
-          baseSchema = hasExplicitType ? baseSchema : z17.any();
+          baseSchema = hasExplicitType ? baseSchema : z33.any();
         } else {
           let result = hasExplicitType ? baseSchema : convertSchema(schema.allOf[0], ctx);
           const startIdx = hasExplicitType ? 0 : 1;
           for (let i = startIdx; i < schema.allOf.length; i++) {
-            result = z17.intersection(result, convertSchema(schema.allOf[i], ctx));
+            result = z33.intersection(result, convertSchema(schema.allOf[i], ctx));
           }
           baseSchema = result;
         }
       }
       if (schema.nullable === true && ctx.version === "openapi-3.0") {
-        baseSchema = z17.nullable(baseSchema);
+        baseSchema = z33.nullable(baseSchema);
       }
       if (schema.readOnly === true) {
-        baseSchema = z17.readonly(baseSchema);
+        baseSchema = z33.readonly(baseSchema);
       }
       if (schema.default !== void 0) {
         baseSchema = baseSchema.default(schema.default);
@@ -22602,7 +22602,7 @@ var require_from_json_schema = __commonJS({
     }
     function fromJSONSchema(schema, params) {
       if (typeof schema === "boolean") {
-        return schema ? z17.any() : z17.never();
+        return schema ? z33.any() : z33.never();
       }
       let normalized;
       try {
@@ -23271,9 +23271,9 @@ var require_zod = __commonJS({
     };
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.default = exports2.z = void 0;
-    var z17 = __importStar(require_external());
-    exports2.z = z17;
-    exports2.default = z17;
+    var z33 = __importStar(require_external());
+    exports2.z = z33;
+    exports2.default = z33;
     __exportStar(require_external(), exports2);
     (function() {
       var keys = Object.getOwnPropertyNames(exports2);
@@ -23371,17 +23371,17 @@ var require_visit2 = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path) {
-      const ctrl = callVisitor(key, node, visitor, path);
+    function visit_(key, node, visitor, path2) {
+      const ctrl = callVisitor(key, node, visitor, path2);
       if (identity2.isNode(ctrl) || identity2.isPair(ctrl)) {
-        replaceNode(key, path, ctrl);
-        return visit_(key, ctrl, visitor, path);
+        replaceNode(key, path2, ctrl);
+        return visit_(key, ctrl, visitor, path2);
       }
       if (typeof ctrl !== "symbol") {
         if (identity2.isCollection(node)) {
-          path = Object.freeze(path.concat(node));
+          path2 = Object.freeze(path2.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path);
+            const ci = visit_(i, node.items[i], visitor, path2);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -23392,13 +23392,13 @@ var require_visit2 = __commonJS({
             }
           }
         } else if (identity2.isPair(node)) {
-          path = Object.freeze(path.concat(node));
-          const ck = visit_("key", node.key, visitor, path);
+          path2 = Object.freeze(path2.concat(node));
+          const ck = visit_("key", node.key, visitor, path2);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path);
+          const cv = visit_("value", node.value, visitor, path2);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -23419,17 +23419,17 @@ var require_visit2 = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path) {
-      const ctrl = await callVisitor(key, node, visitor, path);
+    async function visitAsync_(key, node, visitor, path2) {
+      const ctrl = await callVisitor(key, node, visitor, path2);
       if (identity2.isNode(ctrl) || identity2.isPair(ctrl)) {
-        replaceNode(key, path, ctrl);
-        return visitAsync_(key, ctrl, visitor, path);
+        replaceNode(key, path2, ctrl);
+        return visitAsync_(key, ctrl, visitor, path2);
       }
       if (typeof ctrl !== "symbol") {
         if (identity2.isCollection(node)) {
-          path = Object.freeze(path.concat(node));
+          path2 = Object.freeze(path2.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path);
+            const ci = await visitAsync_(i, node.items[i], visitor, path2);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -23440,13 +23440,13 @@ var require_visit2 = __commonJS({
             }
           }
         } else if (identity2.isPair(node)) {
-          path = Object.freeze(path.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path);
+          path2 = Object.freeze(path2.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path2);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path);
+          const cv = await visitAsync_("value", node.value, visitor, path2);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -23473,23 +23473,23 @@ var require_visit2 = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path) {
+    function callVisitor(key, node, visitor, path2) {
       if (typeof visitor === "function")
-        return visitor(key, node, path);
+        return visitor(key, node, path2);
       if (identity2.isMap(node))
-        return visitor.Map?.(key, node, path);
+        return visitor.Map?.(key, node, path2);
       if (identity2.isSeq(node))
-        return visitor.Seq?.(key, node, path);
+        return visitor.Seq?.(key, node, path2);
       if (identity2.isPair(node))
-        return visitor.Pair?.(key, node, path);
+        return visitor.Pair?.(key, node, path2);
       if (identity2.isScalar(node))
-        return visitor.Scalar?.(key, node, path);
+        return visitor.Scalar?.(key, node, path2);
       if (identity2.isAlias(node))
-        return visitor.Alias?.(key, node, path);
+        return visitor.Alias?.(key, node, path2);
       return void 0;
     }
-    function replaceNode(key, path, node) {
-      const parent = path[path.length - 1];
+    function replaceNode(key, path2, node) {
+      const parent = path2[path2.length - 1];
       if (identity2.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity2.isPair(parent)) {
@@ -24101,10 +24101,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity2 = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path, value) {
+    function collectionFromPath(schema, path2, value) {
       let v = value;
-      for (let i = path.length - 1; i >= 0; --i) {
-        const k = path[i];
+      for (let i = path2.length - 1; i >= 0; --i) {
+        const k = path2[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -24123,7 +24123,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path) => path == null || typeof path === "object" && !!path[Symbol.iterator]().next().done;
+    var isEmptyPath = (path2) => path2 == null || typeof path2 === "object" && !!path2[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -24153,11 +24153,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path, value) {
-        if (isEmptyPath(path))
+      addIn(path2, value) {
+        if (isEmptyPath(path2))
           this.add(value);
         else {
-          const [key, ...rest] = path;
+          const [key, ...rest] = path2;
           const node = this.get(key, true);
           if (identity2.isCollection(node))
             node.addIn(rest, value);
@@ -24171,8 +24171,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path) {
-        const [key, ...rest] = path;
+      deleteIn(path2) {
+        const [key, ...rest] = path2;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -24186,8 +24186,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path, keepScalar) {
-        const [key, ...rest] = path;
+      getIn(path2, keepScalar) {
+        const [key, ...rest] = path2;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity2.isScalar(node) ? node.value : node;
@@ -24205,8 +24205,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path) {
-        const [key, ...rest] = path;
+      hasIn(path2) {
+        const [key, ...rest] = path2;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -24216,8 +24216,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path, value) {
-        const [key, ...rest] = path;
+      setIn(path2, value) {
+        const [key, ...rest] = path2;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -24261,14 +24261,14 @@ var require_foldFlowLines = __commonJS({
     var FOLD_FLOW = "flow";
     var FOLD_BLOCK = "block";
     var FOLD_QUOTED = "quoted";
-    function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+    function foldFlowLines(text3, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
       if (!lineWidth || lineWidth < 0)
-        return text2;
+        return text3;
       if (lineWidth < minContentWidth)
         minContentWidth = 0;
       const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent.length);
-      if (text2.length <= endStep)
-        return text2;
+      if (text3.length <= endStep)
+        return text3;
       const folds = [];
       const escapedFolds = {};
       let end = lineWidth - indent.length;
@@ -24285,14 +24285,14 @@ var require_foldFlowLines = __commonJS({
       let escStart = -1;
       let escEnd = -1;
       if (mode === FOLD_BLOCK) {
-        i = consumeMoreIndentedLines(text2, i, indent.length);
+        i = consumeMoreIndentedLines(text3, i, indent.length);
         if (i !== -1)
           end = i + endStep;
       }
-      for (let ch; ch = text2[i += 1]; ) {
+      for (let ch; ch = text3[i += 1]; ) {
         if (mode === FOLD_QUOTED && ch === "\\") {
           escStart = i;
-          switch (text2[i + 1]) {
+          switch (text3[i + 1]) {
             case "x":
               i += 3;
               break;
@@ -24309,12 +24309,12 @@ var require_foldFlowLines = __commonJS({
         }
         if (ch === "\n") {
           if (mode === FOLD_BLOCK)
-            i = consumeMoreIndentedLines(text2, i, indent.length);
+            i = consumeMoreIndentedLines(text3, i, indent.length);
           end = i + indent.length + endStep;
           split = void 0;
         } else {
           if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
-            const next = text2[i + 1];
+            const next = text3[i + 1];
             if (next && next !== " " && next !== "\n" && next !== "	")
               split = i;
           }
@@ -24326,12 +24326,12 @@ var require_foldFlowLines = __commonJS({
             } else if (mode === FOLD_QUOTED) {
               while (prev === " " || prev === "	") {
                 prev = ch;
-                ch = text2[i += 1];
+                ch = text3[i += 1];
                 overflow = true;
               }
               const j = i > escEnd + 1 ? i - 2 : escStart - 1;
               if (escapedFolds[j])
-                return text2;
+                return text3;
               folds.push(j);
               escapedFolds[j] = true;
               end = j + endStep;
@@ -24346,39 +24346,39 @@ var require_foldFlowLines = __commonJS({
       if (overflow && onOverflow)
         onOverflow();
       if (folds.length === 0)
-        return text2;
+        return text3;
       if (onFold)
         onFold();
-      let res = text2.slice(0, folds[0]);
+      let res = text3.slice(0, folds[0]);
       for (let i2 = 0; i2 < folds.length; ++i2) {
         const fold = folds[i2];
-        const end2 = folds[i2 + 1] || text2.length;
+        const end2 = folds[i2 + 1] || text3.length;
         if (fold === 0)
           res = `
-${indent}${text2.slice(0, end2)}`;
+${indent}${text3.slice(0, end2)}`;
         else {
           if (mode === FOLD_QUOTED && escapedFolds[fold])
-            res += `${text2[fold]}\\`;
+            res += `${text3[fold]}\\`;
           res += `
-${indent}${text2.slice(fold + 1, end2)}`;
+${indent}${text3.slice(fold + 1, end2)}`;
         }
       }
       return res;
     }
-    function consumeMoreIndentedLines(text2, i, indent) {
+    function consumeMoreIndentedLines(text3, i, indent) {
       let end = i;
       let start = i + 1;
-      let ch = text2[start];
+      let ch = text3[start];
       while (ch === " " || ch === "	") {
         if (i < start + indent) {
-          ch = text2[++i];
+          ch = text3[++i];
         } else {
           do {
-            ch = text2[++i];
+            ch = text3[++i];
           } while (ch && ch !== "\n");
           end = i;
           start = i + 1;
-          ch = text2[start];
+          ch = text3[start];
         }
       }
       return end;
@@ -26155,8 +26155,8 @@ var require_int2 = __commonJS({
     var stringifyNumber = require_stringifyNumber();
     var intIdentify = (value) => typeof value === "bigint" || Number.isInteger(value);
     function intResolve(str, offset, radix, { intAsBigInt }) {
-      const sign = str[0];
-      if (sign === "-" || sign === "+")
+      const sign2 = str[0];
+      if (sign2 === "-" || sign2 === "+")
         offset += 1;
       str = str.substring(offset).replace(/_/g, "");
       if (intAsBigInt) {
@@ -26172,10 +26172,10 @@ var require_int2 = __commonJS({
             break;
         }
         const n2 = BigInt(str);
-        return sign === "-" ? BigInt(-1) * n2 : n2;
+        return sign2 === "-" ? BigInt(-1) * n2 : n2;
       }
       const n = parseInt(str, radix);
-      return sign === "-" ? -1 * n : n;
+      return sign2 === "-" ? -1 * n : n;
     }
     function intStringify(node, radix, prefix) {
       const { value } = node;
@@ -26322,11 +26322,11 @@ var require_timestamp = __commonJS({
     "use strict";
     var stringifyNumber = require_stringifyNumber();
     function parseSexagesimal(str, asBigInt) {
-      const sign = str[0];
-      const parts = sign === "-" || sign === "+" ? str.substring(1) : str;
+      const sign2 = str[0];
+      const parts = sign2 === "-" || sign2 === "+" ? str.substring(1) : str;
       const num = (n) => asBigInt ? BigInt(n) : Number(n);
       const res = parts.replace(/_/g, "").split(":").reduce((res2, p) => res2 * num(60) + num(p), num(0));
-      return sign === "-" ? num(-1) * res : res;
+      return sign2 === "-" ? num(-1) * res : res;
     }
     function stringifySexagesimal(node) {
       let { value } = node;
@@ -26335,9 +26335,9 @@ var require_timestamp = __commonJS({
         num = (n) => BigInt(n);
       else if (isNaN(value) || !isFinite(value))
         return stringifyNumber.stringifyNumber(node);
-      let sign = "";
+      let sign2 = "";
       if (value < 0) {
-        sign = "-";
+        sign2 = "-";
         value *= num(-1);
       }
       const _60 = num(60);
@@ -26352,7 +26352,7 @@ var require_timestamp = __commonJS({
           parts.unshift(value);
         }
       }
-      return sign + parts.map((n) => String(n).padStart(2, "0")).join(":").replace(/000000\d*$/, "");
+      return sign2 + parts.map((n) => String(n).padStart(2, "0")).join(":").replace(/000000\d*$/, "");
     }
     var intTime = {
       identify: (value) => typeof value === "bigint" || Number.isInteger(value),
@@ -26732,9 +26732,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path, value) {
+      addIn(path2, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path, value);
+          this.contents.addIn(path2, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -26809,14 +26809,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path) {
-        if (Collection.isEmptyPath(path)) {
+      deleteIn(path2) {
+        if (Collection.isEmptyPath(path2)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path2) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -26831,10 +26831,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path, keepScalar) {
-        if (Collection.isEmptyPath(path))
+      getIn(path2, keepScalar) {
+        if (Collection.isEmptyPath(path2))
           return !keepScalar && identity2.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity2.isCollection(this.contents) ? this.contents.getIn(path, keepScalar) : void 0;
+        return identity2.isCollection(this.contents) ? this.contents.getIn(path2, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -26845,10 +26845,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path) {
-        if (Collection.isEmptyPath(path))
+      hasIn(path2) {
+        if (Collection.isEmptyPath(path2))
           return this.contents !== void 0;
-        return identity2.isCollection(this.contents) ? this.contents.hasIn(path) : false;
+        return identity2.isCollection(this.contents) ? this.contents.hasIn(path2) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -26865,13 +26865,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path, value) {
-        if (Collection.isEmptyPath(path)) {
+      setIn(path2, value) {
+        if (Collection.isEmptyPath(path2)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path2), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path, value);
+          this.contents.setIn(path2, value);
         }
       }
       /**
@@ -28832,9 +28832,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path) => {
+    visit.itemAtPath = (cst, path2) => {
       let item = cst;
-      for (const [field, index] of path) {
+      for (const [field, index] of path2) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -28843,23 +28843,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path) => {
-      const parent = visit.itemAtPath(cst, path.slice(0, -1));
-      const field = path[path.length - 1][0];
+    visit.parentCollection = (cst, path2) => {
+      const parent = visit.itemAtPath(cst, path2.slice(0, -1));
+      const field = path2[path2.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path, item, visitor) {
-      let ctrl = visitor(item, path);
+    function _visit(path2, item, visitor) {
+      let ctrl = visitor(item, path2);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path2.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -28870,10 +28870,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path);
+            ctrl = ctrl(item, path2);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path2) : ctrl;
     }
     exports2.visit = visit;
   }
@@ -30631,905 +30631,18 @@ __export(recovery_maintenance_exports, {
 });
 module.exports = __toCommonJS(recovery_maintenance_exports);
 var import_node_path20 = require("node:path");
-var import_node_util17 = require("node:util");
+var import_node_util19 = require("node:util");
 
-// ../bobs-big-brain-registrar/apps/curator/dist/recovery/sensitivity-constraint.js
-var import_node_util2 = require("node:util");
-
-// ../bobs-big-brain-registrar/packages/common/dist/hash.js
-var import_node_crypto = require("node:crypto");
-function computeContentHash(content) {
-  return (0, import_node_crypto.createHash)("sha256").update(content, "utf8").digest("hex");
-}
-
-// ../bobs-big-brain-registrar/packages/common/dist/uuid-v5.js
-var import_node_crypto2 = require("node:crypto");
-var SPOOL_UUID_NAMESPACE = ["6c6f6e67-7368-6f72", "6500-69636f73706c"].join("-");
-var NAME_FIELD_SEPARATOR = String.fromCharCode(0);
-function uuidStringToBytes(uuid) {
-  const hex = uuid.replace(/-/g, "");
-  if (hex.length !== 32) {
-    throw new Error(`Invalid UUID: ${uuid}`);
-  }
-  return Buffer.from(hex, "hex");
-}
-function uuidBytesToString(bytes) {
-  const hex = bytes.toString("hex");
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20, 32)
-  ].join("-");
-}
-function uuidV5(namespace, name) {
-  const nsBytes = uuidStringToBytes(namespace);
-  const nameBytes = Buffer.from(name, "utf8");
-  const hash = (0, import_node_crypto2.createHash)("sha1").update(nsBytes).update(nameBytes).digest();
-  const bytes = Buffer.from(hash.subarray(0, 16));
-  bytes[6] = bytes[6] & 15 | 80;
-  bytes[8] = bytes[8] & 63 | 128;
-  return uuidBytesToString(bytes);
-}
-function deriveCandidateId(workspaceId, relPath, bodySha256) {
-  const name = [workspaceId, relPath, bodySha256].join(NAME_FIELD_SEPARATOR);
-  return uuidV5(SPOOL_UUID_NAMESPACE, name);
-}
-function deriveMemoryId(candidateId, contentHash) {
-  const name = ["memory", candidateId, contentHash].join(NAME_FIELD_SEPARATOR);
-  return uuidV5(SPOOL_UUID_NAMESPACE, name);
-}
-function deriveAuditEventId(memoryId, action, discriminator = "") {
-  const name = ["audit", memoryId, action, discriminator].join(NAME_FIELD_SEPARATOR);
-  return uuidV5(SPOOL_UUID_NAMESPACE, name);
-}
-function derivePolicyEvaluationId(memoryId, ruleId, discriminator = "") {
-  const name = ["policy", memoryId, ruleId, discriminator].join(NAME_FIELD_SEPARATOR);
-  return uuidV5(SPOOL_UUID_NAMESPACE, name);
-}
-function deriveLinkId(sourceMemoryId, targetMemoryId, linkType) {
-  const name = ["link", sourceMemoryId, targetMemoryId, linkType].join(NAME_FIELD_SEPARATOR);
-  return uuidV5(SPOOL_UUID_NAMESPACE, name);
-}
-
-// ../bobs-big-brain-registrar/packages/common/dist/paths.js
-var import_node_path = require("node:path");
-var import_node_os = require("node:os");
-var DEFAULT_TEAMKB_BASE = (0, import_node_path.join)((0, import_node_os.homedir)(), ".teamkb");
-function getTeamKbBasePath() {
-  const basePath = process.env["TEAMKB_BASE_PATH"];
-  if (typeof basePath === "string" && basePath.trim() !== "") {
-    return basePath.trim();
-  }
-  const teamKbHome = process.env["TEAMKB_HOME"];
-  if (typeof teamKbHome === "string" && teamKbHome.trim() !== "") {
-    return teamKbHome.trim();
-  }
-  return DEFAULT_TEAMKB_BASE;
-}
-
-// ../bobs-big-brain-registrar/packages/common/dist/origin-token.js
-var import_node_crypto3 = require("node:crypto");
-var UNATTESTED_CHANNEL = "unattested";
-var FIELD_SEPARATOR = String.fromCharCode(0);
-function buildOriginTokenPayload(identity2) {
-  return [identity2.candidateId, identity2.tenantId, identity2.capturedAt].join(FIELD_SEPARATOR);
-}
-function mintOriginToken(secret, identity2) {
-  return (0, import_node_crypto3.createHmac)("sha256", secret).update(buildOriginTokenPayload(identity2), "utf8").digest("hex");
-}
-function verifyOriginToken(secret, identity2, tokenHmac) {
-  if (!/^[0-9a-f]{64}$/.test(tokenHmac))
-    return false;
-  const expected = Buffer.from(mintOriginToken(secret, identity2), "hex");
-  const presented = Buffer.from(tokenHmac, "hex");
-  if (expected.length !== presented.length)
-    return false;
-  return (0, import_node_crypto3.timingSafeEqual)(expected, presented);
-}
-function hashOriginToken(tokenHmac) {
-  return (0, import_node_crypto3.createHash)("sha256").update(tokenHmac, "utf8").digest("hex");
-}
-var ORIGIN_TOKEN_HASH_SURFACE_LEN = 16;
-
-// ../bobs-big-brain-registrar/packages/common/dist/audience.js
-var DEFAULT_AUDIENCE = "tenant";
-var AUDIENCE_RANK = Object.freeze({
-  tenant: 0,
-  admins: 1,
-  owner: 2
-});
-var READER_ROLE_CLEARANCE = Object.freeze({
-  member: 0,
-  admin: 1,
-  owner: 2
-});
-function resolveAudience(audience) {
-  return audience === void 0 || audience === null ? DEFAULT_AUDIENCE : audience;
-}
-function isAudienceVisibleToRole(audience, role) {
-  if (role === void 0 || role === null)
-    return false;
-  if (!Object.hasOwn(READER_ROLE_CLEARANCE, role))
-    return false;
-  const effective = resolveAudience(audience);
-  if (!Object.hasOwn(AUDIENCE_RANK, effective))
-    return false;
-  return AUDIENCE_RANK[effective] <= READER_ROLE_CLEARANCE[role];
-}
-function isExportableAudience(audience) {
-  return resolveAudience(audience) === DEFAULT_AUDIENCE;
-}
-function validateAudienceNarrowing(from, to) {
-  const current = resolveAudience(from);
-  if (!Object.hasOwn(AUDIENCE_RANK, current)) {
-    return {
-      valid: false,
-      code: "unknown_from",
-      error: `Current audience "${current}" is not a known tier; fix the record before narrowing it`
-    };
-  }
-  if (to === void 0 || to === null || !Object.hasOwn(AUDIENCE_RANK, to)) {
-    return {
-      valid: false,
-      code: "unknown_to",
-      error: `Unknown audience "${String(to)}" (expected one of: ${Object.keys(AUDIENCE_RANK).join(", ")})`
-    };
-  }
-  const fromRank = AUDIENCE_RANK[current];
-  const toRank = AUDIENCE_RANK[to];
-  if (toRank === fromRank) {
-    return { valid: false, code: "same", error: `Audience is already "${current}"` };
-  }
-  if (toRank < fromRank) {
-    return {
-      valid: false,
-      code: "widening",
-      error: `Refusing to widen audience "${current}" -> "${to}": this operation only narrows (tenant -> admins -> owner). Widening is a separate governed path (K4) and is not available.`
-    };
-  }
-  return { valid: true, from: current, to };
-}
-
-// ../bobs-big-brain-registrar/packages/common/dist/disclosure-filter.js
-var COMPENSATION_TERMS_PATTERN = /\bsalary\b|base pay\b|take[- ]home pay\b|(?:launch|signing|sign[- ]on) bonus|equity\s+(?:stakes?|grants?|granted|options?)\b|equity\s+[0-9]|\bvesting\b|\bRSUs?\b|stock options?\b|revenue[- ]share\s*[0-9]|7[- ]bucket/i;
-var RATIO_SPLIT_PATTERN = /[0-9]{1,3}\s*\/\s*[0-9]{1,3}\s*(?:split|share)|[0-9]{1,2}\s*\/\s*[0-9]{1,2}\s*(?:max|→|->)\s*[0-9]{1,2}\s*\/\s*[0-9]{1,2}/i;
-var COMP_CONTEXT_PATTERN = /\b(?:compensation|comp|revenue|profit|equity|payout|royalty|salary|wage|bonus|earnings)\b|take[- ]home/i;
-var PII_PATTERN = /[0-9]{3}-[0-9]{2}-[0-9]{4}|\bSSN\b|social security (?:number|no)|background[- ]check (?:result|report|passed|failed)|date of birth|\bDOB\b\s*[:=]/i;
-var SECRET_PATTERNS = [
-  // AWS access key id
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
-  // GitHub tokens (PAT classic/fine-grained, OAuth, app, refresh)
-  /\bgh[pousr]_[0-9A-Za-z]{36,255}\b/,
-  // GitLab personal access token
-  /\bglpat-[0-9A-Za-z_-]{20,22}\b/,
-  // Slack token
-  /\bxox[baprs]-[0-9A-Za-z-]{10,72}\b/,
-  // Stripe secret/restricted key
-  /\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,99}\b/,
-  // Google API key
-  /\bAIza[0-9A-Za-z_-]{35}\b/,
-  // OpenAI / Anthropic style provider keys
-  /\bsk-(?:ant-)?[0-9A-Za-z_-]{20,200}\b/,
-  // npm token
-  /\bnpm_[0-9A-Za-z]{36}\b/,
-  // SendGrid
-  /\bSG\.[0-9A-Za-z_-]{16,32}\.[0-9A-Za-z_-]{16,64}\b/,
-  // JWT (header.payload.signature, base64url segments)
-  /\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}\b/,
-  // PEM private-key block headers (RSA/EC/OPENSSH/PGP/generic)
-  /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/
-];
-var INVISIBLE_CHARS = new RegExp("[" + [
-  173,
-  // soft hyphen
-  1564,
-  // Arabic letter mark
-  6158,
-  // Mongolian vowel separator
-  8203,
-  // zero-width space
-  8204,
-  // zero-width non-joiner
-  8205,
-  // zero-width joiner
-  8206,
-  // left-to-right mark
-  8207,
-  // right-to-left mark
-  8234,
-  // LTR embedding
-  8235,
-  // RTL embedding
-  8236,
-  // pop directional formatting
-  8237,
-  // LTR override
-  8238,
-  // RTL override
-  8288,
-  // word joiner
-  8289,
-  // function application
-  8290,
-  // invisible times
-  8291,
-  // invisible separator
-  8292,
-  // invisible plus
-  8294,
-  // LTR isolate
-  8295,
-  // RTL isolate
-  8296,
-  // first strong isolate
-  8297,
-  // pop directional isolate
-  65279
-  // BOM / zero-width no-break space
-].map((cp) => String.fromCodePoint(cp)).join("") + "]", "g");
-var HOMOGLYPH_MAP = /* @__PURE__ */ new Map([
-  // Cyrillic look-alikes
-  ["\u0430", "a"],
-  ["\u0435", "e"],
-  ["\u043E", "o"],
-  ["\u0440", "p"],
-  ["\u0441", "c"],
-  ["\u0443", "y"],
-  ["\u0445", "x"],
-  ["\u0455", "s"],
-  ["\u0456", "i"],
-  ["\u0458", "j"],
-  ["\u0501", "d"],
-  ["\u041C", "M"],
-  ["\u0405", "S"],
-  ["\u0406", "I"],
-  ["\u0408", "J"],
-  ["\u0500", "D"],
-  ["\u0422", "T"],
-  ["\u0412", "B"],
-  ["\u041D", "H"],
-  ["\u0410", "A"],
-  ["\u0415", "E"],
-  ["\u041E", "O"],
-  ["\u0420", "P"],
-  ["\u0421", "C"],
-  ["\u0423", "Y"],
-  ["\u0425", "X"],
-  // Greek look-alikes
-  ["\u03BF", "o"],
-  ["\u03BD", "v"],
-  ["\u03B1", "a"],
-  ["\u03C1", "p"],
-  ["\u0399", "I"],
-  ["\u0392", "B"],
-  ["\u0391", "A"],
-  ["\u0395", "E"],
-  ["\u039F", "O"],
-  ["\u03A1", "P"],
-  ["\u03A5", "Y"],
-  ["\u03A7", "X"]
-]);
-function foldHomoglyphs(text2) {
-  let out = "";
-  for (const ch of text2) {
-    out += HOMOGLYPH_MAP.get(ch) ?? ch;
-  }
-  return out;
-}
-function decodeOnce(text2) {
-  if (!text2.includes("%"))
-    return text2;
-  try {
-    return decodeURIComponent(text2);
-  } catch {
-    return text2;
-  }
-}
-function normalizeForScan(text2) {
-  const decoded = decodeOnce(text2);
-  const nfkc = decoded.normalize("NFKC");
-  const stripped = nfkc.replace(INVISIBLE_CHARS, "");
-  return foldHomoglyphs(stripped);
-}
-function scanNormalized(text2) {
-  for (const pat of SECRET_PATTERNS) {
-    if (pat.test(text2))
-      return { category: "secret" };
-  }
-  if (PII_PATTERN.test(text2))
-    return { category: "pii" };
-  if (COMPENSATION_TERMS_PATTERN.test(text2))
-    return { category: "compensation" };
-  if (RATIO_SPLIT_PATTERN.test(text2) && COMP_CONTEXT_PATTERN.test(text2)) {
-    return { category: "compensation" };
-  }
-  return null;
-}
-function scanForDisclosure(text2) {
-  try {
-    return scanNormalized(normalizeForScan(text2));
-  } catch {
-    return { category: "secret" };
-  }
-}
-function scanDisclosureFields(fields) {
-  for (const field of fields) {
-    const violation = scanForDisclosure(field);
-    if (violation !== null)
-      return violation;
-  }
-  return null;
-}
-var ENUM_CONSTRAINED_FIELDS = /* @__PURE__ */ new Set([
-  "status",
-  "source",
-  "category",
-  "trustLevel",
-  "confidence",
-  "sensitivity",
-  "type"
-]);
-function collectFreeTextFields(input) {
-  const out = [];
-  const seen = /* @__PURE__ */ new WeakSet();
-  const MAX_DEPTH = 16;
-  const walk = (value, depth) => {
-    if (depth > MAX_DEPTH)
-      return;
-    if (typeof value === "string") {
-      out.push(value);
-      return;
-    }
-    if (value === null || typeof value !== "object")
-      return;
-    if (seen.has(value))
-      return;
-    seen.add(value);
-    if (Array.isArray(value)) {
-      for (const item of value)
-        walk(item, depth + 1);
-      return;
-    }
-    for (const [key, child] of Object.entries(value)) {
-      if (ENUM_CONSTRAINED_FIELDS.has(key))
-        continue;
-      walk(child, depth + 1);
-    }
-  };
-  walk(input, 0);
-  return out;
-}
-var DisclosureRejectedError = class extends Error {
-  category;
-  constructor(category) {
-    const kind = category === "pii" ? "PII" : category === "secret" ? "a credential / secret" : "compensation / comp-split";
-    super(`Candidate rejected: content contains disallowed ${kind} material and cannot enter the governed brain.`);
-    this.name = "DisclosureRejectedError";
-    this.category = category;
-  }
-};
-function assertDisclosureClean(candidate) {
-  const fields = collectFreeTextFields(candidate);
-  const violation = scanDisclosureFields(fields);
-  if (violation !== null) {
-    throw new DisclosureRejectedError(violation.category);
-  }
-}
-
-// ../bobs-big-brain-registrar/packages/claude-runtime/dist/secrets/placeholder.js
-var TEMPLATE_PREFIX = /^[<${[%]/;
-var PLACEHOLDER_FRAGMENT = /password|passwd|passphrase|change[-_]?me|example|placeholder|redacted|x{3,}|\*{3,}|\.{3,}/i;
-var ENV_REFERENCE = /process\.env|os\.environ|getenv|secrets\./i;
-var ENV_VAR_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
-var PLACEHOLDER_WORDS = /* @__PURE__ */ new Set([
-  "pass",
-  "pwd",
-  "pw",
-  "secret",
-  "secrets",
-  "token",
-  "key",
-  "apikey",
-  "sample",
-  "dummy",
-  "hidden",
-  "masked",
-  "your",
-  "my",
-  "the",
-  "here",
-  "value",
-  "string",
-  "text",
-  "foo",
-  "bar",
-  "baz",
-  "user",
-  "username",
-  "enabled",
-  "disabled",
-  "required",
-  "optional",
-  "unknown",
-  "missing",
-  "invalid",
-  "correct",
-  "incorrect",
-  "empty",
-  "hashed",
-  "encrypted",
-  "rotated",
-  "expired",
-  "stored"
-]);
-var PATH_LIKE = /^(?:~|\.{1,2})?\//;
-var FILE_LIKE = /\.(?:ya?ml|json|env|txt|md|sops|conf|cfg|ini|toml|ts|js|py|sh|key|pem|db|kdbx|age|gpg)$/i;
-function isPlaceholderSecretValue(raw) {
-  const value = raw.trim();
-  if (value.length === 0)
-    return true;
-  if (TEMPLATE_PREFIX.test(value))
-    return true;
-  if (PLACEHOLDER_FRAGMENT.test(value))
-    return true;
-  if (ENV_REFERENCE.test(value))
-    return true;
-  if (ENV_VAR_NAME.test(value))
-    return true;
-  const words = value.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 0);
-  return words.length > 0 && words.every((word) => PLACEHOLDER_WORDS.has(word));
-}
-function isPathLikeValue(raw) {
-  const value = raw.trim();
-  return PATH_LIKE.test(value) || FILE_LIKE.test(value);
-}
-
-// ../bobs-big-brain-registrar/packages/claude-runtime/dist/secrets/patterns.js
-var SECRET_PATTERNS2 = [
-  {
-    id: "jwt",
-    name: "JWT Token",
-    regex: /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
-    description: "JSON Web Token (three base64url segments)"
-  },
-  {
-    id: "aws-key",
-    name: "AWS Access Key",
-    regex: /AKIA[0-9A-Z]{16}/,
-    description: "AWS IAM access key ID"
-  },
-  {
-    id: "github-token",
-    name: "GitHub Token",
-    regex: /gh[pousr]_[A-Za-z0-9_]{36,}/,
-    description: "GitHub personal access token, OAuth, or app token"
-  },
-  {
-    id: "generic-api-key",
-    name: "Generic API Key (sk-*)",
-    regex: /sk-[A-Za-z0-9]{20,}/,
-    description: "API key with sk- prefix (OpenAI, Stripe, etc.)"
-  },
-  {
-    id: "slack-token",
-    name: "Slack Token",
-    regex: /xox[bpras]-[0-9A-Za-z-]{10,}/,
-    description: "Slack bot, user, or app token"
-  },
-  {
-    id: "pem-key",
-    name: "PEM Private Key",
-    regex: /-----BEGIN (?:RSA |EC |DSA )?PRIVATE KEY-----/,
-    description: "PEM-encoded private key header"
-  },
-  {
-    id: "connection-string",
-    name: "Connection String with Credentials",
-    regex: /(?:mongodb|postgres|mysql|redis|amqp):\/\/[^:]+:[^@]+@/,
-    description: "Database or service connection string with embedded credentials"
-  },
-  {
-    id: "base64-auth",
-    name: "Base64 Authorization Header",
-    regex: /Basic\s+[A-Za-z0-9+/]{20,}={0,2}/,
-    description: "HTTP Basic auth header with Base64-encoded credentials"
-  },
-  {
-    id: "gcp-service-account",
-    name: "GCP Service Account JSON",
-    regex: /"type"\s*:\s*"service_account"/,
-    description: "Google Cloud service account key file marker"
-  },
-  {
-    id: "high-entropy-hex",
-    name: "High-Entropy Hex String",
-    regex: /[a-f0-9]{40,}/,
-    description: "Long hex string that may be a secret key or hash (40+ chars)"
-  },
-  {
-    id: "env-secret",
-    name: "Environment Variable Secret",
-    regex: /(?:SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY)\s*=\s*["']?[^\s"']{8,}/i,
-    description: "Environment variable assignment containing a secret value"
-  },
-  {
-    id: "azure-connection-string",
-    name: "Azure Connection String",
-    regex: /AccountKey=[A-Za-z0-9+/=]{20,}/,
-    description: "Azure Storage or Service Bus connection string with AccountKey"
-  },
-  {
-    id: "heroku-api-key",
-    name: "Heroku API Key",
-    regex: /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/,
-    description: "Heroku API key (UUID format), only in key-context",
-    // A Heroku API key is UUID-shaped, but so is a request id, a trace id, or a
-    // bead id in ordinary prose. Firing on any bare UUID over-blocks benign
-    // memories (the e06.3 eval's `neg-uuid-in-prose-01` false positive dragged
-    // secret-scanner + content-classifier precision below 1.0). Gate the rule
-    // behind key-context: only flag a UUID as a credential when a `heroku` /
-    // `api` / `key` / `token` keyword, or an assignment/secret env var, is
-    // present in the same scan window. A REAL Heroku key still fires (it is set
-    // via `HEROKU_API_KEY=` or referenced with those words); a naked UUID in
-    // prose does not. Precision up, recall held (bead compile-then-govern-e06.15).
-    //
-    // Keyword boundaries are separator-based `(?:^|[^a-z0-9])…(?:[^a-z0-9]|$)`
-    // rather than `\b`, so an underscored env-var token (`HEROKU_API_KEY`, where
-    // `\bkey\b` would fail because `_` is a word char) still satisfies the gate.
-    // The final alternative matches an env-var-style assignment (`FOO=` / `FOO:`).
-    // Linear-time (no nested quantifiers) — ReDoS-safe.
-    requiresContext: /(?:^|[^a-z0-9])(?:heroku|api[-_ ]?key|api|key|token|secret|credential|bearer)(?:[^a-z0-9]|$)|[A-Za-z][A-Za-z0-9_]*\s*[:=]/i
-  },
-  {
-    id: "mysql-connection-string",
-    name: "MySQL Connection String",
-    regex: /mysql:\/\/[^:]+:[^@]+@[^\s]+/,
-    description: "MySQL connection string with embedded password"
-  },
-  {
-    id: "postgres-connection-string",
-    name: "PostgreSQL Connection String",
-    regex: /postgres(?:ql)?:\/\/[^:]+:[^@]+@[^\s]+/,
-    description: "PostgreSQL connection string with embedded password"
-  },
-  {
-    id: "prose-password",
-    name: "Password Stated in Prose",
-    // A password written as a SENTENCE, which no key=value or token-shaped rule
-    // sees: "The sudo password for the migration is `…`", "the recommended sudo
-    // password for <user> is `…`", `"password": "…"`. Shape: the keyword, at most
-    // 40 same-line characters, then `is` / `was` / `:` / `=`, then a quoted or
-    // backticked value of 6–128 non-whitespace characters (group 1).
-    //
-    // Precision comes from three places. (1) The value must be QUOTED — the bare
-    // word "password", `password: <your password>` and `password = os.environ[…]`
-    // have no quoted value and never match. (2) The value has no whitespace — a
-    // quoted phrase ("not stored anywhere") is prose. (3) `accept` rejects
-    // stand-ins, env-var references and file paths. The whitespace-stripped view
-    // is skipped because it would glue such a phrase into a password-shaped token.
-    //
-    // Linear time: one bounded lazy window (≤40) per keyword, bounded value class.
-    regex: /(?:password|passwd|passphrase)[^\n]{0,40}?(?:\b(?:is|was)\b\s*[:=]?|[:=])\s*[*_]{0,3}[`"'“‘]([^\s`"'“”‘’]{6,128})[`"'”’]/i,
-    description: "Password stated in a sentence or key/value pair with a quoted or backticked value",
-    accept: (match) => {
-      const value = match[1] ?? "";
-      return !isPlaceholderSecretValue(value) && !isPathLikeValue(value);
-    },
-    skipWhitespaceStrippedView: true
-  },
-  {
-    id: "url-embedded-credentials",
-    name: "URL with Embedded Credentials",
-    // `scheme://user:secret@host` for ANY scheme (the scheme-specific rules above
-    // only know five). Group 1 = user, group 2 = secret. The secret class
-    // excludes `/ ? # @` and whitespace — in a real URL those are percent-encoded
-    // inside userinfo — so `http://host:8080/path@x` and
-    // `http://host:3000?email=a@b` (a PORT, not a password) never match.
-    //
-    // `accept` rejects documentation placeholders: `username:password`,
-    // `user:pass`, `<password>`, `${DB_PASSWORD}`, `{password}`, `changeme`, …
-    // Linear time: every quantified class is bounded and mutually delimited.
-    regex: /\b[a-z][a-z0-9+.-]{1,31}:\/\/([^\s:@/?#]{0,128}):([^\s@/?#]{3,256})@[^\s@/?#:]/i,
-    description: "URL of any scheme carrying user:secret@ credentials (placeholders excluded)",
-    accept: (match) => !isPlaceholderSecretValue(match[2] ?? ""),
-    skipWhitespaceStrippedView: true
-  }
-];
-var PII_PATTERNS = [
-  {
-    id: "email-address",
-    name: "Email Address",
-    regex: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
-    description: "Email address"
-  },
-  {
-    id: "us-phone",
-    name: "US Phone Number",
-    regex: /(?:\+1[-.\s]?)?\(?[0-9]{3}\)?[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}/,
-    description: "US phone number in various formats"
-  },
-  {
-    id: "ssn-like",
-    name: "SSN-like Pattern",
-    regex: /\b[0-9]{3}-[0-9]{2}-[0-9]{4}\b/,
-    description: "Social Security Number pattern (XXX-XX-XXXX)"
-  },
-  // The three patterns below converge this classifier's PII vocabulary UP to the
-  // repository-boundary disclosure filter's PII_PATTERN
-  // (@qmd-team-intent-kb/common). The boundary filter caught SSN keyword, DOB,
-  // and background-check terms; classifyContent did not, so a DOB-only leak
-  // passed the policy pipeline (which gates on classifyContent) and was caught
-  // only at the write boundary — the two vocabularies had drifted, and the
-  // classifier was the weaker one (the e06.3 eval's `pii-inline-dob-01`
-  // documented gap). Adding these TIGHTENS detection (the safe direction) so the
-  // policy pipeline rejects DOB / background-check / SSN-keyword PII pre-boundary
-  // too. Bounded character classes only — linear time, no ReDoS surface.
-  {
-    id: "ssn-keyword",
-    name: "SSN Keyword",
-    regex: /\bSSN\b|social security (?:number|no)/i,
-    description: "Social Security Number referenced by keyword (SSN / social security number)"
-  },
-  {
-    id: "date-of-birth",
-    name: "Date of Birth",
-    regex: /date of birth|\bDOB\b\s*[:=]/i,
-    description: "Date-of-birth disclosure (date of birth / DOB: / DOB=)"
-  },
-  {
-    id: "background-check",
-    name: "Background Check Data",
-    regex: /background[- ]check (?:result|report|passed|failed)/i,
-    description: "Background-check result/report disclosure"
-  }
-];
-
-// ../bobs-big-brain-registrar/packages/claude-runtime/dist/secrets/secret-scanner.js
-var LIMITS = {
-  /** Max content length (chars) the newline-collapsed pre-pass will process. */
-  collapsedScanMaxChars: 512 * 1024,
-  /** Min length of a base64/hex candidate substring worth decoding (avoids noise). */
-  minEncodedCandidateLen: 24,
-  /** Max length of a single encoded candidate we will decode (bounds one decode). */
-  maxEncodedCandidateLen: 8 * 1024,
-  /** Max number of encoded candidates decoded per scan (bounds candidate count). */
-  maxEncodedCandidates: 64,
-  /** Max total decoded bytes across all candidates (bounds aggregate decode work). */
-  maxTotalDecodedBytes: 256 * 1024
-};
-var BASE64_CANDIDATE_RE = /[A-Za-z0-9+/_-]{24,}={0,2}/g;
-var HEX_CANDIDATE_RE = /[A-Fa-f0-9]{24,}/g;
-function firstCountedMatch(pattern, text2) {
-  if (!pattern.accept) {
-    if (pattern.regex.global || pattern.regex.sticky) {
-      pattern.regex.lastIndex = 0;
-    }
-    return pattern.regex.exec(text2);
-  }
-  const flags = pattern.regex.flags.includes("g") ? pattern.regex.flags : pattern.regex.flags + "g";
-  const walker = new RegExp(pattern.regex.source, flags);
-  let match = walker.exec(text2);
-  while (match !== null) {
-    if (pattern.accept(match))
-      return match;
-    if (match[0].length === 0)
-      walker.lastIndex += 1;
-    match = walker.exec(text2);
-  }
-  return null;
-}
-function execWithContext(pattern, text2, contextText) {
-  const match = firstCountedMatch(pattern, text2);
-  if (!match)
-    return null;
-  if (pattern.requiresContext) {
-    if (pattern.requiresContext.global || pattern.requiresContext.sticky) {
-      pattern.requiresContext.lastIndex = 0;
-    }
-    const window = contextText ?? text2;
-    if (!pattern.requiresContext.test(window))
-      return null;
-  }
-  return match;
-}
-function scanFlat(text2, patterns, matches, locate, patternIdOverride, contextText) {
-  for (const pattern of patterns) {
-    const match = execWithContext(pattern, text2, contextText);
-    if (match) {
-      const { line, column } = locate(match.index, match[0].length);
-      matches.push({
-        patternId: patternIdOverride ? patternIdOverride(pattern.id) : pattern.id,
-        patternName: pattern.name,
-        line,
-        column,
-        matchLength: match[0].length
-      });
-    }
-  }
-}
-function scanNewlineCollapsed(content, patterns, alreadyFired, matches) {
-  if (content.length > LIMITS.collapsedScanMaxChars)
-    return;
-  const singleSpace = content.replace(/\s+/g, " ");
-  const noWhitespace = content.replace(/\s+/g, "");
-  const remaining = patterns.filter((p) => !alreadyFired.has(p.id));
-  if (remaining.length === 0)
-    return;
-  const locate = () => ({ line: 1, column: 1 });
-  const before = matches.length;
-  scanFlat(singleSpace, remaining, matches, locate);
-  const stillUnmatched = remaining.filter((p) => p.skipWhitespaceStrippedView !== true && !matches.slice(before).some((m) => m.patternId === p.id));
-  if (stillUnmatched.length > 0)
-    scanFlat(noWhitespace, stillUnmatched, matches, locate);
-}
-function scanEncodedWrapped(content, patterns, matches) {
-  let decodedCandidates = 0;
-  let decodedBytes = 0;
-  const seenWrapped = /* @__PURE__ */ new Set();
-  const tryDecode = (raw, index, decode, prefix) => {
-    if (decodedCandidates >= LIMITS.maxEncodedCandidates)
-      return;
-    if (raw.length < LIMITS.minEncodedCandidateLen)
-      return;
-    if (raw.length > LIMITS.maxEncodedCandidateLen)
-      return;
-    if (decodedBytes >= LIMITS.maxTotalDecodedBytes)
-      return;
-    const decoded = decode(raw);
-    if (decoded === null || decoded.length === 0)
-      return;
-    decodedCandidates += 1;
-    decodedBytes += decoded.length;
-    const line = index >= 0 ? content.slice(0, index).split("\n").length : 1;
-    const column = index >= 0 ? index - content.lastIndexOf("\n", index) : 1;
-    scanFlat(
-      decoded,
-      patterns,
-      matches,
-      () => ({ line, column: Math.max(1, column) }),
-      (patternId) => {
-        const wrappedId = `${prefix}:${patternId}`;
-        return wrappedId;
-      },
-      // The decoded blob is just the raw value; a context-gated pattern must be
-      // evaluated against the ORIGINAL content (where `heroku` / `api key`
-      // keywords live), else a real wrapped Heroku key is silently missed
-      // (Gemini finding, e06.15). Value regex still runs on `decoded`.
-      content
-    );
-    seenWrapped.add(raw);
-  };
-  for (const m of content.matchAll(BASE64_CANDIDATE_RE)) {
-    if (decodedCandidates >= LIMITS.maxEncodedCandidates)
-      break;
-    if (decodedBytes >= LIMITS.maxTotalDecodedBytes)
-      break;
-    const raw = m[0];
-    if (seenWrapped.has(raw))
-      continue;
-    tryDecode(raw, m.index ?? -1, decodeBase64, "base64-wrapped");
-  }
-  for (const m of content.matchAll(HEX_CANDIDATE_RE)) {
-    if (decodedCandidates >= LIMITS.maxEncodedCandidates)
-      break;
-    if (decodedBytes >= LIMITS.maxTotalDecodedBytes)
-      break;
-    const raw = m[0];
-    if (seenWrapped.has(raw) || raw.length % 2 !== 0)
-      continue;
-    tryDecode(raw, m.index ?? -1, decodeHex, "hex-wrapped");
-  }
-}
-function decodeBase64(candidate) {
-  const normalized = candidate.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
-  if (normalized.length % 4 === 1)
-    return null;
-  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-  try {
-    const buf = Buffer.from(padded, "base64");
-    if (buf.length === 0)
-      return null;
-    const text2 = buf.toString("utf8");
-    if (!isMostlyPrintable(text2))
-      return null;
-    return text2;
-  } catch {
-    return null;
-  }
-}
-function decodeHex(candidate) {
-  try {
-    const buf = Buffer.from(candidate, "hex");
-    if (buf.length === 0 || buf.length * 2 !== candidate.length)
-      return null;
-    const text2 = buf.toString("utf8");
-    if (!isMostlyPrintable(text2))
-      return null;
-    return text2;
-  } catch {
-    return null;
-  }
-}
-function isMostlyPrintable(text2) {
-  if (text2.length === 0)
-    return false;
-  let printable = 0;
-  for (let i = 0; i < text2.length; i++) {
-    const code = text2.charCodeAt(i);
-    if (code >= 32 && code <= 126 || code === 9 || code === 10 || code === 13) {
-      printable += 1;
-    }
-  }
-  return printable / text2.length >= 0.9;
-}
-function scanForSecrets(content, patterns = SECRET_PATTERNS2) {
-  const matches = [];
-  const lines = content.split("\n");
-  for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-    const line = lines[lineIdx];
-    for (const pattern of patterns) {
-      const match = execWithContext(pattern, line);
-      if (match) {
-        matches.push({
-          patternId: pattern.id,
-          patternName: pattern.name,
-          line: lineIdx + 1,
-          column: match.index + 1,
-          matchLength: match[0].length
-        });
-      }
-    }
-  }
-  if (content.includes("\n")) {
-    const firedOnLineScan = new Set(matches.map((m) => m.patternId));
-    scanNewlineCollapsed(content, patterns, firedOnLineScan, matches);
-  }
-  scanEncodedWrapped(content, patterns, matches);
-  return matches;
-}
-
-// ../bobs-big-brain-registrar/packages/claude-runtime/dist/secrets/content-classifier.js
-var INTERNAL_PATH_PATTERNS = [
-  /\/home\/[a-zA-Z0-9_.-]+\//,
-  /\/Users\/[a-zA-Z0-9_.-]+\//,
-  /[A-Z]:\\/
-];
-function classifyContent(content) {
-  const credentialMatches = scanForSecrets(content, SECRET_PATTERNS2);
-  const piiMatches = scanForSecrets(content, PII_PATTERNS);
-  const hasCredentials = credentialMatches.length > 0;
-  const hasPii = piiMatches.length > 0;
-  let hasInternalPaths = false;
-  for (const pattern of INTERNAL_PATH_PATTERNS) {
-    if (pattern.test(content)) {
-      hasInternalPaths = true;
-      break;
-    }
-  }
-  const allMatches = [...credentialMatches, ...piiMatches];
-  const matchedPatterns = [...new Set(allMatches.map((m) => m.patternId))];
-  if (hasInternalPaths) {
-    matchedPatterns.push("internal-path");
-  }
-  let sensitivityLevel = "public";
-  if (hasInternalPaths) {
-    sensitivityLevel = "internal";
-  }
-  if (hasPii) {
-    sensitivityLevel = "confidential";
-  }
-  if (hasCredentials) {
-    sensitivityLevel = "restricted";
-  }
-  return {
-    sensitivityLevel,
-    matchedPatterns,
-    hasPii,
-    hasCredentials,
-    hasInternalPaths
-  };
+// ../bobs-big-brain-registrar/apps/curator/dist/origin/source-control-read.js
+function readSourceControlInput(db, read) {
+  if (!db.inTransaction)
+    throw new Error("Source control reads require an owning transaction");
+  const changes = () => db.prepare("SELECT total_changes() AS n").get().n;
+  const before = changes();
+  const value = read();
+  if (changes() !== before)
+    throw new Error("Source control input provider wrote to the store");
+  return value;
 }
 
 // ../bobs-big-brain-registrar/packages/schema/dist/enums.js
@@ -31620,7 +30733,7 @@ var AuditAction = import_zod.z.enum([
   // the memory's id, or the candidate's id for the candidate-copy receipt.
   "redacted",
   // Human-escalation HOLD (Epic K bead K6, decision `000-docs/053-AT-DECR`,
-  // reusing the 014-AT-DECR recommend / pipeline-owns split). Three receipts,
+  // reusing the 014-AT-DECR recommend / pipeline-owns split). Receipts,
   // all with `memoryId` = the CANDIDATE's id:
   //   - `held`             — a deterministic rule outcome put the candidate on
   //                          hold. `details` carries the triggers, the declared
@@ -31635,7 +30748,9 @@ var AuditAction = import_zod.z.enum([
   // The `action` column has no CHECK constraint, so these need no migration.
   "held",
   "hold_recommended",
-  "hold_resolved"
+  "hold_resolved",
+  // Escalation intent/outcome; metadata only, never notification body or title.
+  "hold_escalated"
 ]);
 var ProposerRole = import_zod.z.enum(["admin", "member"]);
 var Audience = import_zod.z.enum(["tenant", "admins", "owner"]);
@@ -31706,18 +30821,30 @@ var ContentMetadata = import_zod2.z.object({
   audience: Audience.optional()
 });
 
-// ../bobs-big-brain-registrar/packages/schema/dist/memory-candidate.js
+// ../bobs-big-brain-registrar/packages/schema/dist/source-evidence-boundary.js
 var import_zod3 = __toESM(require_zod(), 1);
-var PrePolicyFlags = import_zod3.z.object({
-  potentialSecret: import_zod3.z.boolean().default(false),
-  lowConfidence: import_zod3.z.boolean().default(false),
-  duplicateSuspect: import_zod3.z.boolean().default(false)
+var UnsupportedSourceEvidenceFields = {
+  sourceEvidence: import_zod3.z.never().optional(),
+  sourceAssertion: import_zod3.z.never().optional(),
+  sourceClassification: import_zod3.z.never().optional(),
+  assertion: import_zod3.z.never().optional()
+};
+function hasUnsupportedSourceEvidence(value) {
+  return value !== null && typeof value === "object" && Object.keys(UnsupportedSourceEvidenceFields).some((key) => Object.prototype.hasOwnProperty.call(value, key));
+}
+
+// ../bobs-big-brain-registrar/packages/schema/dist/memory-candidate.js
+var import_zod4 = __toESM(require_zod(), 1);
+var PrePolicyFlags = import_zod4.z.object({
+  potentialSecret: import_zod4.z.boolean().default(false),
+  lowConfidence: import_zod4.z.boolean().default(false),
+  duplicateSuspect: import_zod4.z.boolean().default(false)
 });
 var MEMORY_CANDIDATE_SCHEMA_VERSION = "1";
-var OriginChannel = import_zod3.z.string().regex(/^[a-z0-9][a-z0-9-]*$/).max(64);
-var CandidateOrigin = import_zod3.z.object({
+var OriginChannel = import_zod4.z.string().regex(/^[a-z0-9][a-z0-9-]*$/).max(64);
+var CandidateOrigin = import_zod4.z.object({
   /** HMAC-SHA256 of (id, tenantId, capturedAt) under the installation secret — lowercase hex. */
-  tokenHmac: import_zod3.z.string().regex(/^[0-9a-f]{64}$/),
+  tokenHmac: import_zod4.z.string().regex(/^[0-9a-f]{64}$/),
   /** Which capture surface minted this (e.g. `local-mcp`, `team-mcp`). Self-asserted in local mode (H4). */
   channel: OriginChannel,
   /** When the token was minted (ISO-8601). Informational; the HMAC binds `capturedAt`, not this. */
@@ -31726,8 +30853,9 @@ var CandidateOrigin = import_zod3.z.object({
   message: "origin.channel 'unattested' is reserved receipt vocabulary for candidates without an origin \u2014 a client cannot claim it",
   path: ["channel"]
 });
-var MemoryCandidate = import_zod3.z.object({
-  schemaVersion: import_zod3.z.literal(MEMORY_CANDIDATE_SCHEMA_VERSION).default(MEMORY_CANDIDATE_SCHEMA_VERSION),
+var MemoryCandidate = import_zod4.z.object({
+  ...UnsupportedSourceEvidenceFields,
+  schemaVersion: import_zod4.z.literal(MEMORY_CANDIDATE_SCHEMA_VERSION).default(MEMORY_CANDIDATE_SCHEMA_VERSION),
   id: Uuid,
   status: CandidateStatus,
   source: MemorySource,
@@ -31752,20 +30880,20 @@ var MemoryCandidate = import_zod3.z.object({
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/curated-memory.js
-var import_zod4 = __toESM(require_zod(), 1);
-var PolicyEvaluation = import_zod4.z.object({
+var import_zod5 = __toESM(require_zod(), 1);
+var PolicyEvaluation = import_zod5.z.object({
   policyId: Uuid,
   ruleId: NonEmptyString,
-  result: import_zod4.z.enum(["pass", "fail", "flag"]),
-  reason: import_zod4.z.string().optional(),
+  result: import_zod5.z.enum(["pass", "fail", "flag"]),
+  reason: import_zod5.z.string().optional(),
   evaluatedAt: IsoDatetime
 });
-var SupersessionLink = import_zod4.z.object({
+var SupersessionLink = import_zod5.z.object({
   supersededBy: Uuid,
   reason: NonEmptyString,
   linkedAt: IsoDatetime
 });
-var CuratedMemory = import_zod4.z.object({
+var CuratedMemory = import_zod5.z.object({
   id: Uuid,
   candidateId: Uuid,
   source: MemorySource,
@@ -31779,12 +30907,12 @@ var CuratedMemory = import_zod4.z.object({
   metadata: ContentMetadata.default({ filePaths: [], tags: [] }),
   lifecycle: MemoryLifecycleState,
   contentHash: Sha256Hash,
-  policyEvaluations: import_zod4.z.array(PolicyEvaluation).default([]),
+  policyEvaluations: import_zod5.z.array(PolicyEvaluation).default([]),
   supersession: SupersessionLink.optional(),
   promotedAt: IsoDatetime,
   promotedBy: Author,
   updatedAt: IsoDatetime,
-  version: import_zod4.z.number().int().positive().default(1)
+  version: import_zod5.z.number().int().positive().default(1)
 }).refine((data) => {
   if (data.lifecycle === "superseded") {
     return data.supersession !== void 0;
@@ -31796,96 +30924,108 @@ var CuratedMemory = import_zod4.z.object({
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/governance-policy.js
-var import_zod5 = __toESM(require_zod(), 1);
-var PolicyRule = import_zod5.z.object({
+var import_zod6 = __toESM(require_zod(), 1);
+var PolicyRule = import_zod6.z.object({
   id: NonEmptyString,
   type: PolicyRuleType,
   action: PolicyRuleAction,
-  enabled: import_zod5.z.boolean().default(true),
-  priority: import_zod5.z.number().int().min(0).default(0),
-  parameters: import_zod5.z.record(import_zod5.z.string(), import_zod5.z.unknown()).default({}),
-  description: import_zod5.z.string().optional()
+  enabled: import_zod6.z.boolean().default(true),
+  priority: import_zod6.z.number().int().min(0).default(0),
+  parameters: import_zod6.z.record(import_zod6.z.string(), import_zod6.z.unknown()).default({}),
+  description: import_zod6.z.string().optional()
 });
-var GovernancePolicy = import_zod5.z.object({
+var GovernancePolicy = import_zod6.z.object({
   id: Uuid,
   name: NonEmptyString,
   tenantId: TenantId,
-  rules: import_zod5.z.array(PolicyRule).min(1),
-  enabled: import_zod5.z.boolean().default(true),
-  version: import_zod5.z.number().int().positive().default(1),
+  rules: import_zod6.z.array(PolicyRule).min(1),
+  enabled: import_zod6.z.boolean().default(true),
+  version: import_zod6.z.number().int().positive().default(1),
   createdAt: IsoDatetime,
   updatedAt: IsoDatetime
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/search.js
-var import_zod6 = __toESM(require_zod(), 1);
-var Pagination = import_zod6.z.object({
-  page: import_zod6.z.number().int().min(1).default(1),
-  pageSize: import_zod6.z.number().int().min(1).max(100).default(20)
+var import_zod8 = __toESM(require_zod(), 1);
+
+// ../bobs-big-brain-registrar/packages/schema/dist/contradiction-references.js
+var import_zod7 = __toESM(require_zod(), 1);
+var ContradictionReferences = import_zod7.z.discriminatedUnion("status", [
+  import_zod7.z.object({
+    status: import_zod7.z.literal("available"),
+    references: import_zod7.z.array(import_zod7.z.object({ memoryId: Uuid, title: NonEmptyString }).strict()).refine((rows) => new Set(rows.map((row) => row.memoryId.toLowerCase())).size === rows.length, "Duplicate memory reference")
+  }).strict(),
+  import_zod7.z.object({ status: import_zod7.z.literal("unavailable") }).strict()
+]);
+
+// ../bobs-big-brain-registrar/packages/schema/dist/search.js
+var Pagination = import_zod8.z.object({
+  page: import_zod8.z.number().int().min(1).default(1),
+  pageSize: import_zod8.z.number().int().min(1).max(100).default(20)
 });
-var SearchQuery = import_zod6.z.object({
+var SearchQuery = import_zod8.z.object({
   query: NonEmptyString,
   scope: SearchScope,
   tenantId: TenantId.optional(),
-  categories: import_zod6.z.array(MemoryCategory).optional(),
+  categories: import_zod8.z.array(MemoryCategory).optional(),
   dateFrom: IsoDatetime.optional(),
   dateTo: IsoDatetime.optional(),
   pagination: Pagination.default({ page: 1, pageSize: 20 })
 });
-var SearchHit = import_zod6.z.object({
+var SearchHit = import_zod8.z.object({
   /**
-   * UUID of the governed memory this hit resolves to. Present on the SQLite
-   * metadata path; absent on the qmd retrieval path, where a hit is anchored
-   * by its `citation` (qmd:// URI) rather than a store row.
+   * UUID of the governed memory this hit resolves to. Current API search
+   * supplies it on both SQLite and qmd paths. Optional for older consumers.
    */
   memoryId: Uuid.optional(),
   title: NonEmptyString,
-  snippet: import_zod6.z.string(),
-  score: import_zod6.z.number().min(0).max(1),
-  /** Governed memory category. Absent on qmd hits, which carry `collection`. */
+  snippet: import_zod8.z.string(),
+  score: import_zod8.z.number().min(0).max(1),
+  /** Current governed memory category. Optional for older consumers. */
   category: MemoryCategory.optional(),
   /**
-   * The tamper-evident citation for this hit — a `qmd://<collection>/<file>`
-   * URI emitted by qmd. This is the wedge: every retrieved answer is anchored
-   * to a verifiable source, not just recalled. Present on the qmd path.
+   * Current governed memory locator, `qmd://<collection>/<uuid>.md`, on the
+   * qmd path. It does not attest export/index freshness or authenticate content.
    */
-  citation: import_zod6.z.string().optional(),
+  citation: import_zod8.z.string().optional(),
   /** qmd collection the hit came from (e.g. `kb-curated`). Present on the qmd path. */
-  collection: import_zod6.z.string().optional(),
-  highlightedContent: import_zod6.z.string().optional(),
-  matchedAt: IsoDatetime
+  collection: import_zod8.z.string().optional(),
+  highlightedContent: import_zod8.z.string().optional(),
+  matchedAt: IsoDatetime,
+  /** Missing/unavailable is not evidence of zero conflicts. Counts are visible references only. */
+  contradictions: ContradictionReferences.optional()
 });
-var SearchResult = import_zod6.z.object({
-  hits: import_zod6.z.array(SearchHit),
-  totalCount: import_zod6.z.number().int().min(0),
+var SearchResult = import_zod8.z.object({
+  hits: import_zod8.z.array(SearchHit),
+  totalCount: import_zod8.z.number().int().min(0),
   query: NonEmptyString,
   scope: SearchScope,
-  page: import_zod6.z.number().int().min(1),
-  pageSize: import_zod6.z.number().int().min(1),
-  hasMore: import_zod6.z.boolean()
+  page: import_zod8.z.number().int().min(1),
+  pageSize: import_zod8.z.number().int().min(1),
+  hasMore: import_zod8.z.boolean()
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/audit-event.js
-var import_zod7 = __toESM(require_zod(), 1);
-var AuditEvent = import_zod7.z.object({
+var import_zod9 = __toESM(require_zod(), 1);
+var AuditEvent = import_zod9.z.object({
   id: Uuid,
   action: AuditAction,
   memoryId: Uuid,
   tenantId: TenantId,
   actor: Author,
   reason: NonEmptyString.optional(),
-  details: import_zod7.z.record(import_zod7.z.string(), import_zod7.z.unknown()).default({}),
+  details: import_zod9.z.record(import_zod9.z.string(), import_zod9.z.unknown()).default({}),
   timestamp: IsoDatetime
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/lifecycle.js
-var import_zod8 = __toESM(require_zod(), 1);
-var TransitionRequest = import_zod8.z.object({
+var import_zod10 = __toESM(require_zod(), 1);
+var TransitionRequest = import_zod10.z.object({
   reason: NonEmptyString,
   actor: Author,
   supersededBy: Uuid.optional()
 });
-var RecategorizeRequest = import_zod8.z.object({
+var RecategorizeRequest = import_zod10.z.object({
   category: MemoryCategory,
   reason: NonEmptyString,
   actor: Author
@@ -31899,1897 +31039,6 @@ var ALLOWED_TRANSITIONS = {
 function isTransitionAllowed(from, to) {
   return ALLOWED_TRANSITIONS[from].includes(to);
 }
-
-// ../bobs-big-brain-registrar/packages/repo-resolver/dist/types.js
-var import_zod9 = __toESM(require_zod(), 1);
-var RepoContext = import_zod9.z.object({
-  /** Absolute path to the repo working tree root. */
-  repoRoot: import_zod9.z.string().min(1),
-  /** Lowercased basename of `repoRoot`. */
-  repoName: import_zod9.z.string().min(1),
-  /** Origin remote URL, or null when no origin is configured. */
-  remoteUrl: import_zod9.z.string().nullable(),
-  /** Current branch, or null when HEAD is detached. */
-  branch: import_zod9.z.string().nullable(),
-  /** HEAD commit SHA (40-char hex). */
-  commitSha: import_zod9.z.string().regex(/^[0-9a-f]{40}$/),
-  /** True when a workspace manifest was detected. */
-  isMonorepo: import_zod9.z.boolean(),
-  /** Monorepo root (may equal `repoRoot`), or null when not a monorepo. */
-  workspaceRoot: import_zod9.z.string().nullable(),
-  /** Workspace package `name` containing `cwd`, or null. */
-  workspacePackage: import_zod9.z.string().nullable()
-});
-var ResolverError = import_zod9.z.discriminatedUnion("kind", [
-  import_zod9.z.object({ kind: import_zod9.z.literal("NotAGitRepo"), cwd: import_zod9.z.string() }),
-  import_zod9.z.object({ kind: import_zod9.z.literal("BareRepo"), repoRoot: import_zod9.z.string() }),
-  import_zod9.z.object({ kind: import_zod9.z.literal("NoCommits"), repoRoot: import_zod9.z.string() }),
-  import_zod9.z.object({ kind: import_zod9.z.literal("GitUnavailable"), cause: import_zod9.z.string() }),
-  import_zod9.z.object({ kind: import_zod9.z.literal("Io"), path: import_zod9.z.string(), cause: import_zod9.z.string() })
-]);
-
-// ../bobs-big-brain-registrar/packages/repo-resolver/dist/cache.js
-var DEFAULT_TTL_MS = 5 * 60 * 1e3;
-var RepoContextCache = class {
-  entries = /* @__PURE__ */ new Map();
-  cwdIndex = /* @__PURE__ */ new Map();
-  ttlMs;
-  nowFn;
-  constructor(opts = {}) {
-    this.ttlMs = opts.ttlMs ?? DEFAULT_TTL_MS;
-    this.nowFn = opts.nowFn ?? Date.now;
-  }
-  /**
-   * Look up by canonical cwd. Returns the cached context only when both the
-   * cwd→repoRoot mapping exists AND the entry is still within TTL. Stale
-   * entries are evicted on access.
-   */
-  getByCwd(canonicalCwd) {
-    const repoRoot = this.cwdIndex.get(canonicalCwd);
-    if (!repoRoot)
-      return null;
-    return this.getByRoot(repoRoot);
-  }
-  /** Look up by repoRoot. Stale entries are evicted on access. */
-  getByRoot(repoRoot) {
-    const entry = this.entries.get(repoRoot);
-    if (!entry)
-      return null;
-    if (this.nowFn() - entry.fetchedAt >= this.ttlMs) {
-      this.entries.delete(repoRoot);
-      return null;
-    }
-    return entry.context;
-  }
-  /**
-   * Insert a freshly resolved context. Records both the cwd→repoRoot
-   * mapping and the repoRoot→entry mapping.
-   */
-  set(canonicalCwd, context) {
-    this.cwdIndex.set(canonicalCwd, context.repoRoot);
-    this.entries.set(context.repoRoot, {
-      context,
-      fetchedAt: this.nowFn()
-    });
-  }
-  /** Drop everything. For tests and explicit invalidation. */
-  clear() {
-    this.entries.clear();
-    this.cwdIndex.clear();
-  }
-  /** Replace the TTL. Existing entries keep their original fetchedAt. */
-  setTtl(ttlMs) {
-    this.ttlMs = ttlMs;
-  }
-  /** Test introspection. */
-  size() {
-    return this.entries.size;
-  }
-};
-var defaultCache = new RepoContextCache();
-
-// ../bobs-big-brain-registrar/packages/repo-resolver/dist/monorepo.js
-var MAX_MANIFEST_SIZE = 64 * 1024;
-
-// ../bobs-big-brain-registrar/packages/repo-resolver/dist/tenant.js
-var MAX_CONFIG_SIZE = 64 * 1024;
-
-// ../bobs-big-brain-registrar/packages/claude-runtime/dist/capture/git-context.js
-var import_node_child_process = require("node:child_process");
-var import_node_util = require("node:util");
-var execFileAsync = (0, import_node_util.promisify)(import_node_child_process.execFile);
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/secret-scan.js
-function scanTextForSecrets(text2) {
-  const byPattern = /* @__PURE__ */ new Map();
-  for (const match of scanForSecrets(text2)) {
-    const entry = byPattern.get(match.patternId) ?? {
-      patternName: match.patternName,
-      lines: /* @__PURE__ */ new Set()
-    };
-    entry.lines.add(match.line);
-    byPattern.set(match.patternId, entry);
-  }
-  return [...byPattern.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([patternId, { patternName, lines }]) => ({
-    patternId,
-    patternName,
-    lines: [...lines].sort((a, b) => a - b)
-  }));
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/secret-detection-rule.js
-function evaluateSecretDetection(candidate, rule, _context) {
-  const findings = scanTextForSecrets(candidate.content);
-  if (findings.length === 0) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: "No secrets detected in content"
-    };
-  }
-  const patternIds = findings.map((f) => f.patternId).join(", ");
-  const patternNames = [...new Set(findings.map((f) => f.patternName))].join(", ");
-  const locations = findings.map((f) => `${f.patternId} at line ${f.lines.join(", ")}`).join("; ");
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome: "fail",
-    reason: `Secrets detected \u2014 patterns matched: ${patternNames} (ids: ${patternIds}; locations: ${locations})`
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/deterministic-score.js
-function deterministicScore(value) {
-  return value;
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/content-length-rule.js
-var DEFAULT_MIN = 10;
-var DEFAULT_MAX = 5e4;
-function evaluateContentLength(candidate, rule, _context) {
-  const min = typeof rule.parameters["min"] === "number" ? rule.parameters["min"] : DEFAULT_MIN;
-  const max = typeof rule.parameters["max"] === "number" ? rule.parameters["max"] : DEFAULT_MAX;
-  const length = candidate.content.length;
-  if (length < min) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "fail",
-      reason: `Content too short (${length} chars, minimum ${min})`
-    };
-  }
-  if (length > max) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "fail",
-      reason: `Content too long (${length} chars, maximum ${max})`
-    };
-  }
-  const score = Math.min(length / max, 1);
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome: "pass",
-    reason: `Content length ${length} chars is within bounds [${min}, ${max}]`,
-    score: deterministicScore(score)
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/source-trust-rule.js
-var TRUST_ORDER = {
-  high: 4,
-  medium: 3,
-  low: 2,
-  untrusted: 1
-};
-var DEFAULT_MINIMUM_TRUST = "low";
-function isTrustLevel(value) {
-  return value === "high" || value === "medium" || value === "low" || value === "untrusted";
-}
-function evaluateSourceTrust(candidate, rule, _context) {
-  const minimumRaw = rule.parameters["minimumTrust"];
-  const minimumTrust = isTrustLevel(minimumRaw) ? minimumRaw : DEFAULT_MINIMUM_TRUST;
-  const candidateScore = TRUST_ORDER[candidate.trustLevel];
-  const minimumScore = TRUST_ORDER[minimumTrust];
-  if (candidateScore >= minimumScore) {
-    const score = candidateScore / 4;
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: `Trust level '${candidate.trustLevel}' meets minimum '${minimumTrust}'`,
-      score: deterministicScore(score)
-    };
-  }
-  const outcome = rule.action === "flag" ? "flag" : "fail";
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome,
-    reason: `Trust level '${candidate.trustLevel}' is below minimum '${minimumTrust}'`
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/relevance-score-rule.js
-var DEFAULT_MINIMUM_SCORE = 0.3;
-var DEFAULT_REJECT_SOURCES = ["import", "bulk_import"];
-function evaluateRelevanceScore(candidate, rule, _context) {
-  const minimumScore = typeof rule.parameters["minimumScore"] === "number" ? rule.parameters["minimumScore"] : DEFAULT_MINIMUM_SCORE;
-  const rawRejectSources = rule.parameters["rejectSources"];
-  const rejectSources = Array.isArray(rawRejectSources) ? rawRejectSources.filter((s) => typeof s === "string" && MemorySource.safeParse(s).success) : DEFAULT_REJECT_SOURCES;
-  let score = 0;
-  if (candidate.title.trim().length > 0) {
-    score += 0.2;
-  }
-  if (candidate.content.length > 200) {
-    score += 0.2;
-  } else if (candidate.content.length > 50) {
-    score += 0.1;
-  }
-  if (candidate.category) {
-    score += 0.05;
-  }
-  if (candidate.metadata.filePaths.length > 0) {
-    score += 0.1;
-  }
-  if (candidate.metadata.projectContext !== void 0 && candidate.metadata.projectContext !== "") {
-    score += 0.1;
-  }
-  if (candidate.metadata.tags.length > 0) {
-    score += 0.1;
-  }
-  if (candidate.trustLevel === "high") {
-    score += 0.05;
-  }
-  const uniqueWordCount = new Set(candidate.content.toLowerCase().split(/\s+/).filter((w) => w.length > 0)).size;
-  if (uniqueWordCount > 15) {
-    score += 0.1;
-  }
-  if (candidate.source === "manual" || candidate.source === "import") {
-    score += 0.1;
-  }
-  score = Math.round(score * 100) / 100;
-  if (score >= minimumScore) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: `Relevance score ${score.toFixed(2)} meets minimum ${minimumScore.toFixed(2)}`,
-      score: deterministicScore(score)
-    };
-  }
-  if (rejectSources.includes(candidate.source)) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "fail",
-      reason: `Relevance score ${score.toFixed(2)} is below minimum ${minimumScore.toFixed(2)} for import-class source '${candidate.source}' (hard-rejectable per rule parameters)`,
-      score: deterministicScore(score)
-    };
-  }
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome: "flag",
-    reason: `Relevance score ${score.toFixed(2)} is below minimum ${minimumScore.toFixed(2)}`,
-    score: deterministicScore(score)
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/dedup-check-rule.js
-function evaluateDedupCheck(candidate, rule, context) {
-  if (context.existingHashes === void 0 || context.existingHashes.size === 0) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: "No existing hashes provided \u2014 dedup check skipped"
-    };
-  }
-  const hash = computeContentHash(candidate.content);
-  if (context.existingHashes.has(hash)) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "fail",
-      reason: `Exact duplicate detected (hash: ${hash})`
-    };
-  }
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome: "pass",
-    reason: `Content is unique (hash: ${hash})`
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/tenant-match-rule.js
-function evaluateTenantMatch(candidate, rule, context) {
-  if (context.tenantId === void 0) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: "No tenantId in context \u2014 tenant enforcement not active"
-    };
-  }
-  if (candidate.tenantId === context.tenantId) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: `Tenant match confirmed: '${candidate.tenantId}'`
-    };
-  }
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome: "fail",
-    reason: `Tenant mismatch: candidate tenant '${candidate.tenantId}' != expected '${context.tenantId}'`
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/sensitivity-constraint.js
-var RANK = {
-  public: 0,
-  internal: 1,
-  confidential: 2,
-  restricted: 3
-};
-function effectiveSensitivity(classified, minimum) {
-  Sensitivity.parse(classified);
-  if (minimum === void 0)
-    return classified;
-  Sensitivity.parse(minimum);
-  return RANK[minimum] > RANK[classified] ? minimum : classified;
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/sensitivity-gate-rule.js
-var VALID_LEVELS = new Set(Sensitivity.options);
-var DEFAULT_BLOCKED_LEVELS = ["restricted", "confidential"];
-function parseBlockedLevels(params) {
-  if (!params || !Array.isArray(params["blockedLevels"]))
-    return DEFAULT_BLOCKED_LEVELS;
-  const levels = params["blockedLevels"].filter((v) => typeof v === "string" && VALID_LEVELS.has(v));
-  return levels.length > 0 ? levels : DEFAULT_BLOCKED_LEVELS;
-}
-function evaluateSensitivityGate(candidate, rule, context) {
-  const classification = classifyContent(candidate.content);
-  const blockedLevels = parseBlockedLevels(rule.parameters);
-  const effective = effectiveSensitivity(classification.sensitivityLevel, context.minimumSensitivity);
-  const isBlocked = blockedLevels.includes(classification.sensitivityLevel) || blockedLevels.includes(effective);
-  const assessed = context.minimumSensitivity === void 0 ? classification.sensitivityLevel : `${classification.sensitivityLevel} (reviewed minimum ${context.minimumSensitivity}, effective ${effective})`;
-  if (!isBlocked) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: `Content sensitivity level '${assessed}' is allowed`
-    };
-  }
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome: "fail",
-    reason: `Content blocked \u2014 sensitivity level '${assessed}' is restricted. Matched patterns: ${classification.matchedPatterns.join(", ")}`
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/content-sanitization-rule.js
-var DEFAULT_PATTERNS = [
-  {
-    id: "unix-home-path",
-    regex: /\/home\/[a-zA-Z0-9_.-]+\//,
-    description: "Unix home directory path"
-  },
-  {
-    id: "macos-user-path",
-    regex: /\/Users\/[a-zA-Z0-9_.-]+\//,
-    description: "macOS user directory path"
-  },
-  {
-    id: "windows-path",
-    regex: /[A-Z]:\\/,
-    description: "Windows absolute path"
-  },
-  {
-    id: "internal-hostname",
-    regex: /[a-zA-Z0-9-]+\.internal\b/,
-    description: "Internal hostname (.internal)"
-  },
-  {
-    id: "local-hostname",
-    regex: /[a-zA-Z0-9-]+\.local\b/,
-    description: "Local hostname (.local)"
-  },
-  {
-    id: "rfc1918-ip",
-    regex: /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b/,
-    description: "RFC 1918 private IP address"
-  }
-];
-function evaluateContentSanitization(candidate, rule, _context) {
-  const params = rule.parameters;
-  const enabledPatternIds = Array.isArray(params["enabledPatterns"]) ? params["enabledPatterns"].filter((v) => typeof v === "string") : void 0;
-  const patterns = enabledPatternIds !== void 0 ? DEFAULT_PATTERNS.filter((p) => enabledPatternIds.includes(p.id)) : DEFAULT_PATTERNS;
-  const matched = [];
-  for (const pattern of patterns) {
-    if (pattern.regex.test(candidate.content)) {
-      matched.push(pattern.id);
-    }
-  }
-  if (matched.length === 0) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: "No internal paths, hostnames, or private IPs detected"
-    };
-  }
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome: "flag",
-    reason: `Content contains internal references: ${matched.join(", ")}`
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/contradiction-check-rule.js
-var DEFAULT_THRESHOLD = 0.6;
-var MAX_REPORTED = 5;
-function parseThreshold(params) {
-  const raw = params?.["threshold"];
-  if (typeof raw !== "number" || Number.isNaN(raw))
-    return DEFAULT_THRESHOLD;
-  return Math.min(1, Math.max(0, raw));
-}
-var TOKEN_PATTERN = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]|[\p{L}\p{N}]+/gu;
-function tokenSet(text2) {
-  return new Set(text2.toLowerCase().match(TOKEN_PATTERN) ?? []);
-}
-function jaccard(a, b) {
-  if (a.size === 0 && b.size === 0)
-    return 0;
-  let intersection = 0;
-  for (const token of a) {
-    if (b.has(token))
-      intersection++;
-  }
-  const union = a.size + b.size - intersection;
-  return union === 0 ? 0 : intersection / union;
-}
-function evaluateContradictionCheck(candidate, rule, context) {
-  if (context.getActiveMemoriesInCategory === void 0) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: "No active-memory lookup provided \u2014 contradiction check skipped"
-    };
-  }
-  const threshold = parseThreshold(rule.parameters);
-  const candidateTokens = tokenSet(candidate.content);
-  const suspects = [];
-  for (const memory of context.getActiveMemoriesInCategory(candidate.category)) {
-    if (memory.content === candidate.content)
-      continue;
-    const similarity = jaccard(candidateTokens, tokenSet(memory.content));
-    if (similarity >= threshold) {
-      suspects.push({ id: memory.id, similarity });
-    }
-  }
-  if (suspects.length === 0) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: `No active '${candidate.category}' memory overlaps at or above ${threshold}`
-    };
-  }
-  suspects.sort((a, b) => b.similarity - a.similarity);
-  const reported = suspects.slice(0, MAX_REPORTED).map((s) => `${s.id} (${s.similarity.toFixed(2)})`).join(", ");
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome: "flag",
-    reason: `Potential contradiction: high token overlap with ${suspects.length} active '${candidate.category}' memor${suspects.length === 1 ? "y" : "ies"} \u2014 ${reported}. v1 heuristic (token overlap, not semantic) \u2014 human review required.`,
-    // Jaccard overlap is pure token arithmetic — a legitimate govern-side
-    // deterministic score, minted via the factory the seam firewall requires.
-    score: suspects[0] !== void 0 ? deterministicScore(suspects[0].similarity) : void 0
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/audience-narrowing-rule.js
-var DEFAULT_CREDENTIALS_AUDIENCE = "owner";
-var DEFAULT_PII_AUDIENCE = "admins";
-var BASELINE_AUDIENCE = "tenant";
-function parseTier(value, fallback) {
-  return typeof value === "string" && Object.hasOwn(AUDIENCE_RANK, value) ? value : fallback;
-}
-function recommendAudience(content, declaredAudience, tiers = {}) {
-  const classification = classifyContent(content);
-  const declared = resolveAudience(declaredAudience);
-  let basis = "none";
-  let recommended = BASELINE_AUDIENCE;
-  if (classification.hasCredentials) {
-    basis = "credentials";
-    recommended = parseTier(tiers.credentials, DEFAULT_CREDENTIALS_AUDIENCE);
-  } else if (classification.hasPii) {
-    basis = "pii";
-    recommended = parseTier(tiers.pii, DEFAULT_PII_AUDIENCE);
-  }
-  return {
-    declared,
-    recommended,
-    shouldNarrow: validateAudienceNarrowing(declared, recommended).valid,
-    basis,
-    matchedPatterns: classification.matchedPatterns.filter((id) => id !== "internal-path")
-  };
-}
-function evaluateAudienceNarrowing(candidate, rule, _context) {
-  const declared = resolveAudience(candidate.metadata.audience);
-  if (!Object.hasOwn(AUDIENCE_RANK, declared)) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "flag",
-      reason: `Declared audience "${declared}" is not a known tier \u2014 review before promotion`
-    };
-  }
-  const recommendation = recommendAudience(candidate.content, declared, {
-    credentials: rule.parameters["credentialsAudience"],
-    pii: rule.parameters["piiAudience"]
-  });
-  if (!recommendation.shouldNarrow) {
-    return {
-      ruleId: rule.id,
-      ruleType: rule.type,
-      outcome: "pass",
-      reason: `Declared audience '${declared}' is not wider than the content calls for ('${recommendation.recommended}')`
-    };
-  }
-  return {
-    ruleId: rule.id,
-    ruleType: rule.type,
-    outcome: "flag",
-    reason: `Declared audience '${declared}' is wider than the content calls for: ${recommendation.basis} detected (patterns: ${recommendation.matchedPatterns.join(", ")}) \u2014 recommend narrowing to '${recommendation.recommended}'. Recommendation only; nothing was changed.`
-  };
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/index.js
-var RULE_REGISTRY = {
-  secret_detection: evaluateSecretDetection,
-  content_length: evaluateContentLength,
-  source_trust: evaluateSourceTrust,
-  relevance_score: evaluateRelevanceScore,
-  dedup_check: evaluateDedupCheck,
-  tenant_match: evaluateTenantMatch,
-  sensitivity_gate: evaluateSensitivityGate,
-  content_sanitization: evaluateContentSanitization,
-  contradiction_check: evaluateContradictionCheck,
-  audience_narrowing: evaluateAudienceNarrowing
-};
-function createRule(type) {
-  const evaluator = RULE_REGISTRY[type];
-  return evaluator;
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/hold/hold-triggers.js
-var HOLD_TRIGGER_RULE_TYPES = Object.freeze([
-  "audience_narrowing",
-  "secret_detection",
-  "sensitivity_gate"
-]);
-var TRIGGER_BY_RULE_TYPE = Object.freeze({
-  audience_narrowing: "audience_narrowing_flag",
-  secret_detection: "secret_scan_flag",
-  sensitivity_gate: "sensitivity_gate_flag"
-});
-var NARROWEST_AUDIENCE = "owner";
-function rank(audience) {
-  return Object.hasOwn(AUDIENCE_RANK, audience) ? AUDIENCE_RANK[audience] : void 0;
-}
-function narrower(a, b) {
-  const ra = rank(a);
-  const rb = rank(b);
-  if (ra === void 0 || rb === void 0)
-    return NARROWEST_AUDIENCE;
-  return ra >= rb ? a : b;
-}
-function isAudienceAboveProposerClearance(candidate) {
-  const role = candidate.metadata.proposedByRole;
-  if (role === void 0)
-    return false;
-  if (!Object.hasOwn(READER_ROLE_CLEARANCE, role))
-    return true;
-  return !isAudienceVisibleToRole(candidate.metadata.audience, role === "admin" ? "owner" : role);
-}
-function evaluateHoldTriggers(candidate, pipelineResult, policy) {
-  if (pipelineResult.outcome === "rejected")
-    return null;
-  const triggers = /* @__PURE__ */ new Set();
-  const triggerRuleIds = [];
-  for (const evaluation of pipelineResult.evaluations) {
-    const trigger = Object.hasOwn(TRIGGER_BY_RULE_TYPE, evaluation.ruleType) ? TRIGGER_BY_RULE_TYPE[evaluation.ruleType] : void 0;
-    if (trigger !== void 0 && evaluation.outcome !== "pass") {
-      triggers.add(trigger);
-      triggerRuleIds.push(evaluation.ruleId);
-    }
-  }
-  if (isAudienceAboveProposerClearance(candidate)) {
-    triggers.add("audience_above_proposer_clearance");
-  }
-  if (triggers.size === 0)
-    return null;
-  const declaredAudience = resolveAudience(candidate.metadata.audience);
-  const narrowingRule = policy?.rules.find((r) => r.enabled && r.type === "audience_narrowing");
-  const recommendation = recommendAudience(candidate.content, declaredAudience, {
-    credentials: narrowingRule?.parameters["credentialsAudience"],
-    pii: narrowingRule?.parameters["piiAudience"]
-  });
-  return {
-    triggers: [...triggers].sort((a, b) => a.localeCompare(b)),
-    declaredAudience,
-    recommendedAudience: narrower(declaredAudience, recommendation.recommended),
-    basis: recommendation.basis,
-    matchedPatterns: recommendation.matchedPatterns,
-    triggerRuleIds,
-    otherFlags: (pipelineResult.flaggedBy ?? []).filter((id) => !triggerRuleIds.includes(id))
-  };
-}
-function unresolvedFlagsAfterRelease(pipelineResult) {
-  const covered = new Set(pipelineResult.evaluations.filter((e) => HOLD_TRIGGER_RULE_TYPES.includes(e.ruleType) && e.outcome !== "pass").map((e) => e.ruleId));
-  return (pipelineResult.flaggedBy ?? []).filter((id) => !covered.has(id));
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/recommended-policy.js
-function findUncoveredRuleTypes(policy) {
-  const enabled = new Set(policy.rules.filter((r) => r.enabled).map((r) => r.type));
-  return Object.keys(RULE_REGISTRY).filter((t) => !enabled.has(t)).sort();
-}
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/pipeline.js
-var PolicyPipeline = class {
-  policy;
-  /**
-   * Registered rule types this policy does NOT actively enforce (5bm.2).
-   * Computed once at construction so the completeness gate is available at
-   * RUNTIME, not only in CI — a caller (e.g. the curator) can surface which
-   * rules are silently dormant on the loaded policy. Empty when the policy
-   * covers the full registry.
-   */
-  dormantRuleTypes;
-  constructor(policy) {
-    this.policy = policy;
-    this.dormantRuleTypes = findUncoveredRuleTypes(policy);
-  }
-  evaluate(candidate, partialContext = {}) {
-    if (partialContext.minimumSensitivity !== void 0)
-      Sensitivity.parse(partialContext.minimumSensitivity);
-    const context = {
-      candidate,
-      minimumSensitivity: partialContext.minimumSensitivity,
-      policy: this.policy,
-      existingHashes: partialContext.existingHashes,
-      tenantId: partialContext.tenantId,
-      getActiveMemoriesInCategory: partialContext.getActiveMemoriesInCategory
-    };
-    const enabledRules = this.policy.rules.filter((r) => r.enabled);
-    const byPriority = (a, b) => a.priority - b.priority;
-    const contradictionRules = enabledRules.filter((r) => r.type === "contradiction_check").sort(byPriority);
-    const standardRules = enabledRules.filter((r) => r.type !== "contradiction_check").sort(byPriority);
-    const evaluations = [];
-    const flaggedBy = [];
-    for (const rule of contradictionRules) {
-      const evaluator = createRule(rule.type);
-      const result = evaluator(candidate, rule, context);
-      evaluations.push(result);
-      if (result.outcome !== "pass") {
-        flaggedBy.push(rule.id);
-      }
-    }
-    for (const rule of standardRules) {
-      const evaluator = createRule(rule.type);
-      const result = evaluator(candidate, rule, context);
-      evaluations.push(result);
-      if (result.outcome === "fail") {
-        if (rule.action === "reject") {
-          return {
-            candidateId: candidate.id,
-            outcome: "rejected",
-            evaluations,
-            rejectedBy: rule.id,
-            ...flaggedBy.length > 0 ? { flaggedBy } : {}
-          };
-        }
-        flaggedBy.push(rule.id);
-      } else if (result.outcome === "flag") {
-        flaggedBy.push(rule.id);
-      }
-    }
-    if (flaggedBy.length > 0) {
-      return {
-        candidateId: candidate.id,
-        outcome: "flagged",
-        evaluations,
-        flaggedBy
-      };
-    }
-    return {
-      candidateId: candidate.id,
-      outcome: "approved",
-      evaluations
-    };
-  }
-};
-
-// ../bobs-big-brain-registrar/packages/policy-engine/dist/supersession/supersession-detector.js
-var DEFAULT_SUPERSESSION_THRESHOLD = 0.6;
-var AUTHORITATIVE_CATEGORIES = /* @__PURE__ */ new Set([
-  "decision",
-  "architecture",
-  "convention"
-]);
-var DEFAULT_MAX_SUPERSEDES_PER_PROMOTION = 25;
-function planSupersession(candidate, memorySource, options = {}) {
-  const threshold = options.threshold ?? DEFAULT_SUPERSESSION_THRESHOLD;
-  const cap = options.maxSupersedes ?? DEFAULT_MAX_SUPERSEDES_PER_PROMOTION;
-  const active = memorySource.findByTenantAndLifecycle(candidate.tenantId, "active");
-  const candidateSubjects = new Set(candidate.metadata.subjects ?? []);
-  if (candidateSubjects.size > 0) {
-    const authoritative = AUTHORITATIVE_CATEGORIES.has(candidate.category);
-    const matches = [];
-    for (const memory of active) {
-      const shared = (memory.metadata?.subjects ?? []).filter((s) => candidateSubjects.has(s)).sort()[0];
-      if (shared === void 0)
-        continue;
-      if (!authoritative && memory.category !== candidate.category)
-        continue;
-      if (memory.promotedAt !== void 0 && memory.promotedAt > candidate.capturedAt)
-        continue;
-      matches.push({
-        supersededMemoryId: memory.id,
-        supersededTitle: memory.title,
-        similarity: 1,
-        basis: "subject",
-        subject: shared
-      });
-    }
-    if (matches.length > cap) {
-      return {
-        matches: [],
-        blocked: {
-          reason: "cap_exceeded",
-          wouldSupersede: matches.length,
-          cap,
-          subjects: [...candidateSubjects].sort()
-        }
-      };
-    }
-    if (matches.length > 0) {
-      matches.sort((a, b) => a.supersededMemoryId.localeCompare(b.supersededMemoryId));
-      return { matches };
-    }
-  }
-  let best = null;
-  for (const memory of active) {
-    if (memory.category !== candidate.category)
-      continue;
-    const similarity = computeTitleSimilarity(candidate.title, memory.title);
-    if (similarity >= threshold && (best === null || similarity > best.similarity)) {
-      best = {
-        supersededMemoryId: memory.id,
-        supersededTitle: memory.title,
-        similarity,
-        basis: "title"
-      };
-    }
-  }
-  return { matches: best === null ? [] : [best] };
-}
-function computeTitleSimilarity(a, b) {
-  const tokensA = new Set(tokenize(a));
-  const tokensB = new Set(tokenize(b));
-  if (tokensA.size === 0 && tokensB.size === 0)
-    return 1;
-  if (tokensA.size === 0 || tokensB.size === 0)
-    return 0;
-  let intersection = 0;
-  for (const token of tokensA) {
-    if (tokensB.has(token))
-      intersection++;
-  }
-  const union = tokensA.size + tokensB.size - intersection;
-  return union === 0 ? 0 : intersection / union;
-}
-function tokenize(text2) {
-  return text2.toLowerCase().split(/\s+/).filter((t) => t.length > 0);
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/recovery/sensitivity-constraint.js
-var KIND = "recovery-sensitivity-floor-v1";
-function resolveCandidateMinimumSensitivity(candidate, audit) {
-  let minimum;
-  for (const event of audit.findByMemoryAndTenant(candidate.id, candidate.tenantId)) {
-    if (event.action !== "governed" || event.details["kind"] !== KIND)
-      continue;
-    const floor = Sensitivity.parse(event.details["minimumSensitivity"]);
-    Uuid.parse(event.details["runId"]);
-    Sha256Hash.parse(event.details["candidateSnapshotDigest"]);
-    Sha256Hash.parse(event.details["manifestDigest"]);
-    if (event.details["contentHash"] !== computeContentHash(candidate.content) || event.details["candidateId"] !== candidate.id || event.actor.type !== "human" || event.details["resolverRole"] !== "admin" && event.details["resolverRole"] !== "owner") {
-      throw new Error("Stored recovery sensitivity constraint is invalid or content-mismatched");
-    }
-    minimum = minimum === void 0 ? floor : effectiveSensitivity(minimum, floor);
-  }
-  return minimum;
-}
-function recordCandidateMinimumSensitivity(candidate, minimum, context, audit) {
-  Sensitivity.parse(minimum);
-  const previous = resolveCandidateMinimumSensitivity(candidate, audit);
-  if (previous !== void 0 && effectiveSensitivity(previous, minimum) === previous)
-    return;
-  const event = AuditEvent.parse({
-    id: deriveAuditEventId(candidate.id, "governed", `${KIND}:${context.runId}`),
-    action: "governed",
-    memoryId: candidate.id,
-    tenantId: candidate.tenantId,
-    actor: context.actor,
-    reason: context.reason,
-    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
-    details: {
-      kind: KIND,
-      candidateId: candidate.id,
-      contentHash: computeContentHash(candidate.content),
-      minimumSensitivity: minimum,
-      runId: context.runId,
-      manifestDigest: context.manifestDigest,
-      candidateSnapshotDigest: context.candidateSnapshotDigest,
-      resolverRole: context.role
-    }
-  });
-  audit.insert(event);
-  const stored = audit.findByMemoryAndTenant(candidate.id, candidate.tenantId).find((item) => item.id === event.id);
-  if (!(0, import_node_util2.isDeepStrictEqual)(stored, event))
-    throw new Error("Recovery sensitivity constraint receipt was not retained");
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/dedup/dedup-checker.js
-function checkDuplicate(candidate, memoryRepo, tenantId) {
-  const contentHash = computeContentHash(candidate.content);
-  const existing = tenantId !== void 0 ? memoryRepo.findByContentHashAndTenant(contentHash, tenantId) : memoryRepo.findByContentHash(contentHash);
-  if (existing !== null) {
-    return {
-      isDuplicate: true,
-      matchedMemoryId: existing.id,
-      matchType: "exact_hash",
-      contentHash
-    };
-  }
-  return { isDuplicate: false, contentHash };
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/promotion/promoter.js
-var import_node_util3 = require("node:util");
-
-// ../bobs-big-brain-registrar/apps/curator/dist/import/wikilink-parser.js
-var WIKILINK_RE = /\[\[([^\[\]|][^\[\]|]*?)(?:\|([^\[\]]*))?\]\]/g;
-function extractWikiLinks(content) {
-  const codeRanges = findCodeRanges(content);
-  const links = [];
-  WIKILINK_RE.lastIndex = 0;
-  let match;
-  while ((match = WIKILINK_RE.exec(content)) !== null) {
-    const startIndex = match.index;
-    const endIndex = startIndex + match[0].length;
-    if (isInsideCodeRange(startIndex, endIndex, codeRanges)) {
-      continue;
-    }
-    const rawSlug = match[1];
-    const rawDisplay = match[2] ?? null;
-    links.push({
-      raw: match[0],
-      slug: rawSlug.trim(),
-      displayText: rawDisplay !== null ? rawDisplay.trim() : null,
-      startIndex,
-      endIndex
-    });
-  }
-  return links;
-}
-function findCodeRanges(content) {
-  const ranges = [];
-  const fencedRe = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\s*$/gm;
-  let m;
-  fencedRe.lastIndex = 0;
-  while ((m = fencedRe.exec(content)) !== null) {
-    ranges.push({ start: m.index, end: m.index + m[0].length });
-  }
-  const inlineRe = /`[^`\n]+`/g;
-  inlineRe.lastIndex = 0;
-  while ((m = inlineRe.exec(content)) !== null) {
-    if (!isInsideCodeRange(m.index, m.index + m[0].length, ranges)) {
-      ranges.push({ start: m.index, end: m.index + m[0].length });
-    }
-  }
-  return ranges;
-}
-function isInsideCodeRange(start, end, ranges) {
-  for (const range of ranges) {
-    if (start >= range.start && end <= range.end) {
-      return true;
-    }
-  }
-  return false;
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/promotion/promoter.js
-var CURATOR_ACTOR = { type: "system", id: "curator" };
-function promotionReceiptReason(input) {
-  const resolved = input.humanResolvedFlags ?? [];
-  const verdict = resolved.length > 0 ? `flags resolved by a human releasing a hold: ${resolved.join(", ")}; every other governance rule passed` : "passed all governance rules";
-  return input.promotionReason !== void 0 && input.promotionReason.trim().length > 0 ? `${input.promotionReason} (${verdict})` : `${verdict.charAt(0).toUpperCase()}${verdict.slice(1)}`;
-}
-function promote(input, memoryRepo, auditRepo, dryRun = false, linksRepo, evalCallback, now = (/* @__PURE__ */ new Date()).toISOString()) {
-  const memoryId = deriveMemoryId(input.candidate.id, input.contentHash);
-  const supersessions = [];
-  for (const m of [
-    ...input.supersession !== void 0 ? [input.supersession] : [],
-    ...input.supersessions ?? []
-  ]) {
-    if (!supersessions.some((x) => x.supersededMemoryId === m.supersededMemoryId)) {
-      supersessions.push(m);
-    }
-  }
-  const policyEvaluations = input.pipelineResult.evaluations.map((ev, index) => ({
-    policyId: derivePolicyEvaluationId(memoryId, ev.ruleId, String(index)),
-    ruleId: ev.ruleId,
-    result: ev.outcome,
-    reason: ev.reason,
-    evaluatedAt: now
-  }));
-  const minimumSensitivity = resolveCandidateMinimumSensitivity(input.candidate, auditRepo);
-  if (minimumSensitivity !== input.minimumSensitivity) {
-    throw new Error("Sensitivity constraint changed since policy evaluation; retry governance");
-  }
-  const classified = classifyContent(input.candidate.content).sensitivityLevel;
-  const sensitivity = effectiveSensitivity(classified, minimumSensitivity);
-  const memory = CuratedMemory.parse({
-    id: memoryId,
-    candidateId: input.candidate.id,
-    source: input.candidate.source,
-    content: input.candidate.content,
-    title: input.candidate.title,
-    category: input.candidate.category,
-    trustLevel: input.candidate.trustLevel,
-    sensitivity,
-    author: input.candidate.author,
-    tenantId: input.candidate.tenantId,
-    metadata: input.candidate.metadata,
-    lifecycle: "active",
-    contentHash: input.contentHash,
-    policyEvaluations,
-    promotedAt: now,
-    promotedBy: input.promotedBy ?? CURATOR_ACTOR,
-    updatedAt: now,
-    version: 1
-  });
-  if (!dryRun) {
-    memoryRepo.connection.transaction(() => {
-      if (resolveCandidateMinimumSensitivity(input.candidate, auditRepo) !== minimumSensitivity) {
-        throw new Error("Sensitivity constraint changed before promotion commit; retry governance");
-      }
-      for (const sup of supersessions) {
-        const oldMemory = memoryRepo.findById(sup.supersededMemoryId);
-        if (oldMemory !== null) {
-          const updatedOld = CuratedMemory.parse({
-            ...oldMemory,
-            lifecycle: "superseded",
-            supersession: {
-              supersededBy: memoryId,
-              reason: sup.basis === "subject" ? `Subject match: ${sup.subject ?? "unknown"}` : `Title similarity: ${sup.similarity.toFixed(2)}`,
-              linkedAt: now
-            },
-            updatedAt: now
-          });
-          memoryRepo.update(updatedOld);
-        }
-        auditRepo.insert(AuditEvent.parse({
-          // Content-derived (bead 8da.5): identity is the superseded memory +
-          // the 'superseded' action + the superseding memory id as discriminator,
-          // so two clones supersede-by-the-same-memory mint the same audit id and
-          // hence the same v2 entry_hash at the same chain position.
-          id: deriveAuditEventId(sup.supersededMemoryId, "superseded", memoryId),
-          action: "superseded",
-          memoryId: sup.supersededMemoryId,
-          tenantId: input.candidate.tenantId,
-          actor: { type: "system", id: "curator" },
-          reason: `Superseded by ${memoryId}`,
-          details: {
-            newMemoryId: memoryId,
-            similarity: sup.similarity,
-            // Legacy title matches keep their exact pre-existing receipt
-            // shape; only subject matches add the basis + subject key.
-            ...sup.basis === "subject" ? { basis: sup.basis, subject: sup.subject ?? "unknown" } : {}
-          },
-          timestamp: now
-        }));
-      }
-      memoryRepo.insert(memory);
-      for (const sup of supersessions) {
-        if (linksRepo === void 0)
-          break;
-        linksRepo.insert({
-          // Content-derived (bead 8da.5): a graph edge's identity is its
-          // (source, target, type) triple, stable across clones for the same
-          // logical promotion. Not part of the audit chain, but kept deterministic
-          // so the whole promotion is byte-reproducible across clones.
-          id: deriveLinkId(memoryId, sup.supersededMemoryId, "supersedes"),
-          sourceMemoryId: memoryId,
-          targetMemoryId: sup.supersededMemoryId,
-          linkType: "supersedes",
-          weight: sup.similarity,
-          createdBy: "curator",
-          source: "curator",
-          importBatchId: null,
-          createdAt: now
-        });
-      }
-      if (linksRepo) {
-        const wikiLinks = extractWikiLinks(input.candidate.content);
-        for (const wl of wikiLinks) {
-          const targets = memoryRepo.searchByText(wl.slug);
-          const match = targets.find((m) => m.title.toLowerCase() === wl.slug.toLowerCase() && m.id !== memoryId);
-          if (match) {
-            try {
-              linksRepo.insert({
-                // Content-derived (bead 8da.5): (source, target, type) edge identity,
-                // stable across clones. See the supersedes edge above.
-                id: deriveLinkId(memoryId, match.id, "relates_to"),
-                sourceMemoryId: memoryId,
-                targetMemoryId: match.id,
-                linkType: "relates_to",
-                weight: 1,
-                createdBy: "curator",
-                source: "curator",
-                importBatchId: null,
-                createdAt: now
-              });
-            } catch {
-            }
-          }
-        }
-      }
-      auditRepo.insert(AuditEvent.parse({
-        // Content-derived (bead 8da.5): one 'promoted' event per memory, so the
-        // (memoryId, action) pair is already unique, so no discriminator needed.
-        id: deriveAuditEventId(memoryId, "promoted"),
-        action: "promoted",
-        memoryId,
-        tenantId: input.candidate.tenantId,
-        actor: input.promotedBy ?? CURATOR_ACTOR,
-        reason: promotionReceiptReason(input),
-        // Write-time provenance on the receipt (GSB Wave-2 H2): the origin
-        // CHANNEL plus a TRUNCATED SHA-256 of the token HMAC — never the
-        // token itself, so surfaced audit details can identify an
-        // attestation without enabling replay-minting (no oracle). An
-        // origin-less candidate is receipted honestly as `unattested`.
-        // Deterministic (a pure function of candidate fields), so
-        // cross-clone entry_hash reproducibility (8da.5/8da.6) holds.
-        details: {
-          candidateId: input.candidate.id,
-          ...minimumSensitivity !== void 0 ? {
-            sensitivityConstraint: {
-              classified,
-              minimum: minimumSensitivity,
-              effective: sensitivity
-            }
-          } : {},
-          ...input.humanResolvedFlags !== void 0 && input.humanResolvedFlags.length > 0 ? { humanResolvedFlags: [...input.humanResolvedFlags] } : {},
-          originChannel: input.candidate.origin?.channel ?? UNATTESTED_CHANNEL,
-          ...input.candidate.origin !== void 0 ? {
-            originTokenHash: hashOriginToken(input.candidate.origin.tokenHmac).slice(0, ORIGIN_TOKEN_HASH_SURFACE_LEN)
-          } : {}
-        },
-        timestamp: now
-      }));
-      if (evalCallback !== void 0) {
-        try {
-          for (const verdict of evalCallback(memory, input.pipelineResult)) {
-            auditRepo.insert(AuditEvent.parse({
-              // Content-derived (bead 8da.5): several eval-result rows can be
-              // emitted per promotion, so the evaluator name discriminates them.
-              // Identical evaluator verdicts on two clones mint the same id.
-              id: deriveAuditEventId(memoryId, "eval-result", verdict.name),
-              action: "eval-result",
-              memoryId,
-              tenantId: input.candidate.tenantId,
-              actor: { type: "system", id: "curator" },
-              reason: `eval ${verdict.name}: ${verdict.passed ? "pass" : "fail"}`,
-              details: {
-                evaluator: verdict.name,
-                passed: verdict.passed,
-                score: verdict.score,
-                threshold: verdict.threshold,
-                ...verdict.details
-              },
-              timestamp: now
-            }));
-          }
-        } catch {
-        }
-      }
-      if (minimumSensitivity !== void 0) {
-        const stored = memoryRepo.findById(memory.id);
-        const receipt = auditRepo.findByMemoryAndTenant(memory.id, memory.tenantId).find((event) => event.id === deriveAuditEventId(memory.id, "promoted"));
-        if (resolveCandidateMinimumSensitivity(input.candidate, auditRepo) !== minimumSensitivity || stored?.sensitivity !== sensitivity || !(0, import_node_util3.isDeepStrictEqual)(receipt?.details["sensitivityConstraint"], {
-          classified,
-          minimum: minimumSensitivity,
-          effective: sensitivity
-        })) {
-          throw new Error("Promoted sensitivity constraint or its receipt was not retained");
-        }
-      }
-    }).immediate();
-  }
-  return memory;
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/rejection/rejector.js
-var import_node_crypto4 = require("node:crypto");
-function reject(candidate, pipelineResult, auditRepo, dryRun = false) {
-  const reason = pipelineResult.rejectedBy !== void 0 ? `Rejected by rule: ${pipelineResult.rejectedBy}` : `Flagged by rules: ${pipelineResult.flaggedBy?.join(", ") ?? "unknown"}`;
-  if (!dryRun) {
-    auditRepo.insert(AuditEvent.parse({
-      id: (0, import_node_crypto4.randomUUID)(),
-      action: "deleted",
-      memoryId: candidate.id,
-      tenantId: candidate.tenantId,
-      actor: { type: "system", id: "curator" },
-      reason,
-      details: {
-        candidateId: candidate.id,
-        outcome: pipelineResult.outcome,
-        evaluations: pipelineResult.evaluations
-      },
-      timestamp: (/* @__PURE__ */ new Date()).toISOString()
-    }));
-  }
-  return reason;
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/origin/origin-gate.js
-var ORIGIN_ATTESTATION_RULE_TYPE = "origin_attestation";
-function checkOriginAttestation(candidate, originSecret) {
-  if (candidate.origin === void 0) {
-    return { verdict: "unattested" };
-  }
-  if (originSecret === void 0 || originSecret.length === 0) {
-    return rejected(candidate, "origin_token_unverifiable", "Candidate claims an origin attestation but no installation origin secret is configured on this govern path \u2014 cannot verify, refusing to promote.");
-  }
-  const ok2 = verifyOriginToken(originSecret, {
-    candidateId: candidate.id,
-    tenantId: candidate.tenantId,
-    capturedAt: candidate.capturedAt
-  }, candidate.origin.tokenHmac);
-  if (!ok2) {
-    return rejected(candidate, "origin_token_invalid", "Origin token HMAC does not verify against the installation secret for (id, tenantId, capturedAt) \u2014 the claimed provenance is forged, replayed across identities, or minted under a different secret.");
-  }
-  return { verdict: "attested" };
-}
-function rejected(candidate, code, reason) {
-  return {
-    verdict: "rejected",
-    code,
-    pipelineResult: {
-      candidateId: candidate.id,
-      outcome: "rejected",
-      evaluations: [
-        {
-          ruleId: code,
-          ruleType: ORIGIN_ATTESTATION_RULE_TYPE,
-          outcome: "fail",
-          reason
-        }
-      ],
-      rejectedBy: code
-    }
-  };
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/import-exclusion/brainignore.js
-var DEFAULT_BRAINIGNORE_PATTERNS = [
-  // -- vendored / generated directory trees ---------------------------------
-  "**/node_modules/**",
-  "**/site-packages/**",
-  "**/bower_components/**",
-  "**/vendor/**",
-  "**/.venv/**",
-  "**/venv/**",
-  "**/__pycache__/**",
-  "**/.git/**",
-  "**/.next/**",
-  "**/coverage/**",
-  "**/dist/**",
-  "**/build/**",
-  // -- minified / generated file names --------------------------------------
-  "*.min.js",
-  "*.min.css",
-  "*.map",
-  "*.bundle.js",
-  "*.chunk.js",
-  // -- lockfiles (machine-written dependency state, never knowledge) --------
-  "package-lock.json",
-  "npm-shrinkwrap.json",
-  "pnpm-lock.yaml",
-  "yarn.lock",
-  "Cargo.lock",
-  "poetry.lock",
-  "uv.lock",
-  "Pipfile.lock",
-  "Gemfile.lock",
-  "composer.lock",
-  "go.sum",
-  "flake.lock",
-  // -- repo boilerplate templates (CoC / SECURITY / SUPPORT / license) ------
-  "CODE_OF_CONDUCT*",
-  "SECURITY.md",
-  "SUPPORT.md",
-  "PULL_REQUEST_TEMPLATE*",
-  "**/ISSUE_TEMPLATE/**",
-  "LICENSE*",
-  "LICENCE*",
-  "NOTICE*",
-  "PATENTS*"
-];
-function compilePattern(raw, source) {
-  let pattern = raw.trim();
-  if (pattern === "" || pattern.startsWith("#"))
-    return null;
-  let negated = false;
-  if (pattern.startsWith("!")) {
-    negated = true;
-    pattern = pattern.slice(1).trim();
-    if (pattern === "")
-      return null;
-  }
-  const anchored = pattern.startsWith("/");
-  if (anchored)
-    pattern = pattern.slice(1);
-  const basenameOnly = !pattern.includes("/");
-  let re = "";
-  let i = 0;
-  while (i < pattern.length) {
-    const ch = pattern[i];
-    if (ch === "*" && pattern[i + 1] === "*") {
-      re += ".*";
-      i += 2;
-      if (pattern[i] === "/")
-        i += 1;
-    } else if (ch === "*") {
-      re += "[^/]*";
-      i += 1;
-    } else if (ch === "?") {
-      re += "[^/]";
-      i += 1;
-    } else {
-      re += ch.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-      i += 1;
-    }
-  }
-  const full = basenameOnly ? `^${re}$` : anchored ? `^${re}$` : `^(?:.*/)?${re}$`;
-  return {
-    pattern: raw.trim().replace(/^!/, "").trim(),
-    negated,
-    source,
-    regex: new RegExp(full, "i"),
-    basenameOnly
-  };
-}
-var DEFAULT_BRAINIGNORE_RULESET = {
-  patterns: DEFAULT_BRAINIGNORE_PATTERNS.map((p) => {
-    const compiled = compilePattern(p, "default");
-    if (compiled === null)
-      throw new Error(`invalid default brainignore pattern: ${p}`);
-    return compiled;
-  }),
-  overridePath: null
-};
-function normalizePath(p) {
-  let n = p.replace(/\\/g, "/");
-  while (n.startsWith("./"))
-    n = n.slice(2);
-  while (n.startsWith("/"))
-    n = n.slice(1);
-  return n;
-}
-function matchPath(path, ruleset) {
-  const normalized = normalizePath(path);
-  const basename = normalized.split("/").pop() ?? normalized;
-  let decision = null;
-  for (const p of ruleset.patterns) {
-    const subject = p.basenameOnly ? basename : normalized;
-    if (p.regex.test(subject))
-      decision = p;
-  }
-  return decision !== null && !decision.negated ? decision : null;
-}
-var MINIFIED_LINE_LENGTH = 1e3;
-var MINIFIED_WHITESPACE_RATIO = 0.1;
-var ENTROPY_MIN_LENGTH = 1024;
-var ENTROPY_THRESHOLD = 5.2;
-var LICENSE_SCAN_WINDOW = 600;
-var LICENSE_MARKERS = [
-  "apache license",
-  "mit license",
-  "gnu general public license",
-  "gnu lesser general public license",
-  "mozilla public license",
-  "permission is hereby granted, free of charge",
-  "redistribution and use in source and binary forms"
-];
-var UNTITLED_TITLES = /* @__PURE__ */ new Set(["untitled", "untitled document", "no title"]);
-function shannonEntropy(text2) {
-  if (text2.length === 0)
-    return 0;
-  const counts = /* @__PURE__ */ new Map();
-  for (const ch of text2)
-    counts.set(ch, (counts.get(ch) ?? 0) + 1);
-  let entropy = 0;
-  for (const count of counts.values()) {
-    const p = count / text2.length;
-    entropy -= p * Math.log2(p);
-  }
-  return entropy;
-}
-function analyzeContent(content, title) {
-  const normalizedTitle = title.trim().toLowerCase();
-  if (UNTITLED_TITLES.has(normalizedTitle)) {
-    return {
-      code: "brainignore_untitled_title",
-      evidence: `title "${title.trim()}" is a placeholder, not a real title`
-    };
-  }
-  const head = content.slice(0, LICENSE_SCAN_WINDOW).toLowerCase();
-  for (const marker of LICENSE_MARKERS) {
-    if (head.includes(marker)) {
-      return {
-        code: "brainignore_license_boilerplate",
-        evidence: `license marker "${marker}" found in the first ${LICENSE_SCAN_WINDOW} chars`
-      };
-    }
-  }
-  for (const line of content.split("\n")) {
-    if (line.length > MINIFIED_LINE_LENGTH) {
-      const whitespace = line.length - line.replace(/\s/g, "").length;
-      const ratio = whitespace / line.length;
-      if (ratio < MINIFIED_WHITESPACE_RATIO) {
-        return {
-          code: "brainignore_minified_content",
-          evidence: `line of ${line.length} chars with whitespace ratio ${ratio.toFixed(3)} (> ${MINIFIED_LINE_LENGTH} chars and < ${MINIFIED_WHITESPACE_RATIO} reads as minified)`
-        };
-      }
-    }
-  }
-  if (content.length >= ENTROPY_MIN_LENGTH) {
-    const entropy = shannonEntropy(content);
-    if (entropy > ENTROPY_THRESHOLD) {
-      return {
-        code: "brainignore_generated_content",
-        evidence: `Shannon entropy ${entropy.toFixed(2)} bits/char over ${content.length} chars (> ${ENTROPY_THRESHOLD} reads as encoded/generated, prose is \u2248 4.2\u20134.8)`
-      };
-    }
-  }
-  return null;
-}
-function evaluateBrainignore(filePaths, content, title, ruleset) {
-  for (const path of filePaths) {
-    const match = matchPath(path, ruleset);
-    if (match !== null) {
-      return {
-        code: "brainignore_path",
-        evidence: `path "${path}" matches ${match.source} pattern "${match.pattern}"`
-      };
-    }
-  }
-  return analyzeContent(content, title);
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/import-exclusion/import-exclusion-gate.js
-var IMPORT_EXCLUSION_RULE_TYPE = "import_exclusion";
-var IMPORT_SOURCES = /* @__PURE__ */ new Set(["import", "bulk_import"]);
-function checkImportExclusion(candidate, ruleset = DEFAULT_BRAINIGNORE_RULESET) {
-  if (!IMPORT_SOURCES.has(candidate.source)) {
-    return { verdict: "not_applicable" };
-  }
-  const match = evaluateBrainignore(candidate.metadata.filePaths, candidate.content, candidate.title, ruleset);
-  if (match === null) {
-    return { verdict: "clear" };
-  }
-  return {
-    verdict: "rejected",
-    match,
-    pipelineResult: {
-      candidateId: candidate.id,
-      outcome: "rejected",
-      evaluations: [
-        {
-          ruleId: match.code,
-          ruleType: IMPORT_EXCLUSION_RULE_TYPE,
-          outcome: "fail",
-          reason: `Import exclusion (brainignore): ${match.evidence}`
-        }
-      ],
-      rejectedBy: match.code
-    }
-  };
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/hold/hold.js
-var HOLD_STATUS = "quarantined";
-var DEFAULT_HOLD_TTL_DAYS = 14;
-var DEFAULT_MAX_ACTIVE_HOLDS = 100;
-var HOLD_GATE_ACTOR = { type: "system", id: "hold-gate" };
-var MS_PER_DAY = 864e5;
-function resolveTtlDays(limits) {
-  const ttl = limits?.ttlDays;
-  return ttl !== void 0 && Number.isFinite(ttl) && ttl > 0 ? ttl : DEFAULT_HOLD_TTL_DAYS;
-}
-function resolveMaxActiveHolds(limits) {
-  const max = limits?.maxActiveHolds;
-  return max !== void 0 && Number.isInteger(max) && max >= 0 ? max : DEFAULT_MAX_ACTIVE_HOLDS;
-}
-function asString(value, fallback = "") {
-  return typeof value === "string" ? value : fallback;
-}
-function asStringArray(value) {
-  return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
-}
-function hasElapsed(expiresAt, now) {
-  const expiry = Date.parse(expiresAt);
-  const at = Date.parse(now);
-  if (Number.isNaN(expiry) || Number.isNaN(at))
-    return true;
-  return at >= expiry;
-}
-function toRecommendation(event) {
-  const verdict = event.details["verdict"] === "release" ? "release" : "reject";
-  const audience = event.details["audience"];
-  return {
-    auditEventId: event.id,
-    actor: event.actor,
-    verdict,
-    ...typeof audience === "string" ? { audience } : {},
-    reasoning: event.reason ?? "",
-    at: event.timestamp
-  };
-}
-function toActiveHold(candidate, held, recommendations, now) {
-  const expiresAt = asString(held.details["expiresAt"]);
-  const declaredAudience = resolveAudience(candidate.metadata.audience);
-  return {
-    candidateId: candidate.id,
-    tenantId: candidate.tenantId,
-    title: candidate.title,
-    category: candidate.category,
-    authorId: candidate.author.id,
-    ...candidate.metadata.proposedByRole !== void 0 ? { proposedByRole: candidate.metadata.proposedByRole } : {},
-    declaredAudience,
-    recommendedAudience: asString(held.details["recommendedAudience"], declaredAudience),
-    triggers: asStringArray(held.details["triggers"]),
-    matchedPatterns: asStringArray(held.details["matchedPatterns"]),
-    holdEventId: held.id,
-    heldAt: held.timestamp,
-    expiresAt,
-    expired: hasElapsed(expiresAt, now),
-    recommendations: recommendations.map(toRecommendation)
-  };
-}
-function findCandidateSafe(repo, id) {
-  try {
-    return repo.findById(id);
-  } catch {
-    return null;
-  }
-}
-function findActiveHold(candidateId, tenantId, repos, now = (/* @__PURE__ */ new Date()).toISOString()) {
-  const candidate = findCandidateSafe(repos.candidateRepo, candidateId);
-  if (candidate === null || candidate.tenantId !== tenantId)
-    return null;
-  if (candidate.status !== HOLD_STATUS)
-    return null;
-  const events = repos.auditRepo.findByMemoryAndTenant(candidateId, tenantId);
-  const held = events.find((e) => e.action === "held");
-  if (held === void 0 || events.some((e) => e.action === "hold_resolved"))
-    return null;
-  return toActiveHold(candidate, held, events.filter((e) => e.action === "hold_recommended"), now);
-}
-function listActiveHolds(tenantId, repos, now = (/* @__PURE__ */ new Date()).toISOString()) {
-  const resolved = new Set(repos.auditRepo.findByTenantAndAction(tenantId, "hold_resolved").map((e) => e.memoryId));
-  const recommendations = /* @__PURE__ */ new Map();
-  for (const event of repos.auditRepo.findByTenantAndAction(tenantId, "hold_recommended")) {
-    const list = recommendations.get(event.memoryId) ?? [];
-    list.push(event);
-    recommendations.set(event.memoryId, list);
-  }
-  const holds = [];
-  for (const held of repos.auditRepo.findByTenantAndAction(tenantId, "held")) {
-    if (resolved.has(held.memoryId))
-      continue;
-    const candidate = findCandidateSafe(repos.candidateRepo, held.memoryId);
-    if (candidate === null || candidate.tenantId !== tenantId)
-      continue;
-    if (candidate.status !== HOLD_STATUS)
-      continue;
-    holds.push(toActiveHold(candidate, held, recommendations.get(held.memoryId) ?? [], now));
-  }
-  return holds.sort((a, b) => a.expiresAt.localeCompare(b.expiresAt) || a.candidateId.localeCompare(b.candidateId));
-}
-function placeHold(candidate, decision, repos, options = {}) {
-  const now = options.now ?? (/* @__PURE__ */ new Date()).toISOString();
-  const ttlDays = resolveTtlDays(options.limits);
-  const max = resolveMaxActiveHolds(options.limits);
-  const expiresAt = new Date(Date.parse(now) + ttlDays * MS_PER_DAY).toISOString();
-  const attempt = () => {
-    const existing = findActiveHold(candidate.id, candidate.tenantId, repos, now);
-    if (existing !== null)
-      return { status: "already_held", hold: existing };
-    const stored = findCandidateSafe(repos.candidateRepo, candidate.id);
-    if (stored === null || stored.tenantId !== candidate.tenantId) {
-      return { status: "not_holdable", reason: "the candidate has no stored row to hold" };
-    }
-    if (stored.status !== "inbox" && stored.status !== HOLD_STATUS) {
-      return {
-        status: "not_holdable",
-        reason: `the candidate is already '${stored.status}' and cannot be held`
-      };
-    }
-    const events = repos.auditRepo.findByMemoryAndTenant(candidate.id, candidate.tenantId);
-    if (events.some((e) => e.action === "held")) {
-      return { status: "not_holdable", reason: "an earlier hold on the candidate was resolved" };
-    }
-    const active = listActiveHolds(candidate.tenantId, repos, now).length;
-    if (active >= max)
-      return { status: "cap_reached", active, max };
-    if (options.dryRun === true)
-      return { status: "would_hold", expiresAt };
-    const held = AuditEvent.parse({
-      // Content-derived: one `held` receipt per candidate, the same id on every clone.
-      id: deriveAuditEventId(candidate.id, "held"),
-      action: "held",
-      memoryId: candidate.id,
-      tenantId: candidate.tenantId,
-      actor: HOLD_GATE_ACTOR,
-      reason: `Held for human review: ${decision.triggers.join(", ")}`,
-      details: {
-        candidateId: candidate.id,
-        triggers: decision.triggers,
-        declaredAudience: decision.declaredAudience,
-        recommendedAudience: decision.recommendedAudience,
-        basis: decision.basis,
-        matchedPatterns: decision.matchedPatterns,
-        triggerRuleIds: decision.triggerRuleIds,
-        otherFlags: decision.otherFlags,
-        ttlDays,
-        expiresAt,
-        ...options.triggeredBy !== void 0 ? { triggeredBy: options.triggeredBy } : {}
-      },
-      timestamp: now
-    });
-    repos.candidateRepo.updateStatus(candidate.id, HOLD_STATUS, candidate.tenantId);
-    repos.auditRepo.insert(held);
-    return { status: "held", hold: toActiveHold(stored, held, [], now) };
-  };
-  if (options.dryRun === true)
-    return attempt();
-  return repos.memoryRepo.connection.transaction(attempt).immediate();
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/review/registrar-mcp-review.js
-function requiresRegistrarMcpReview(candidate) {
-  return candidate.source === "mcp" && candidate.author.type === "ai" && candidate.author.id === "mcp-server";
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/curator.js
-var DEFAULT_MAX_SUPERSEDES_PER_RUN = 200;
-var Curator = class {
-  deps;
-  config;
-  /**
-   * Policy ids already warned about for dormant rules (5bm.2), so the runtime
-   * completeness check fires ONCE per policy rather than per candidate — a
-   * digestion batch must not emit 17k identical warnings.
-   */
-  warnedDormantPolicies = /* @__PURE__ */ new Set();
-  /**
-   * Set once the hold queue is found full in this run (K6). The cap frees up
-   * only when a person resolves a hold, which no run does, so later candidates
-   * skip the count: a bulk digestion past the cap stays cheap and fails closed.
-   */
-  holdCapReached;
-  /** Subject-key retirements applied so far by this instance (the per-run budget meter). */
-  subjectSupersessionsApplied = 0;
-  constructor(deps, config) {
-    this.deps = deps;
-    this.config = config;
-  }
-  /**
-   * Process a single candidate through the full governance pipeline.
-   *
-   * @param existingHashes - Pre-loaded set of content hashes (hoisted from batch).
-   *                         When provided, avoids N+1 queries against the store.
-   * @param release - Set ONLY by `resolveHold`: a human released this candidate
-   *                  from a hold. The gate runs in full; hold triggers are not
-   *                  re-applied and no per-candidate reject receipt is written.
-   * @returns A CurationResult describing the outcome.
-   */
-  processSingle(candidate, existingHashes, release) {
-    const minimumSensitivity = resolveCandidateMinimumSensitivity(candidate, this.deps.auditRepo);
-    const contentHash = computeContentHash(candidate.content);
-    const dedup = checkDuplicate(candidate, this.deps.memoryRepo, this.config.tenantId);
-    if (dedup.isDuplicate) {
-      return {
-        candidateId: candidate.id,
-        outcome: "duplicate",
-        reason: `Exact duplicate of memory ${dedup.matchedMemoryId}`
-      };
-    }
-    const redaction = this.deps.auditRepo.findRedactionByOldContentHash(contentHash, this.config.tenantId);
-    if (redaction !== null) {
-      return {
-        candidateId: candidate.id,
-        outcome: "duplicate",
-        reason: `Content was removed by a governed redaction (receipt ${redaction.eventId}) \u2014 re-ingest refused`
-      };
-    }
-    if (existingHashes?.has(contentHash)) {
-      return {
-        candidateId: candidate.id,
-        outcome: "duplicate",
-        reason: "Intra-batch duplicate (same content already promoted in this batch)"
-      };
-    }
-    const suppressReject = this.config.dryRun === true || this.config.suppressRejectionReceipts === true || release !== void 0;
-    const originGate = checkOriginAttestation(candidate, this.config.originSecret);
-    if (originGate.verdict === "rejected") {
-      const reason = reject(candidate, originGate.pipelineResult, this.deps.auditRepo, suppressReject);
-      return {
-        candidateId: candidate.id,
-        outcome: "rejected",
-        pipelineResult: originGate.pipelineResult,
-        reason
-      };
-    }
-    const importGate = checkImportExclusion(candidate, this.config.importExclusions);
-    if (importGate.verdict === "rejected") {
-      const reason = reject(candidate, importGate.pipelineResult, this.deps.auditRepo, suppressReject);
-      return {
-        candidateId: candidate.id,
-        outcome: "rejected",
-        pipelineResult: importGate.pipelineResult,
-        reason
-      };
-    }
-    if (requiresRegistrarMcpReview(candidate) && (release === void 0 || release.promotedBy.type !== "human")) {
-      return {
-        candidateId: candidate.id,
-        outcome: "flagged",
-        reason: "Registrar MCP proposals require explicit review before admission.",
-        pipelineResult: {
-          candidateId: candidate.id,
-          outcome: "flagged",
-          evaluations: [],
-          flaggedBy: ["registrar_mcp_review_required"]
-        }
-      };
-    }
-    const policies = this.deps.policyRepo.findByTenant(this.config.tenantId);
-    const policy = policies.find((p) => p.enabled);
-    const pipelineResult = policy === void 0 ? { candidateId: candidate.id, outcome: "approved", evaluations: [] } : this.evaluatePolicy(candidate, policy, existingHashes, minimumSensitivity);
-    if (pipelineResult.outcome === "rejected") {
-      const reason = reject(candidate, pipelineResult, this.deps.auditRepo, suppressReject);
-      return {
-        candidateId: candidate.id,
-        outcome: "rejected",
-        pipelineResult,
-        reason
-      };
-    }
-    if (release === void 0) {
-      const decision = evaluateHoldTriggers(candidate, pipelineResult, policy);
-      if (decision !== null) {
-        return this.holdCandidate(candidate, decision, pipelineResult, suppressReject);
-      }
-    }
-    const releasedFlags = release !== void 0 && unresolvedFlagsAfterRelease(pipelineResult).length === 0 ? pipelineResult.flaggedBy ?? [] : void 0;
-    if (pipelineResult.outcome === "flagged" && releasedFlags === void 0) {
-      const reason = reject(candidate, pipelineResult, this.deps.auditRepo, suppressReject);
-      return {
-        candidateId: candidate.id,
-        outcome: "flagged",
-        pipelineResult,
-        reason
-      };
-    }
-    return this.promoteCandidate(candidate, contentHash, pipelineResult, release, releasedFlags, minimumSensitivity);
-  }
-  /** Run the tenant's policy pipeline over one candidate (tenant-scoped context). */
-  evaluatePolicy(candidate, policy, existingHashes, minimumSensitivity) {
-    const pipeline = new PolicyPipeline(policy);
-    if (pipeline.dormantRuleTypes.length > 0 && !this.warnedDormantPolicies.has(policy.id)) {
-      this.warnedDormantPolicies.add(policy.id);
-      if (this.config.onDormantPolicy !== void 0) {
-        this.config.onDormantPolicy([...pipeline.dormantRuleTypes]);
-      } else
-        console.warn(`[curator] governance policy "${policy.name}" (${policy.id}) leaves ${pipeline.dormantRuleTypes.length} registered rule(s) dormant: ${pipeline.dormantRuleTypes.join(", ")}. They gate nothing on this store. See buildRecommendedPolicy / bead qmd-team-intent-kb-5bm.10.`);
-    }
-    const hashSet = existingHashes ?? new Set(this.deps.memoryRepo.getContentHashesByTenant(this.config.tenantId));
-    return pipeline.evaluate(candidate, {
-      minimumSensitivity,
-      existingHashes: hashSet,
-      tenantId: this.config.tenantId,
-      // contradiction_check lookup (E1): tenant-scoped ACTIVE memories filtered
-      // to the requested category AT THE STORE QUERY — loading the whole active
-      // set and filtering in JS deserialized a 17k-row corpus per candidate to
-      // keep ~6%. Queried lazily — the store is only hit when a contradiction
-      // rule actually runs.
-      getActiveMemoriesInCategory: (category) => this.deps.memoryRepo.findByTenantAndLifecycleAndCategory(this.config.tenantId, "active", category).map((m) => ({ id: m.id, content: m.content }))
-    });
-  }
-  /**
-   * Put a candidate on a human-escalation hold (K6), or report why it could not
-   * be held. Either way it is NOT promoted: a full queue or an unholdable row
-   * fails closed to `flagged`.
-   */
-  holdCandidate(candidate, decision, pipelineResult, suppressReject) {
-    const placed = this.holdCapReached !== void 0 ? { status: "cap_reached", ...this.holdCapReached } : placeHold(candidate, decision, {
-      candidateRepo: this.deps.candidateRepo,
-      memoryRepo: this.deps.memoryRepo,
-      auditRepo: this.deps.auditRepo
-    }, {
-      limits: this.config.holdLimits,
-      dryRun: this.config.dryRun,
-      ...this.config.now !== void 0 ? { now: this.config.now() } : {}
-    });
-    if (placed.status === "cap_reached") {
-      this.holdCapReached = { active: placed.active, max: placed.max };
-    }
-    const triggers = decision.triggers;
-    const report = { triggers, recommendedAudience: decision.recommendedAudience };
-    if (placed.status === "cap_reached" || placed.status === "not_holdable") {
-      if (pipelineResult.outcome === "flagged") {
-        reject(candidate, pipelineResult, this.deps.auditRepo, suppressReject);
-      }
-      const why = placed.status === "cap_reached" ? `the hold queue is full (${placed.active}/${placed.max}); resolve open holds and re-run` : placed.reason;
-      return {
-        candidateId: candidate.id,
-        outcome: "flagged",
-        pipelineResult,
-        hold: { status: placed.status, ...report },
-        reason: `Needs human review (${triggers.join(", ")}) but was not held: ${why}. Not promoted.`
-      };
-    }
-    const expiresAt = placed.status === "would_hold" ? placed.expiresAt : placed.hold.expiresAt;
-    return {
-      candidateId: candidate.id,
-      outcome: "held",
-      pipelineResult,
-      hold: { status: placed.status, ...report, expiresAt },
-      reason: `Held for human review until ${expiresAt}: ${triggers.join(", ")}`
-    };
-  }
-  /**
-   * Process a batch of candidates through the pipeline.
-   *
-   * Content hashes are loaded once before the loop (not per-candidate) to avoid
-   * N+1 queries. The hash set is updated after each promotion to catch intra-batch
-   * duplicates.
-   */
-  processBatch(candidates) {
-    const results = [];
-    let promoted = 0;
-    let rejected2 = 0;
-    let flagged = 0;
-    let duplicates = 0;
-    let held = 0;
-    let holdCapBlocked = 0;
-    const existingHashes = new Set(this.deps.memoryRepo.getContentHashesByTenant(this.config.tenantId));
-    for (const candidate of candidates) {
-      const result = this.processSingle(candidate, existingHashes);
-      results.push(result);
-      switch (result.outcome) {
-        case "promoted":
-          promoted++;
-          existingHashes.add(computeContentHash(candidate.content));
-          break;
-        case "rejected":
-          rejected2++;
-          break;
-        case "flagged":
-          flagged++;
-          if (result.hold?.status === "cap_reached")
-            holdCapBlocked++;
-          break;
-        case "duplicate":
-          duplicates++;
-          break;
-        case "held":
-          held++;
-          break;
-      }
-    }
-    return {
-      processed: candidates.length,
-      promoted,
-      rejected: rejected2,
-      flagged,
-      duplicates,
-      held,
-      holdCapBlocked,
-      results
-    };
-  }
-  promoteCandidate(candidate, contentHash, pipelineResult, release, releasedFlags, minimumSensitivity) {
-    const plan = planSupersession(candidate, this.deps.memoryRepo, {
-      threshold: this.config.supersessionThreshold ?? DEFAULT_SUPERSESSION_THRESHOLD,
-      maxSupersedes: this.config.maxSupersedesPerPromotion ?? DEFAULT_MAX_SUPERSEDES_PER_PROMOTION
-    });
-    let toApply = plan.matches;
-    let report;
-    const subjectCount = toApply.filter((m) => m.basis === "subject").length;
-    const runBudget = this.config.maxSupersedesPerRun ?? DEFAULT_MAX_SUPERSEDES_PER_RUN;
-    if (plan.blocked !== void 0) {
-      report = {
-        status: "blocked",
-        wouldSupersede: [],
-        blockedReason: `subject match exceeds per-promotion cap (${plan.blocked.cap})`,
-        blockedCount: plan.blocked.wouldSupersede
-      };
-      toApply = [];
-    } else if (this.config.supersessionMode === "report") {
-      if (toApply.length > 0) {
-        report = { status: "report", wouldSupersede: toApply };
-      }
-      toApply = [];
-    } else if (subjectCount > 0 && this.subjectSupersessionsApplied + subjectCount > runBudget) {
-      report = {
-        status: "blocked",
-        wouldSupersede: [],
-        blockedReason: `per-run subject-supersession budget exhausted (${runBudget})`,
-        blockedCount: subjectCount
-      };
-      toApply = [];
-    }
-    const memory = promote({
-      candidate,
-      contentHash,
-      pipelineResult,
-      ...minimumSensitivity !== void 0 ? { minimumSensitivity } : {},
-      supersessions: toApply,
-      ...release !== void 0 ? { promotedBy: release.promotedBy, promotionReason: release.promotionReason } : {},
-      ...releasedFlags !== void 0 ? { humanResolvedFlags: releasedFlags } : {}
-    }, this.deps.memoryRepo, this.deps.auditRepo, this.config.dryRun, this.deps.linksRepo);
-    if (this.config.dryRun !== true) {
-      this.subjectSupersessionsApplied += toApply.filter((m) => m.basis === "subject").length;
-    }
-    return {
-      candidateId: candidate.id,
-      outcome: "promoted",
-      memoryId: memory.id,
-      supersedes: toApply[0]?.supersededMemoryId,
-      ...toApply.length > 0 ? { supersededIds: toApply.map((m) => m.supersededMemoryId) } : {},
-      ...report !== void 0 ? { supersessionReport: report } : {},
-      pipelineResult,
-      reason: toApply.length > 0 ? `Promoted (supersedes ${toApply.map((m) => m.supersededMemoryId).join(", ")})` : report?.status === "blocked" ? `Promoted (supersession blocked: ${report.blockedReason})` : "Promoted"
-    };
-  }
-};
-
-// ../bobs-big-brain-registrar/apps/curator/dist/recovery/selected-governance.js
-var import_node_crypto8 = require("node:crypto");
-var import_node_util5 = require("node:util");
 
 // ../bobs-big-brain-registrar/packages/store/dist/database.js
 var import_better_sqlite3 = __toESM(require("better-sqlite3"), 1);
@@ -34190,11 +31439,409 @@ CREATE TABLE IF NOT EXISTS index_state (
     sql: `
 ALTER TABLE candidates ADD COLUMN origin_json TEXT;
     `.trim()
+  },
+  {
+    // Empty by default. Provisioning/enrollment is separate operator work.
+    // Authority for the legacy admission guard only. The source-governance
+    // context is not yet loaded from or bound to this record.
+    version: 12,
+    name: "add_source_classification_authority",
+    sql: `
+CREATE TABLE source_classification_authority (
+  singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+  registry_json TEXT NOT NULL
+);
+    `.trim()
   }
 ];
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/candidate-repository.js
-var import_zod10 = __toESM(require_zod(), 1);
+var import_zod11 = __toESM(require_zod(), 1);
+
+// ../bobs-big-brain-registrar/packages/common/dist/hash.js
+var import_node_crypto = require("node:crypto");
+function computeContentHash(content) {
+  return (0, import_node_crypto.createHash)("sha256").update(content, "utf8").digest("hex");
+}
+
+// ../bobs-big-brain-registrar/packages/common/dist/uuid-v5.js
+var import_node_crypto2 = require("node:crypto");
+var SPOOL_UUID_NAMESPACE = ["6c6f6e67-7368-6f72", "6500-69636f73706c"].join("-");
+var NAME_FIELD_SEPARATOR = String.fromCharCode(0);
+function uuidStringToBytes(uuid) {
+  const hex = uuid.replace(/-/g, "");
+  if (hex.length !== 32) {
+    throw new Error(`Invalid UUID: ${uuid}`);
+  }
+  return Buffer.from(hex, "hex");
+}
+function uuidBytesToString(bytes) {
+  const hex = bytes.toString("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20, 32)
+  ].join("-");
+}
+function uuidV5(namespace, name) {
+  const nsBytes = uuidStringToBytes(namespace);
+  const nameBytes = Buffer.from(name, "utf8");
+  const hash = (0, import_node_crypto2.createHash)("sha1").update(nsBytes).update(nameBytes).digest();
+  const bytes = Buffer.from(hash.subarray(0, 16));
+  bytes[6] = bytes[6] & 15 | 80;
+  bytes[8] = bytes[8] & 63 | 128;
+  return uuidBytesToString(bytes);
+}
+function deriveCandidateId(workspaceId, relPath, bodySha256) {
+  const name = [workspaceId, relPath, bodySha256].join(NAME_FIELD_SEPARATOR);
+  return uuidV5(SPOOL_UUID_NAMESPACE, name);
+}
+function deriveMemoryId(candidateId, contentHash) {
+  const name = ["memory", candidateId, contentHash].join(NAME_FIELD_SEPARATOR);
+  return uuidV5(SPOOL_UUID_NAMESPACE, name);
+}
+function deriveAuditEventId(memoryId, action, discriminator = "") {
+  const name = ["audit", memoryId, action, discriminator].join(NAME_FIELD_SEPARATOR);
+  return uuidV5(SPOOL_UUID_NAMESPACE, name);
+}
+function derivePolicyEvaluationId(memoryId, ruleId, discriminator = "") {
+  const name = ["policy", memoryId, ruleId, discriminator].join(NAME_FIELD_SEPARATOR);
+  return uuidV5(SPOOL_UUID_NAMESPACE, name);
+}
+function deriveLinkId(sourceMemoryId, targetMemoryId, linkType) {
+  const name = ["link", sourceMemoryId, targetMemoryId, linkType].join(NAME_FIELD_SEPARATOR);
+  return uuidV5(SPOOL_UUID_NAMESPACE, name);
+}
+
+// ../bobs-big-brain-registrar/packages/common/dist/paths.js
+var import_node_path = require("node:path");
+var import_node_os = require("node:os");
+var DEFAULT_TEAMKB_BASE = (0, import_node_path.join)((0, import_node_os.homedir)(), ".teamkb");
+function getTeamKbBasePath() {
+  const basePath = process.env["TEAMKB_BASE_PATH"];
+  if (typeof basePath === "string" && basePath.trim() !== "") {
+    return basePath.trim();
+  }
+  const teamKbHome = process.env["TEAMKB_HOME"];
+  if (typeof teamKbHome === "string" && teamKbHome.trim() !== "") {
+    return teamKbHome.trim();
+  }
+  return DEFAULT_TEAMKB_BASE;
+}
+
+// ../bobs-big-brain-registrar/packages/common/dist/origin-token.js
+var import_node_crypto3 = require("node:crypto");
+var UNATTESTED_CHANNEL = "unattested";
+var FIELD_SEPARATOR = String.fromCharCode(0);
+function buildOriginTokenPayload(identity2) {
+  return [identity2.candidateId, identity2.tenantId, identity2.capturedAt].join(FIELD_SEPARATOR);
+}
+function mintOriginToken(secret, identity2) {
+  return (0, import_node_crypto3.createHmac)("sha256", secret).update(buildOriginTokenPayload(identity2), "utf8").digest("hex");
+}
+function verifyOriginToken(secret, identity2, tokenHmac) {
+  if (!/^[0-9a-f]{64}$/.test(tokenHmac))
+    return false;
+  const expected = Buffer.from(mintOriginToken(secret, identity2), "hex");
+  const presented = Buffer.from(tokenHmac, "hex");
+  if (expected.length !== presented.length)
+    return false;
+  return (0, import_node_crypto3.timingSafeEqual)(expected, presented);
+}
+function hashOriginToken(tokenHmac) {
+  return (0, import_node_crypto3.createHash)("sha256").update(tokenHmac, "utf8").digest("hex");
+}
+var ORIGIN_TOKEN_HASH_SURFACE_LEN = 16;
+
+// ../bobs-big-brain-registrar/packages/common/dist/audience.js
+var DEFAULT_AUDIENCE = "tenant";
+var AUDIENCE_RANK = Object.freeze({
+  tenant: 0,
+  admins: 1,
+  owner: 2
+});
+var READER_ROLE_CLEARANCE = Object.freeze({
+  member: 0,
+  admin: 1,
+  owner: 2
+});
+function resolveAudience(audience) {
+  return audience === void 0 || audience === null ? DEFAULT_AUDIENCE : audience;
+}
+function isAudienceVisibleToRole(audience, role) {
+  if (role === void 0 || role === null)
+    return false;
+  if (!Object.hasOwn(READER_ROLE_CLEARANCE, role))
+    return false;
+  const effective = resolveAudience(audience);
+  if (!Object.hasOwn(AUDIENCE_RANK, effective))
+    return false;
+  return AUDIENCE_RANK[effective] <= READER_ROLE_CLEARANCE[role];
+}
+function isExportableAudience(audience) {
+  return resolveAudience(audience) === DEFAULT_AUDIENCE;
+}
+function validateAudienceNarrowing(from, to) {
+  const current = resolveAudience(from);
+  if (!Object.hasOwn(AUDIENCE_RANK, current)) {
+    return {
+      valid: false,
+      code: "unknown_from",
+      error: `Current audience "${current}" is not a known tier; fix the record before narrowing it`
+    };
+  }
+  if (to === void 0 || to === null || !Object.hasOwn(AUDIENCE_RANK, to)) {
+    return {
+      valid: false,
+      code: "unknown_to",
+      error: `Unknown audience "${String(to)}" (expected one of: ${Object.keys(AUDIENCE_RANK).join(", ")})`
+    };
+  }
+  const fromRank = AUDIENCE_RANK[current];
+  const toRank = AUDIENCE_RANK[to];
+  if (toRank === fromRank) {
+    return { valid: false, code: "same", error: `Audience is already "${current}"` };
+  }
+  if (toRank < fromRank) {
+    return {
+      valid: false,
+      code: "widening",
+      error: `Refusing to widen audience "${current}" -> "${to}": this operation only narrows (tenant -> admins -> owner). Widening is a separate governed path (K4) and is not available.`
+    };
+  }
+  return { valid: true, from: current, to };
+}
+
+// ../bobs-big-brain-registrar/packages/common/dist/disclosure-filter.js
+var COMPENSATION_TERMS_PATTERN = /\bsalary\b|base pay\b|take[- ]home pay\b|(?:launch|signing|sign[- ]on) bonus|equity\s+(?:stakes?|grants?|granted|options?)\b|equity\s+[0-9]|\bvesting\b|\bRSUs?\b|stock options?\b|revenue[- ]share\s*[0-9]|7[- ]bucket/i;
+var RATIO_SPLIT_PATTERN = /[0-9]{1,3}\s*\/\s*[0-9]{1,3}\s*(?:split|share)|[0-9]{1,2}\s*\/\s*[0-9]{1,2}\s*(?:max|→|->)\s*[0-9]{1,2}\s*\/\s*[0-9]{1,2}/i;
+var COMP_CONTEXT_PATTERN = /\b(?:compensation|comp|revenue|profit|equity|payout|royalty|salary|wage|bonus|earnings)\b|take[- ]home/i;
+var PII_PATTERN = /[0-9]{3}-[0-9]{2}-[0-9]{4}|\bSSN\b|social security (?:number|no)|background[- ]check (?:result|report|passed|failed)|date of birth|\bDOB\b\s*[:=]/i;
+var SECRET_PATTERNS = [
+  // AWS access key id
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
+  // GitHub tokens (PAT classic, OAuth, user/server app, refresh)
+  /\bgh[pousr]_[0-9A-Za-z]{36,255}\b/,
+  // GitHub fine-grained PAT (`github_pat_` + 82 chars). Was missing: the line
+  // above never matched it despite claiming to (intent-os bead spine-c67.8).
+  /\bgithub_pat_[0-9A-Za-z]{22}_[0-9A-Za-z]{59}\b/,
+  // GitLab personal access token
+  /\bglpat-[0-9A-Za-z_-]{20,22}\b/,
+  // Slack token
+  /\bxox[baprs]-[0-9A-Za-z-]{10,72}\b/,
+  // Stripe secret/restricted key
+  /\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,99}\b/,
+  // Google API key
+  /\bAIza[0-9A-Za-z_-]{35}\b/,
+  // OpenAI / Anthropic style provider keys
+  /\bsk-(?:ant-)?[0-9A-Za-z_-]{20,200}\b/,
+  // npm token
+  /\bnpm_[0-9A-Za-z]{36}\b/,
+  // SendGrid
+  /\bSG\.[0-9A-Za-z_-]{16,32}\.[0-9A-Za-z_-]{16,64}\b/,
+  // JWT (header.payload.signature, base64url segments)
+  /\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}\b/,
+  // PEM private-key block headers (RSA/EC/OPENSSH/PGP/generic)
+  /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/
+];
+var INVISIBLE_CHARS = new RegExp("[" + [
+  173,
+  // soft hyphen
+  1564,
+  // Arabic letter mark
+  6158,
+  // Mongolian vowel separator
+  8203,
+  // zero-width space
+  8204,
+  // zero-width non-joiner
+  8205,
+  // zero-width joiner
+  8206,
+  // left-to-right mark
+  8207,
+  // right-to-left mark
+  8234,
+  // LTR embedding
+  8235,
+  // RTL embedding
+  8236,
+  // pop directional formatting
+  8237,
+  // LTR override
+  8238,
+  // RTL override
+  8288,
+  // word joiner
+  8289,
+  // function application
+  8290,
+  // invisible times
+  8291,
+  // invisible separator
+  8292,
+  // invisible plus
+  8294,
+  // LTR isolate
+  8295,
+  // RTL isolate
+  8296,
+  // first strong isolate
+  8297,
+  // pop directional isolate
+  65279
+  // BOM / zero-width no-break space
+].map((cp) => String.fromCodePoint(cp)).join("") + "]", "g");
+var HOMOGLYPH_MAP = /* @__PURE__ */ new Map([
+  // Cyrillic look-alikes
+  ["\u0430", "a"],
+  ["\u0435", "e"],
+  ["\u043E", "o"],
+  ["\u0440", "p"],
+  ["\u0441", "c"],
+  ["\u0443", "y"],
+  ["\u0445", "x"],
+  ["\u0455", "s"],
+  ["\u0456", "i"],
+  ["\u0458", "j"],
+  ["\u0501", "d"],
+  ["\u041C", "M"],
+  ["\u0405", "S"],
+  ["\u0406", "I"],
+  ["\u0408", "J"],
+  ["\u0500", "D"],
+  ["\u0422", "T"],
+  ["\u0412", "B"],
+  ["\u041D", "H"],
+  ["\u0410", "A"],
+  ["\u0415", "E"],
+  ["\u041E", "O"],
+  ["\u0420", "P"],
+  ["\u0421", "C"],
+  ["\u0423", "Y"],
+  ["\u0425", "X"],
+  // Greek look-alikes
+  ["\u03BF", "o"],
+  ["\u03BD", "v"],
+  ["\u03B1", "a"],
+  ["\u03C1", "p"],
+  ["\u0399", "I"],
+  ["\u0392", "B"],
+  ["\u0391", "A"],
+  ["\u0395", "E"],
+  ["\u039F", "O"],
+  ["\u03A1", "P"],
+  ["\u03A5", "Y"],
+  ["\u03A7", "X"]
+]);
+function foldHomoglyphs(text3) {
+  let out = "";
+  for (const ch of text3) {
+    out += HOMOGLYPH_MAP.get(ch) ?? ch;
+  }
+  return out;
+}
+function decodeOnce(text3) {
+  if (!text3.includes("%"))
+    return text3;
+  try {
+    return decodeURIComponent(text3);
+  } catch {
+    return text3;
+  }
+}
+function normalizeForScan(text3) {
+  const decoded = decodeOnce(text3);
+  const nfkc = decoded.normalize("NFKC");
+  const stripped = nfkc.replace(INVISIBLE_CHARS, "");
+  return foldHomoglyphs(stripped);
+}
+function scanNormalized(text3) {
+  for (const pat of SECRET_PATTERNS) {
+    if (pat.test(text3))
+      return { category: "secret" };
+  }
+  if (PII_PATTERN.test(text3))
+    return { category: "pii" };
+  if (COMPENSATION_TERMS_PATTERN.test(text3))
+    return { category: "compensation" };
+  if (RATIO_SPLIT_PATTERN.test(text3) && COMP_CONTEXT_PATTERN.test(text3)) {
+    return { category: "compensation" };
+  }
+  return null;
+}
+function scanForDisclosure(text3) {
+  try {
+    return scanNormalized(normalizeForScan(text3));
+  } catch {
+    return { category: "secret" };
+  }
+}
+function scanDisclosureFields(fields) {
+  for (const field of fields) {
+    const violation = scanForDisclosure(field);
+    if (violation !== null)
+      return violation;
+  }
+  return null;
+}
+var ENUM_CONSTRAINED_FIELDS = /* @__PURE__ */ new Set([
+  "status",
+  "source",
+  "category",
+  "trustLevel",
+  "confidence",
+  "sensitivity",
+  "type"
+]);
+function collectFreeTextFields(input) {
+  const out = [];
+  const seen = /* @__PURE__ */ new WeakSet();
+  const MAX_DEPTH = 16;
+  const walk = (value, depth) => {
+    if (depth > MAX_DEPTH)
+      return;
+    if (typeof value === "string") {
+      out.push(value);
+      return;
+    }
+    if (value === null || typeof value !== "object")
+      return;
+    if (seen.has(value))
+      return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value)
+        walk(item, depth + 1);
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (ENUM_CONSTRAINED_FIELDS.has(key))
+        continue;
+      walk(child, depth + 1);
+    }
+  };
+  walk(input, 0);
+  return out;
+}
+var DisclosureRejectedError = class extends Error {
+  category;
+  constructor(category) {
+    const kind = category === "pii" ? "PII" : category === "secret" ? "a credential / secret" : "compensation / comp-split";
+    super(`Candidate rejected: content contains disallowed ${kind} material and cannot enter the governed brain.`);
+    this.name = "DisclosureRejectedError";
+    this.category = category;
+  }
+};
+function assertDisclosureClean(candidate) {
+  const fields = collectFreeTextFields(candidate);
+  const violation = scanDisclosureFields(fields);
+  if (violation !== null) {
+    throw new DisclosureRejectedError(violation.category);
+  }
+}
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/enum-membership.js
 var EnumConstraintViolationError = class extends Error {
@@ -34264,23 +31911,23 @@ var RedactedContentReingestError = class extends DisclosureRejectedError {
     this.message = "Candidate rejected: this exact content was removed by a governed redaction and cannot re-enter the governed brain.";
   }
 };
-var CandidateRowSchema = import_zod10.z.object({
-  id: import_zod10.z.string(),
-  status: import_zod10.z.string(),
-  source: import_zod10.z.string(),
-  content: import_zod10.z.string(),
-  title: import_zod10.z.string(),
-  category: import_zod10.z.string(),
-  trust_level: import_zod10.z.string(),
-  author_json: import_zod10.z.string(),
-  tenant_id: import_zod10.z.string(),
-  metadata_json: import_zod10.z.string(),
-  pre_policy_flags_json: import_zod10.z.string(),
-  content_hash: import_zod10.z.string(),
-  captured_at: import_zod10.z.string(),
-  created_at: import_zod10.z.string(),
+var CandidateRowSchema = import_zod11.z.object({
+  id: import_zod11.z.string(),
+  status: import_zod11.z.string(),
+  source: import_zod11.z.string(),
+  content: import_zod11.z.string(),
+  title: import_zod11.z.string(),
+  category: import_zod11.z.string(),
+  trust_level: import_zod11.z.string(),
+  author_json: import_zod11.z.string(),
+  tenant_id: import_zod11.z.string(),
+  metadata_json: import_zod11.z.string(),
+  pre_policy_flags_json: import_zod11.z.string(),
+  content_hash: import_zod11.z.string(),
+  captured_at: import_zod11.z.string(),
+  created_at: import_zod11.z.string(),
   /** Optional write-time provenance attestation (H1) — NULL on every pre-H1 row. */
-  origin_json: import_zod10.z.string().nullable()
+  origin_json: import_zod11.z.string().nullable()
 });
 function rowToCandidate(row) {
   const flatResult = CandidateRowSchema.safeParse(row);
@@ -34338,8 +31985,8 @@ function rowToCandidateSafe(row) {
   try {
     return rowToCandidate(row);
   } catch (e) {
-    const id = row !== null && typeof row === "object" && "id" in row ? String(row.id) : "<unknown>";
-    process.stderr.write(`[candidate-repository] skipping unparseable candidate row id=${id}: ${e instanceof Error ? e.message : String(e)}
+    const id2 = row !== null && typeof row === "object" && "id" in row ? String(row.id) : "<unknown>";
+    process.stderr.write(`[candidate-repository] skipping unparseable candidate row id=${id2}: ${e instanceof Error ? e.message : String(e)}
 `);
     return null;
   }
@@ -34483,13 +32130,13 @@ var CandidateRepository = class {
     });
   }
   /** Find a candidate by its primary key, or return null if not found. */
-  findById(id) {
-    const row = this.stmtFindById.get(id);
+  findById(id2) {
+    const row = this.stmtFindById.get(id2);
     return row !== void 0 ? rowToCandidate(row) : null;
   }
   /** Return all candidates belonging to the given tenant. */
-  findByTenant(tenantId) {
-    const rows = this.stmtFindByTenant.all(tenantId);
+  findByTenant(tenantId2) {
+    const rows = this.stmtFindByTenant.all(tenantId2);
     return rows.map(rowToCandidate);
   }
   /**
@@ -34503,8 +32150,8 @@ var CandidateRepository = class {
    * scoping is mandatory (not optional) so a sweep can never read across the
    * tenant boundary.
    */
-  findByStatus(status, tenantId) {
-    const rows = this.stmtFindByStatus.all(status, tenantId);
+  findByStatus(status, tenantId2) {
+    const rows = this.stmtFindByStatus.all(status, tenantId2);
     const out = [];
     for (const row of rows) {
       const c = rowToCandidateSafe(row);
@@ -34528,21 +32175,21 @@ var CandidateRepository = class {
    *
    * @throws {z.ZodError} if `status` is not a valid CandidateStatus value.
    */
-  updateStatus(id, status, tenantId) {
+  updateStatus(id2, status, tenantId2) {
     const validated = CandidateStatus.parse(status);
-    return this.stmtUpdateStatus.run({ id, status: validated, tenantId }).changes;
+    return this.stmtUpdateStatus.run({ id: id2, status: validated, tenantId: tenantId2 }).changes;
   }
   /**
    * True when `content` is byte-identical to text a governed redaction removed
    * from this tenant (K3): its SHA-256 equals the `oldContentHash` of a
    * `redacted` receipt. Compares hashes only; the removed text is not stored.
    */
-  isRedactedContent(content, tenantId) {
-    return this.stmtIsRedactedHash.get(tenantId, computeContentHash(content)) !== void 0;
+  isRedactedContent(content, tenantId2) {
+    return this.stmtIsRedactedHash.get(tenantId2, computeContentHash(content)) !== void 0;
   }
   /** Ids of every candidate in the tenant whose stored content hash is `hash` (K3). */
-  findIdsByContentHashAndTenant(hash, tenantId) {
-    const rows = this.stmtIdsByHashAndTenant.all(hash, tenantId);
+  findIdsByContentHashAndTenant(hash, tenantId2) {
+    const rows = this.stmtIdsByHashAndTenant.all(hash, tenantId2);
     return rows.map((r) => r.id);
   }
   /**
@@ -34551,8 +32198,8 @@ var CandidateRepository = class {
    * as a `MemoryCandidate` — that row can still hold the text being removed.
    * Tenant-scoped; null when no row matches `id` AND `tenantId`.
    */
-  readStoredText(id, tenantId) {
-    const row = this.stmtReadText.get(id, tenantId);
+  readStoredText(id2, tenantId2) {
+    const row = this.stmtReadText.get(id2, tenantId2);
     return row ?? null;
   }
   /**
@@ -34570,14 +32217,14 @@ var CandidateRepository = class {
    *
    * @throws {DisclosureRejectedError} when the replacement fails the disclosure gate.
    */
-  updateContent(id, tenantId, replacement) {
+  updateContent(id2, tenantId2, replacement) {
     const violation = scanDisclosureFields([replacement.content, replacement.title]);
     if (violation !== null)
       throw new DisclosureRejectedError(violation.category);
     const contentHash = computeContentHash(replacement.content);
     const changes = this.stmtUpdateContent.run({
-      id,
-      tenantId,
+      id: id2,
+      tenantId: tenantId2,
       content: replacement.content,
       title: replacement.title,
       contentHash
@@ -34598,8 +32245,8 @@ var CandidateRepository = class {
    * over {@link findByContentHash} on any per-tenant write path: the unscoped
    * variant can return another tenant's row.
    */
-  findByContentHashAndTenant(hash, tenantId) {
-    const row = this.stmtFindByHashAndTenant.get(hash, tenantId);
+  findByContentHashAndTenant(hash, tenantId2) {
+    const row = this.stmtFindByHashAndTenant.get(hash, tenantId2);
     return row !== void 0 ? rowToCandidate(row) : null;
   }
   /** Return the total number of candidates in the store. */
@@ -34623,7 +32270,7 @@ var CandidateRepository = class {
 };
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/memory-repository.js
-var import_zod11 = __toESM(require_zod(), 1);
+var import_zod12 = __toESM(require_zod(), 1);
 var InvalidLifecycleTransitionError = class extends Error {
   from;
   to;
@@ -34640,26 +32287,26 @@ var InvalidSupersessionError = class extends Error {
     this.name = "InvalidSupersessionError";
   }
 };
-var MemoryRowSchema = import_zod11.z.object({
-  id: import_zod11.z.string(),
-  candidate_id: import_zod11.z.string(),
-  source: import_zod11.z.string(),
-  content: import_zod11.z.string(),
-  title: import_zod11.z.string(),
-  category: import_zod11.z.string(),
-  trust_level: import_zod11.z.string(),
-  sensitivity: import_zod11.z.string(),
-  author_json: import_zod11.z.string(),
-  tenant_id: import_zod11.z.string(),
-  metadata_json: import_zod11.z.string(),
-  lifecycle: import_zod11.z.string(),
-  content_hash: import_zod11.z.string(),
-  policy_evaluations_json: import_zod11.z.string(),
-  supersession_json: import_zod11.z.string().nullable(),
-  promoted_at: import_zod11.z.string(),
-  promoted_by_json: import_zod11.z.string(),
-  updated_at: import_zod11.z.string(),
-  version: import_zod11.z.number()
+var MemoryRowSchema = import_zod12.z.object({
+  id: import_zod12.z.string(),
+  candidate_id: import_zod12.z.string(),
+  source: import_zod12.z.string(),
+  content: import_zod12.z.string(),
+  title: import_zod12.z.string(),
+  category: import_zod12.z.string(),
+  trust_level: import_zod12.z.string(),
+  sensitivity: import_zod12.z.string(),
+  author_json: import_zod12.z.string(),
+  tenant_id: import_zod12.z.string(),
+  metadata_json: import_zod12.z.string(),
+  lifecycle: import_zod12.z.string(),
+  content_hash: import_zod12.z.string(),
+  policy_evaluations_json: import_zod12.z.string(),
+  supersession_json: import_zod12.z.string().nullable(),
+  promoted_at: import_zod12.z.string(),
+  promoted_by_json: import_zod12.z.string(),
+  updated_at: import_zod12.z.string(),
+  version: import_zod12.z.number()
 });
 function deserializeRowsResilient(rows) {
   const memories = [];
@@ -34743,10 +32390,10 @@ function rowToMemory(row) {
   }
   return domainResult.data;
 }
-function appendOptionalFilters(conditions, params, tenantId, categories, prefix) {
-  if (tenantId !== void 0) {
+function appendOptionalFilters(conditions, params, tenantId2, categories, prefix) {
+  if (tenantId2 !== void 0) {
     conditions.push(`${prefix}tenant_id = @tenantId`);
-    params["tenantId"] = tenantId;
+    params["tenantId"] = tenantId2;
   }
   if (categories !== void 0 && categories.length > 0) {
     const placeholders = categories.map((_, i) => `@cat${i}`);
@@ -34761,7 +32408,9 @@ var MemoryRepository = class {
   hasFts5;
   stmtInsert;
   stmtFindById;
+  stmtIdentityOutsideTenant;
   stmtExistsForCandidate;
+  stmtConflictingCandidateBinding;
   stmtFindByTenant;
   stmtFindByHash;
   stmtFindByHashAndTenant;
@@ -34805,8 +32454,14 @@ var MemoryRepository = class {
     this.stmtFindById = db.prepare(`
       SELECT * FROM curated_memories WHERE id = ?
     `);
+    this.stmtIdentityOutsideTenant = db.prepare(`
+      SELECT 1 FROM curated_memories WHERE id = ? AND tenant_id <> ? LIMIT 1
+    `);
     this.stmtExistsForCandidate = db.prepare(`
       SELECT 1 FROM curated_memories WHERE candidate_id = ? AND tenant_id = ? LIMIT 1
+    `);
+    this.stmtConflictingCandidateBinding = db.prepare(`
+      SELECT 1 FROM curated_memories WHERE candidate_id = ? AND (content_hash <> ? OR tenant_id <> ?) LIMIT 1
     `);
     this.stmtFindByTenant = db.prepare(`
       SELECT * FROM curated_memories WHERE tenant_id = ?
@@ -34921,17 +32576,25 @@ var MemoryRepository = class {
     });
   }
   /** Find a memory by its primary key, or return null if not found. */
-  findById(id) {
-    const row = this.stmtFindById.get(id);
+  findById(id2) {
+    const row = this.stmtFindById.get(id2);
     return row !== void 0 ? rowToMemory(row) : null;
   }
+  /** Internal merge collision check; does not decode or return another tenant's row. */
+  hasIdentityOutsideTenant(id2, tenantId2) {
+    return this.stmtIdentityOutsideTenant.get(id2, tenantId2) !== void 0;
+  }
   /** Whether this tenant has ever admitted the candidate, in any memory lifecycle. */
-  existsForCandidate(candidateId, tenantId) {
-    return this.stmtExistsForCandidate.get(candidateId, tenantId) !== void 0;
+  existsForCandidate(candidateId, tenantId2) {
+    return this.stmtExistsForCandidate.get(candidateId, tenantId2) !== void 0;
+  }
+  /** Internal merge invariant across tenants/lifecycles; exposes no foreign row data. */
+  hasConflictingCandidateBinding(candidateId, contentHash, tenantId2) {
+    return this.stmtConflictingCandidateBinding.get(candidateId, contentHash, tenantId2) !== void 0;
   }
   /** Return all curated memories belonging to the given tenant. */
-  findByTenant(tenantId) {
-    const rows = this.stmtFindByTenant.all(tenantId);
+  findByTenant(tenantId2) {
+    const rows = this.stmtFindByTenant.all(tenantId2);
     return rows.map(rowToMemory);
   }
   /**
@@ -34959,15 +32622,15 @@ var MemoryRepository = class {
     return deserializeRowsResilient(this.stmtFindByLifecycle.all(lifecycle));
   }
   /** Tenant-scoped counterpart of {@link findByLifecycleResilient} (5bm.12). */
-  findByTenantResilient(tenantId) {
-    return deserializeRowsResilient(this.stmtFindByTenant.all(tenantId));
+  findByTenantResilient(tenantId2) {
+    return deserializeRowsResilient(this.stmtFindByTenant.all(tenantId2));
   }
   /**
    * Update only the lifecycle state and updatedAt timestamp.
    * Returns true if a row was modified, false if the id was not found.
    */
-  updateLifecycle(id, lifecycle, updatedAt) {
-    const row = this.stmtGetLifecycle.get(id);
+  updateLifecycle(id2, lifecycle, updatedAt) {
+    const row = this.stmtGetLifecycle.get(id2);
     if (row === void 0)
       return false;
     const current = row.lifecycle;
@@ -34977,7 +32640,7 @@ var MemoryRepository = class {
     if (current !== lifecycle && lifecycle === "superseded") {
       throw new InvalidSupersessionError("Supersession requires a validated replacement; use supersede()");
     }
-    const result = this.stmtUpdateLifecycle.run({ id, lifecycle, updated_at: updatedAt });
+    const result = this.stmtUpdateLifecycle.run({ id: id2, lifecycle, updated_at: updatedAt });
     return result.changes > 0;
   }
   /**
@@ -34986,18 +32649,18 @@ var MemoryRepository = class {
    * and their audit insert in one immediate transaction on this connection.
    * This method also takes an immediate transaction for standalone callers.
    */
-  supersede(id, supersededBy, reason, now) {
+  supersede(id2, supersededBy, reason, now) {
     const parsed = SupersessionLink.safeParse({ supersededBy, reason, linkedAt: now });
     if (!parsed.success)
       throw new InvalidSupersessionError("Invalid supersession metadata");
     return this.db.transaction(() => {
-      const memory = this.findById(id);
+      const memory = this.findById(id2);
       if (memory === null)
         return false;
       if (!isTransitionAllowed(memory.lifecycle, "superseded")) {
         throw new InvalidLifecycleTransitionError(memory.lifecycle, "superseded");
       }
-      if (id.toLowerCase() === supersededBy.toLowerCase()) {
+      if (id2.toLowerCase() === supersededBy.toLowerCase()) {
         throw new InvalidSupersessionError("Supersession replacement must be distinct from the source");
       }
       const replacement = this.findById(supersededBy);
@@ -35005,7 +32668,7 @@ var MemoryRepository = class {
         throw new InvalidSupersessionError("Supersession replacement must be an existing active memory in the same tenant");
       }
       return this.stmtSupersede.run({
-        id,
+        id: id2,
         supersession_json: JSON.stringify(parsed.data),
         updated_at: now
       }).changes > 0;
@@ -35055,8 +32718,8 @@ var MemoryRepository = class {
    * tenant-scoped counterpart to {@link getAllContentHashes}, used by the curator's
    * dedup so a batch/sweep never treats another tenant's memory as a duplicate.
    */
-  getContentHashesByTenant(tenantId) {
-    const rows = this.stmtTenantHashes.all(tenantId);
+  getContentHashesByTenant(tenantId2) {
+    const rows = this.stmtTenantHashes.all(tenantId2);
     return rows.map((r) => r.content_hash);
   }
   /**
@@ -35064,8 +32727,8 @@ var MemoryRepository = class {
    * null (B1). The tenant-scoped counterpart to {@link findByContentHash}, so
    * exact-hash dedup never crosses the tenant boundary.
    */
-  findByContentHashAndTenant(hash, tenantId) {
-    const row = this.stmtFindByHashAndTenant.get(hash, tenantId);
+  findByContentHashAndTenant(hash, tenantId2) {
+    const row = this.stmtFindByHashAndTenant.get(hash, tenantId2);
     return row !== void 0 ? rowToMemory(row) : null;
   }
   /** Count memories grouped by lifecycle state */
@@ -35101,8 +32764,8 @@ var MemoryRepository = class {
     return rows.map(rowToMemory);
   }
   /** Find memories by tenant and lifecycle state */
-  findByTenantAndLifecycle(tenantId, lifecycle) {
-    const rows = this.stmtFindByTenantAndLifecycle.all(tenantId, lifecycle);
+  findByTenantAndLifecycle(tenantId2, lifecycle) {
+    const rows = this.stmtFindByTenantAndLifecycle.all(tenantId2, lifecycle);
     return rows.map(rowToMemory);
   }
   /**
@@ -35114,8 +32777,8 @@ var MemoryRepository = class {
    * `idx_memories_tenant_lifecycle`; the residual category filter runs in SQL,
    * not on materialized domain objects.
    */
-  findByTenantAndLifecycleAndCategory(tenantId, lifecycle, category) {
-    const rows = this.stmtFindByTenantAndLifecycleAndCategory.all(tenantId, lifecycle, category);
+  findByTenantAndLifecycleAndCategory(tenantId2, lifecycle, category) {
+    const rows = this.stmtFindByTenantAndLifecycleAndCategory.all(tenantId2, lifecycle, category);
     return rows.map(rowToMemory);
   }
   /**
@@ -35125,20 +32788,20 @@ var MemoryRepository = class {
    * Falls back to LIKE search with escaped wildcards when FTS5 is not present.
    * Results capped at 100 rows.
    */
-  searchByText(query, tenantId, categories) {
+  searchByText(query, tenantId2, categories) {
     if (this.hasFts5) {
-      return this.searchByFts5(query, tenantId, categories);
+      return this.searchByFts5(query, tenantId2, categories);
     }
-    return this.searchByLike(query, tenantId, categories);
+    return this.searchByLike(query, tenantId2, categories);
   }
   /** FTS5-based search using MATCH for ranked full-text results */
-  searchByFts5(query, tenantId, categories) {
+  searchByFts5(query, tenantId2, categories) {
     const ftsQuery = query.replace(/[*"^(){}:]/g, "").trim();
     if (ftsQuery.length === 0)
       return [];
     const conditions = ["cm.lifecycle = 'active'"];
     const params = { query: ftsQuery };
-    appendOptionalFilters(conditions, params, tenantId, categories, "cm.");
+    appendOptionalFilters(conditions, params, tenantId2, categories, "cm.");
     const sql = `
       SELECT cm.* FROM curated_memories cm
       JOIN curated_memories_fts fts ON cm.rowid = fts.rowid
@@ -35151,14 +32814,14 @@ var MemoryRepository = class {
     return rows.map(rowToMemory);
   }
   /** LIKE-based fallback search with escaped wildcards */
-  searchByLike(query, tenantId, categories) {
+  searchByLike(query, tenantId2, categories) {
     const escapedQuery = query.replace(/[%_\\]/g, "\\$&");
     const conditions = [
       "lifecycle = 'active'",
       "(title LIKE @pattern ESCAPE '\\' OR content LIKE @pattern ESCAPE '\\')"
     ];
     const params = { pattern: `%${escapedQuery}%` };
-    appendOptionalFilters(conditions, params, tenantId, categories, "");
+    appendOptionalFilters(conditions, params, tenantId2, categories, "");
     const sql = `SELECT * FROM curated_memories WHERE ${conditions.join(" AND ")} LIMIT 100`;
     const rows = this.db.prepare(sql).all(params);
     return rows.map(rowToMemory);
@@ -35166,16 +32829,16 @@ var MemoryRepository = class {
 };
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/policy-repository.js
-var import_zod12 = __toESM(require_zod(), 1);
-var PolicyRowSchema = import_zod12.z.object({
-  id: import_zod12.z.string(),
-  name: import_zod12.z.string(),
-  tenant_id: import_zod12.z.string(),
-  rules_json: import_zod12.z.string(),
-  enabled: import_zod12.z.number(),
-  version: import_zod12.z.number(),
-  created_at: import_zod12.z.string(),
-  updated_at: import_zod12.z.string()
+var import_zod13 = __toESM(require_zod(), 1);
+var PolicyRowSchema = import_zod13.z.object({
+  id: import_zod13.z.string(),
+  name: import_zod13.z.string(),
+  tenant_id: import_zod13.z.string(),
+  rules_json: import_zod13.z.string(),
+  enabled: import_zod13.z.number(),
+  version: import_zod13.z.number(),
+  created_at: import_zod13.z.string(),
+  updated_at: import_zod13.z.string()
 });
 function rowToPolicy(row) {
   const flatResult = PolicyRowSchema.safeParse(row);
@@ -35256,13 +32919,13 @@ var PolicyRepository = class {
     });
   }
   /** Find a policy by its primary key, or return null if not found. */
-  findById(id) {
-    const row = this.stmtFindById.get(id);
+  findById(id2) {
+    const row = this.stmtFindById.get(id2);
     return row !== void 0 ? rowToPolicy(row) : null;
   }
   /** Return all policies belonging to the given tenant. */
-  findByTenant(tenantId) {
-    const rows = this.stmtFindByTenant.all(tenantId);
+  findByTenant(tenantId2) {
+    const rows = this.stmtFindByTenant.all(tenantId2);
     return rows.map(rowToPolicy);
   }
   /**
@@ -35292,17 +32955,17 @@ var PolicyRepository = class {
    * Delete a policy by id.
    * Returns true if a row was deleted, false if the id was not found.
    */
-  delete(id) {
-    const result = this.stmtDelete.run(id);
+  delete(id2) {
+    const result = this.stmtDelete.run(id2);
     return result.changes > 0;
   }
 };
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/audit-repository.js
-var import_zod13 = __toESM(require_zod(), 1);
+var import_zod14 = __toESM(require_zod(), 1);
 
 // ../bobs-big-brain-registrar/packages/store/dist/audit-chain.js
-var import_node_crypto5 = require("node:crypto");
+var import_node_crypto4 = require("node:crypto");
 var CURRENT_AUDIT_HASH_VERSION = 2;
 function canonicalRowJsonV1(row) {
   return JSON.stringify({
@@ -35333,22 +32996,22 @@ function canonicalRowJson(row, hashVersion = CURRENT_AUDIT_HASH_VERSION) {
   return hashVersion === 1 ? canonicalRowJsonV1(row) : canonicalRowJsonV2(row);
 }
 function computeEntryHash(row, hashVersion = CURRENT_AUDIT_HASH_VERSION) {
-  return (0, import_node_crypto5.createHash)("sha256").update(canonicalRowJson(row, hashVersion), "utf8").digest("hex");
+  return (0, import_node_crypto4.createHash)("sha256").update(canonicalRowJson(row, hashVersion), "utf8").digest("hex");
 }
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/audit-repository.js
-var AuditRowSchema = import_zod13.z.object({
-  id: import_zod13.z.string(),
-  action: import_zod13.z.string(),
-  memory_id: import_zod13.z.string(),
-  tenant_id: import_zod13.z.string(),
-  actor_json: import_zod13.z.string(),
-  reason: import_zod13.z.string().nullable(),
-  details_json: import_zod13.z.string(),
-  timestamp: import_zod13.z.string(),
-  entry_hash: import_zod13.z.string().nullable().optional(),
-  prev_entry_hash: import_zod13.z.string().nullable().optional(),
-  hash_version: import_zod13.z.number().int().nullable().optional()
+var AuditRowSchema = import_zod14.z.object({
+  id: import_zod14.z.string(),
+  action: import_zod14.z.string(),
+  memory_id: import_zod14.z.string(),
+  tenant_id: import_zod14.z.string(),
+  actor_json: import_zod14.z.string(),
+  reason: import_zod14.z.string().nullable(),
+  details_json: import_zod14.z.string(),
+  timestamp: import_zod14.z.string(),
+  entry_hash: import_zod14.z.string().nullable().optional(),
+  prev_entry_hash: import_zod14.z.string().nullable().optional(),
+  hash_version: import_zod14.z.number().int().nullable().optional()
 });
 function rowToChainPosition(row) {
   return {
@@ -35425,6 +33088,7 @@ var AuditRepository = class {
   stmtFindByMemoryAndTenant;
   stmtFindByTenant;
   stmtFindByAction;
+  stmtFindGovernedByContentHashAndTenant;
   stmtFindByTenantAndAction;
   stmtCountByAction;
   stmtFindInRange;
@@ -35499,6 +33163,12 @@ var AuditRepository = class {
     `);
     this.stmtFindByTenantAndAction = db.prepare(`
       SELECT * FROM audit_events WHERE tenant_id = ? AND action = ? ORDER BY timestamp ASC
+    `);
+    this.stmtFindGovernedByContentHashAndTenant = db.prepare(`
+      SELECT * FROM audit_events
+      WHERE tenant_id = ? AND action = 'governed'
+        AND json_extract(details_json, '$.contentHash') = ?
+      ORDER BY seq ASC
     `);
     this.stmtCountByAction = db.prepare(`
       SELECT action, COUNT(*) as cnt FROM audit_events GROUP BY action
@@ -35585,8 +33255,8 @@ var AuditRepository = class {
    * the original text after a redaction changed the stored hash: content whose
    * hash matches a redacted OLD hash is the removed material coming back.
    */
-  findRedactionByOldContentHash(contentHash, tenantId) {
-    const row = this.stmtFindRedactionByOldHash.get(tenantId, contentHash);
+  findRedactionByOldContentHash(contentHash, tenantId2) {
+    const row = this.stmtFindRedactionByOldHash.get(tenantId2, contentHash);
     return row === void 0 ? null : rowToRedactionReceipt(row);
   }
   /**
@@ -35621,13 +33291,13 @@ var AuditRepository = class {
    * Tenant-scoped memory lookup — the safe path for single-tenant callers.
    * Returns only the given tenant's audit events for the memory.
    */
-  findByMemoryAndTenant(memoryId, tenantId) {
-    const rows = this.stmtFindByMemoryAndTenant.all(memoryId, tenantId);
+  findByMemoryAndTenant(memoryId, tenantId2) {
+    const rows = this.stmtFindByMemoryAndTenant.all(memoryId, tenantId2);
     return rows.map(rowToEvent);
   }
   /** Return all events for the given tenant, in chronological order. */
-  findByTenant(tenantId) {
-    const rows = this.stmtFindByTenant.all(tenantId);
+  findByTenant(tenantId2) {
+    const rows = this.stmtFindByTenant.all(tenantId2);
     return rows.map(rowToEvent);
   }
   /**
@@ -35644,9 +33314,13 @@ var AuditRepository = class {
    * Tenant-scoped action lookup — the safe path for single-tenant callers.
    * Returns only the given tenant's audit events for the action.
    */
-  findByTenantAndAction(tenantId, action) {
-    const rows = this.stmtFindByTenantAndAction.all(tenantId, action);
+  findByTenantAndAction(tenantId2, action) {
+    const rows = this.stmtFindByTenantAndAction.all(tenantId2, action);
     return rows.map(rowToEvent);
+  }
+  /** Content-scoped governance evidence, including receipts without a surviving row. */
+  findGovernedByContentHashAndTenant(contentHash, tenantId2) {
+    return this.stmtFindGovernedByContentHashAndTenant.all(tenantId2, contentHash).map(rowToEvent);
   }
   /** Count events grouped by action type */
   countByAction() {
@@ -35663,8 +33337,8 @@ var AuditRepository = class {
     return rows.map(rowToEvent);
   }
   /** Count events by action for a specific tenant */
-  countByTenantAndAction(tenantId) {
-    const rows = this.stmtCountByTenantAndAction.all(tenantId);
+  countByTenantAndAction(tenantId2) {
+    const rows = this.stmtCountByTenantAndAction.all(tenantId2);
     const result = {};
     for (const row of rows) {
       result[row.action] = row.cnt;
@@ -35748,7 +33422,7 @@ function verifyAuditChain(repo) {
 }
 
 // ../bobs-big-brain-registrar/packages/store/dist/audit-anchor.js
-var import_node_crypto6 = require("node:crypto");
+var import_node_crypto5 = require("node:crypto");
 var import_node_fs = require("node:fs");
 function anchorBodyJson(b) {
   return JSON.stringify({
@@ -35761,7 +33435,7 @@ function anchorBodyJson(b) {
   });
 }
 function computeAnchorHash(body) {
-  return (0, import_node_crypto6.createHash)("sha256").update(anchorBodyJson(body), "utf8").digest("hex");
+  return (0, import_node_crypto5.createHash)("sha256").update(anchorBodyJson(body), "utf8").digest("hex");
 }
 function chainedRowsOf(repo) {
   return repo.findAllChronological().filter((r) => r.entry_hash !== null);
@@ -35858,45 +33532,45 @@ function verifyCapturedAnchors(repo, chain, anchors) {
 }
 
 // ../bobs-big-brain-registrar/packages/store/dist/exception-manifest.js
-var import_node_crypto7 = require("node:crypto");
-var import_zod14 = __toESM(require_zod(), 1);
+var import_node_crypto6 = require("node:crypto");
+var import_zod15 = __toESM(require_zod(), 1);
 var TAMPER_REASONS = [
   "ENTRY_HASH_MISMATCH",
   "PREV_LINK_MISMATCH",
   "PREV_LINK_AND_ENTRY_HASH_MISMATCH"
 ];
 var TAMPER_REASON_SET = new Set(TAMPER_REASONS);
-var ExceptionManifestEntrySchema = import_zod14.z.object({
+var ExceptionManifestEntrySchema = import_zod15.z.object({
   /** Audit row primary key. Names the exception uniquely. */
-  id: import_zod14.z.string(),
+  id: import_zod15.z.string(),
   /** The row's CURRENT stored `entry_hash` at manifest-generation time (nullable). */
-  entryHash: import_zod14.z.string().nullable(),
+  entryHash: import_zod15.z.string().nullable(),
   /** The row's CURRENT stored `prev_entry_hash` (null for the first chained row). */
-  prevEntryHash: import_zod14.z.string().nullable(),
+  prevEntryHash: import_zod15.z.string().nullable(),
   /** The row's stored `hash_version` (1 = pre-migration v1 form, 2 = v2). */
-  hashVersion: import_zod14.z.number(),
+  hashVersion: import_zod15.z.number(),
   /** The row's monotonic write-order key. Part of the pinned identity. */
-  seq: import_zod14.z.number(),
+  seq: import_zod15.z.number(),
   /**
    * The tamper reason this exception covers. The classifier requires the live
    * break's reason to still match this — a documented ENTRY_HASH_MISMATCH that
    * later reads as PREV_LINK_MISMATCH is drift, not the same exception.
    * CHAIN_FORK is intentionally NOT a permitted value.
    */
-  reason: import_zod14.z.enum(TAMPER_REASONS)
+  reason: import_zod15.z.enum(TAMPER_REASONS)
 });
-var ExceptionManifestSchema = import_zod14.z.object({
-  schemaVersion: import_zod14.z.literal(1),
+var ExceptionManifestSchema = import_zod15.z.object({
+  schemaVersion: import_zod15.z.literal(1),
   /** Optional brain identifier (a manifest is brain-specific data); null when absent. */
-  brainId: import_zod14.z.string().nullable().optional(),
+  brainId: import_zod15.z.string().nullable().optional(),
   /** ISO-8601 timestamp the manifest was generated. */
-  generatedAt: import_zod14.z.string(),
+  generatedAt: import_zod15.z.string(),
   /** Frozen count of entries. `readManifest` HARD-asserts entries.length === this (R2). */
-  entryCount: import_zod14.z.number(),
+  entryCount: import_zod15.z.number(),
   /** The pinned exceptions. */
-  entries: import_zod14.z.array(ExceptionManifestEntrySchema),
+  entries: import_zod15.z.array(ExceptionManifestEntrySchema),
   /** SHA-256 hex over the canonical body (everything above, entries sorted). */
-  manifestHash: import_zod14.z.string()
+  manifestHash: import_zod15.z.string()
 });
 function sortedEntries(entries) {
   return [...entries].sort((a, b) => {
@@ -35922,7 +33596,7 @@ function manifestBodyJson(body) {
   });
 }
 function computeManifestHash(body) {
-  return (0, import_node_crypto7.createHash)("sha256").update(manifestBodyJson(body), "utf8").digest("hex");
+  return (0, import_node_crypto6.createHash)("sha256").update(manifestBodyJson(body), "utf8").digest("hex");
 }
 function classifyChainBreaks(breaks, manifest, rowsById) {
   const manifestById = /* @__PURE__ */ new Map();
@@ -35963,11 +33637,11 @@ function classifyChainBreaks(breaks, manifest, rowsById) {
 }
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/export-state-repository.js
-var import_zod15 = __toESM(require_zod(), 1);
-var ExportStateRowSchema = import_zod15.z.object({
-  target_id: import_zod15.z.string(),
-  last_exported_at: import_zod15.z.string(),
-  updated_at: import_zod15.z.string()
+var import_zod16 = __toESM(require_zod(), 1);
+var ExportStateRowSchema = import_zod16.z.object({
+  target_id: import_zod16.z.string(),
+  last_exported_at: import_zod16.z.string(),
+  updated_at: import_zod16.z.string()
 });
 function rowToState(row) {
   const result = ExportStateRowSchema.safeParse(row);
@@ -36015,11 +33689,11 @@ var ExportStateRepository = class {
 };
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/index-state-repository.js
-var import_zod16 = __toESM(require_zod(), 1);
-var IndexStateRowSchema = import_zod16.z.object({
-  tenant_id: import_zod16.z.string(),
-  last_indexed_at: import_zod16.z.string(),
-  updated_at: import_zod16.z.string()
+var import_zod17 = __toESM(require_zod(), 1);
+var IndexStateRowSchema = import_zod17.z.object({
+  tenant_id: import_zod17.z.string(),
+  last_indexed_at: import_zod17.z.string(),
+  updated_at: import_zod17.z.string()
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/memory-links-repository.js
@@ -36033,9 +33707,10 @@ var MemoryLinksRepository = class {
   stmtDelete;
   stmtDeleteByBatch;
   stmtNeighbors;
-  db;
+  stmtScopedNeighbors;
+  stmtTraverse;
+  stmtScopedTraverse;
   constructor(db) {
-    this.db = db;
     this.stmtInsert = db.prepare(`
       INSERT INTO memory_links (
         id, source_memory_id, target_memory_id, link_type,
@@ -36074,6 +33749,16 @@ var MemoryLinksRepository = class {
         FROM memory_links WHERE target_memory_id = ?
       ORDER BY weight DESC
     `);
+    this.stmtScopedNeighbors = db.prepare(`
+      SELECT ml.target_memory_id AS memoryId, ml.link_type AS linkType, ml.weight, 'outgoing' AS direction
+        FROM memory_links ml WHERE ml.source_memory_id = @start AND ${READABLE_ENDPOINTS_SQL}
+      UNION ALL
+      SELECT ml.source_memory_id AS memoryId, ml.link_type AS linkType, ml.weight, 'incoming' AS direction
+        FROM memory_links ml WHERE ml.target_memory_id = @start AND ${READABLE_ENDPOINTS_SQL}
+      ORDER BY weight DESC
+    `);
+    this.stmtTraverse = db.prepare(traversalSql(false));
+    this.stmtScopedTraverse = db.prepare(traversalSql(true));
   }
   /** Insert a new link. Throws on unique constraint violation. */
   insert(link) {
@@ -36090,8 +33775,8 @@ var MemoryLinksRepository = class {
     });
   }
   /** Find a link by its primary key, or return null. */
-  findById(id) {
-    const row = this.stmtFindById.get(id);
+  findById(id2) {
+    const row = this.stmtFindById.get(id2);
     return row !== void 0 ? rowToLink(row) : null;
   }
   /** All links originating from a given memory. */
@@ -36111,45 +33796,33 @@ var MemoryLinksRepository = class {
     return this.stmtFindByBatch.all(batchId).map(rowToLink);
   }
   /** Delete a link by id. Returns true if a row was removed. */
-  delete(id) {
-    return this.stmtDelete.run(id).changes > 0;
+  delete(id2) {
+    return this.stmtDelete.run(id2).changes > 0;
   }
   /** Delete all links associated with an import batch. Returns count deleted. */
   deleteByBatch(batchId) {
     return this.stmtDeleteByBatch.run(batchId).changes;
   }
   /** Get all neighbors (both directions) of a memory. */
-  neighbors(memoryId) {
-    return this.stmtNeighbors.all(memoryId, memoryId);
+  neighbors(memoryId, scope) {
+    if (scope === void 0)
+      return this.stmtNeighbors.all(memoryId, memoryId);
+    return this.stmtScopedNeighbors.all({
+      start: memoryId,
+      ...scopeParameters(scope)
+    });
   }
   /**
    * Recursive CTE graph traversal from a starting memory.
    * Returns all reachable nodes up to the given depth.
    */
-  traverse(memoryId, maxDepth = 2) {
-    const sql = `
-      WITH RECURSIVE graph(memoryId, depth, linkType, weight) AS (
-        SELECT target_memory_id, 1, link_type, weight
-          FROM memory_links WHERE source_memory_id = @start
-        UNION ALL
-        SELECT ml.target_memory_id, g.depth + 1, ml.link_type, ml.weight
-          FROM memory_links ml
-          JOIN graph g ON ml.source_memory_id = g.memoryId
-          WHERE g.depth < @maxDepth
-      ),
-      ranked_paths AS (
-        SELECT
-          *,
-          ROW_NUMBER() OVER(PARTITION BY memoryId ORDER BY depth ASC, weight DESC) as rn
-        FROM graph
-        WHERE memoryId != @start
-      )
-      SELECT memoryId, depth, linkType, weight
-        FROM ranked_paths
-        WHERE rn = 1
-        ORDER BY depth ASC, weight DESC
-    `;
-    return this.db.prepare(sql).all({ start: memoryId, maxDepth });
+  traverse(memoryId, maxDepth = 2, scope) {
+    const stmt = scope === void 0 ? this.stmtTraverse : this.stmtScopedTraverse;
+    return stmt.all({
+      start: memoryId,
+      maxDepth,
+      ...scope === void 0 ? {} : scopeParameters(scope)
+    });
   }
 };
 function rowToLink(row) {
@@ -36165,11 +33838,54 @@ function rowToLink(row) {
     createdAt: row.created_at
   };
 }
+var READABLE_ENDPOINTS_SQL = ["source_memory_id", "target_memory_id"].map((column) => `
+  EXISTS (
+    SELECT 1 FROM curated_memories m
+    WHERE m.id = ml.${column}
+      AND (@tenantId IS NULL OR m.tenant_id = @tenantId)
+      AND (@allowedTenantIds IS NULL OR m.tenant_id IN (SELECT value FROM json_each(@allowedTenantIds)))
+      AND (
+        (json_extract(m.metadata_json, '$.audience') IS NULL AND @legacyVisible = 1)
+        OR (
+          json_type(m.metadata_json, '$.audience') = 'text'
+          AND json_extract(m.metadata_json, '$.audience') IN (SELECT value FROM json_each(@audiences))
+        )
+      )
+  )
+`).join(" AND ");
+function traversalSql(scoped) {
+  const readable = scoped ? `AND ${READABLE_ENDPOINTS_SQL}` : "";
+  return `
+    WITH RECURSIVE graph(memoryId, depth, linkType, weight) AS (
+      SELECT ml.target_memory_id, 1, ml.link_type, ml.weight
+        FROM memory_links ml WHERE ml.source_memory_id = @start ${readable}
+      UNION ALL
+      SELECT ml.target_memory_id, g.depth + 1, ml.link_type, ml.weight
+        FROM memory_links ml
+        JOIN graph g ON ml.source_memory_id = g.memoryId
+        WHERE g.depth < @maxDepth ${readable}
+    ),
+    ranked_paths AS (
+      SELECT *, ROW_NUMBER() OVER(PARTITION BY memoryId ORDER BY depth ASC, weight DESC) AS rn
+        FROM graph WHERE memoryId != @start
+    )
+    SELECT memoryId, depth, linkType, weight FROM ranked_paths
+      WHERE rn = 1 ORDER BY depth ASC, weight DESC
+  `;
+}
+function scopeParameters(scope) {
+  return {
+    tenantId: scope.tenantId ?? null,
+    allowedTenantIds: scope.allowedTenantIds === void 0 ? null : JSON.stringify(scope.allowedTenantIds),
+    audiences: JSON.stringify(Object.keys(AUDIENCE_RANK).filter((audience) => isAudienceVisibleToRole(audience, scope.readerRole))),
+    legacyVisible: Number(isAudienceVisibleToRole(void 0, scope.readerRole))
+  };
+}
 
 // ../bobs-big-brain-registrar/packages/store/dist/existing-database.js
 var import_node_fs2 = require("node:fs");
 var import_node_path2 = require("node:path");
-var import_node_util4 = require("node:util");
+var import_node_util = require("node:util");
 var import_better_sqlite32 = __toESM(require("better-sqlite3"), 1);
 function openExistingDatabase(options) {
   if (typeof options.readonly !== "boolean" || !(0, import_node_path2.isAbsolute)(options.path) || (0, import_node_path2.normalize)(options.path) !== options.path || (0, import_node_fs2.realpathSync)(options.path) !== options.path) {
@@ -36188,7 +33904,7 @@ function openExistingDatabase(options) {
     }
     const applied = db.prepare("SELECT version, name FROM schema_migrations ORDER BY version").all();
     const expected = [...MIGRATIONS].sort((a, b) => a.version - b.version).map(({ version, name }) => ({ version, name }));
-    if (!(0, import_node_util4.isDeepStrictEqual)(applied, expected))
+    if (!(0, import_node_util.isDeepStrictEqual)(applied, expected))
       throw new Error("Existing store schema requires an explicit migration");
     if (!options.readonly) {
       db.pragma("foreign_keys = ON");
@@ -36203,7 +33919,2986 @@ function openExistingDatabase(options) {
   }
 }
 
+// ../bobs-big-brain-registrar/packages/claude-runtime/dist/secrets/placeholder.js
+var TEMPLATE_PREFIX = /^[<${[%]/;
+var PLACEHOLDER_FRAGMENT = /password|passwd|passphrase|change[-_]?me|example|placeholder|redacted|x{3,}|\*{3,}|\.{3,}/i;
+var ENV_REFERENCE = /process\.env|os\.environ|getenv|secrets\./i;
+var ENV_VAR_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
+var PLACEHOLDER_WORDS = /* @__PURE__ */ new Set([
+  "pass",
+  "pwd",
+  "pw",
+  "secret",
+  "secrets",
+  "token",
+  "key",
+  "apikey",
+  "sample",
+  "dummy",
+  "hidden",
+  "masked",
+  "your",
+  "my",
+  "the",
+  "here",
+  "value",
+  "string",
+  "text",
+  "foo",
+  "bar",
+  "baz",
+  "user",
+  "username",
+  "enabled",
+  "disabled",
+  "required",
+  "optional",
+  "unknown",
+  "missing",
+  "invalid",
+  "correct",
+  "incorrect",
+  "empty",
+  "hashed",
+  "encrypted",
+  "rotated",
+  "expired",
+  "stored"
+]);
+var PATH_LIKE = /^(?:~|\.{1,2})?\//;
+var FILE_LIKE = /\.(?:ya?ml|json|env|txt|md|sops|conf|cfg|ini|toml|ts|js|py|sh|key|pem|db|kdbx|age|gpg)$/i;
+function isPlaceholderSecretValue(raw) {
+  const value = raw.trim();
+  if (value.length === 0)
+    return true;
+  if (TEMPLATE_PREFIX.test(value))
+    return true;
+  if (PLACEHOLDER_FRAGMENT.test(value))
+    return true;
+  if (ENV_REFERENCE.test(value))
+    return true;
+  if (ENV_VAR_NAME.test(value))
+    return true;
+  const words = value.toLowerCase().split(/[^a-z]+/).filter((word) => word.length > 0);
+  return words.length > 0 && words.every((word) => PLACEHOLDER_WORDS.has(word));
+}
+function isPathLikeValue(raw) {
+  const value = raw.trim();
+  return PATH_LIKE.test(value) || FILE_LIKE.test(value);
+}
+
+// ../bobs-big-brain-registrar/packages/claude-runtime/dist/secrets/patterns.js
+var SECRET_PATTERNS2 = [
+  {
+    id: "jwt",
+    name: "JWT Token",
+    regex: /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
+    description: "JSON Web Token (three base64url segments)"
+  },
+  {
+    id: "aws-key",
+    name: "AWS Access Key",
+    regex: /AKIA[0-9A-Z]{16}/,
+    description: "AWS IAM access key ID"
+  },
+  {
+    id: "github-token",
+    name: "GitHub Token",
+    // Every GitHub token prefix is underscore-delimited: ghp_ (classic PAT),
+    // gho_ (OAuth), ghu_ (user-to-server), ghs_ (server-to-server), ghr_
+    // (refresh), and github_pat_ (fine-grained PAT). The fine-grained form was
+    // missing (intent-os bead spine-c67.8). It is matched by its structure:
+    // 22 alphanumerics, `_`, 59 alphanumerics. A length floor alone would also
+    // match a long snake_case identifier that merely starts `github_pat_`.
+    regex: /gh[pousr]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}/,
+    description: "GitHub personal access, fine-grained, OAuth, app, or refresh token"
+  },
+  {
+    id: "generic-api-key",
+    name: "Generic API Key (sk-*/pk-*)",
+    // Copies the shape of the C8 disclosure gate's api-key rule as reviewed in
+    // intent-os#1004 (ops/disclosure-policy/policy.py, bead spine-c67.8). The two
+    // are separate copies; nothing enforces parity mechanically, so change both:
+    //   - `\b` before the prefix: the `sk-` inside `task-`, `risk-` or `desk-`
+    //     (and inside `Task-Based` once the stripped view glues words) is not a key.
+    //   - a digit within the first 256 body characters: a heuristic. Random keys
+    //     almost always carry one early; prose such as `sk-BasedGameplay` does
+    //     not. A key with no digit in that window is deliberately not matched here
+    //     (the common disclosure filter's broader `sk-` rule still redacts it). The window
+    //     is bounded so a long run of repeated prefixes (`sk-sk-sk-…`) costs at
+    //     most 256 steps per occurrence instead of a full rescan (no quadratic
+    //     blow-up on untrusted candidate text).
+    //   - `-` and `_` in the body, so segmented keys (`sk-proj-…`, `sk-ant-api03-…`)
+    //     match instead of stopping at the second hyphen.
+    //   - `pk-` alongside `sk-`, as in the gate.
+    // The whitespace-stripped view drops the leading `\b` (it glues words, so a
+    // boundary there means nothing) and judges the boundary on the SOURCE via
+    // `requiresSourceToken` instead — see `scanNewlineCollapsed`.
+    // Linear time: one lookahead of at most 256 characters per prefix occurrence.
+    regex: /\b(?:sk|pk)-(?=[A-Za-z0-9_-]{0,255}[0-9])[A-Za-z0-9_-]{20,}/,
+    description: "API key with sk-/pk- prefix (OpenAI, Anthropic, Stripe, etc.)",
+    // Joining prose must not turn the suffix of `task-` / `risk-` into a key.
+    requiresSourceToken: true
+  },
+  {
+    id: "slack-token",
+    name: "Slack Token",
+    // A required digit copies the C8 gate's api-key rule (spine-c67.8). Slack
+    // token shapes we know of carry numeric workspace/user ids; a digit-free
+    // `xox*-` string is treated as prose here. No `\b` here: the
+    // line-wrap-joined view glues the previous line's last word onto the prefix,
+    // and a boundary would hide a genuinely wrapped token.
+    regex: /xox[bpras]-(?=[0-9A-Za-z-]{0,255}[0-9])[0-9A-Za-z-]{10,}/,
+    description: "Slack bot, user, or app token",
+    lineWrapOnly: true
+  },
+  {
+    id: "pem-key",
+    name: "PEM Private Key",
+    regex: /-----BEGIN (?:RSA |EC |DSA )?PRIVATE KEY-----/,
+    description: "PEM-encoded private key header"
+  },
+  {
+    id: "connection-string",
+    name: "Connection String with Credentials",
+    regex: /(?:mongodb|postgres|mysql|redis|amqp):\/\/[^:]+:[^@]+@/,
+    description: "Database or service connection string with embedded credentials"
+  },
+  {
+    id: "base64-auth",
+    name: "Base64 Authorization Header",
+    regex: /Basic\s+[A-Za-z0-9+/]{20,}={0,2}/,
+    description: "HTTP Basic auth header with Base64-encoded credentials"
+  },
+  {
+    id: "gcp-service-account",
+    name: "GCP Service Account JSON",
+    regex: /"type"\s*:\s*"service_account"/,
+    description: "Google Cloud service account key file marker"
+  },
+  {
+    id: "high-entropy-hex",
+    name: "High-Entropy Hex String",
+    regex: /[a-f0-9]{40,}/,
+    description: "Long hex string that may be a secret key or hash (40+ chars)"
+  },
+  {
+    id: "env-secret",
+    name: "Environment Variable Secret",
+    regex: /(?:SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY)\s*=\s*["']?[^\s"']{8,}/i,
+    description: "Environment variable assignment containing a secret value",
+    lineWrapOnly: true
+  },
+  {
+    id: "azure-connection-string",
+    name: "Azure Connection String",
+    regex: /AccountKey=[A-Za-z0-9+/=]{20,}/,
+    description: "Azure Storage or Service Bus connection string with AccountKey"
+  },
+  {
+    id: "heroku-api-key",
+    name: "Heroku API Key",
+    regex: /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/,
+    description: "Heroku API key (UUID format), only in key-context",
+    requiresSourceContext: true,
+    // A Heroku API key is UUID-shaped, but so is a request id, a trace id, or a
+    // bead id in ordinary prose. Firing on any bare UUID over-blocks benign
+    // memories (the e06.3 eval's `neg-uuid-in-prose-01` false positive dragged
+    // secret-scanner + content-classifier precision below 1.0). Gate the rule
+    // behind key-context: only flag a UUID as a credential when a `heroku` /
+    // `api` / `key` / `token` keyword, or an assignment/secret env var, is
+    // associated with the source occurrence. Source lines spanned by the value
+    // and an immediately preceding explicit label/assignment supply context;
+    // unrelated document lines do not. Same-line keyword ambiguity remains
+    // suspicious. A REAL Heroku key still fires (it is set
+    // via `HEROKU_API_KEY=` or referenced with those words); a naked UUID in
+    // prose does not. Precision up, recall held (bead compile-then-govern-e06.15).
+    //
+    // Keyword boundaries are separator-based `(?:^|[^a-z0-9])…(?:[^a-z0-9]|$)`
+    // rather than `\b`, so an underscored env-var token (`HEROKU_API_KEY`, where
+    // `\bkey\b` would fail because `_` is a word char) still satisfies the gate.
+    // The final alternative matches an env-var-style assignment (`FOO=` / `FOO:`).
+    // Linear-time (no nested quantifiers) — ReDoS-safe.
+    requiresContext: /(?:^|[^a-z0-9])(?:heroku|api[-_ ]?key|api|key|token|secret|credential|bearer)(?:[^a-z0-9]|$)|[A-Za-z][A-Za-z0-9_]*\s*[:=]/i
+  },
+  {
+    id: "mysql-connection-string",
+    name: "MySQL Connection String",
+    regex: /mysql:\/\/[^:]+:[^@]+@[^\s]+/,
+    description: "MySQL connection string with embedded password"
+  },
+  {
+    id: "postgres-connection-string",
+    name: "PostgreSQL Connection String",
+    regex: /postgres(?:ql)?:\/\/[^:]+:[^@]+@[^\s]+/,
+    description: "PostgreSQL connection string with embedded password"
+  },
+  {
+    id: "prose-password",
+    name: "Password Stated in Prose",
+    // A password written as a SENTENCE, which no key=value or token-shaped rule
+    // sees: "The sudo password for the migration is `…`", "the recommended sudo
+    // password for <user> is `…`", `"password": "…"`. Shape: the keyword, at most
+    // 40 same-line characters, then `is` / `was` / `:` / `=`, then a quoted or
+    // backticked value of 6–128 non-whitespace characters (group 1).
+    //
+    // Precision comes from three places. (1) The value must be QUOTED — the bare
+    // word "password", `password: <your password>` and `password = os.environ[…]`
+    // have no quoted value and never match. (2) The value has no whitespace — a
+    // quoted phrase ("not stored anywhere") is prose. (3) `accept` rejects
+    // stand-ins, env-var references and file paths. The whitespace-stripped view
+    // is skipped because it would glue such a phrase into a password-shaped token.
+    //
+    // Linear time: one bounded lazy window (≤40) per keyword, bounded value class.
+    regex: /(?:password|passwd|passphrase)[^\n]{0,40}?(?:\b(?:is|was)\b\s*[:=]?|[:=])\s*[*_]{0,3}[`"'“‘]([^\s`"'“”‘’]{6,128})[`"'”’]/i,
+    description: "Password stated in a sentence or key/value pair with a quoted or backticked value",
+    accept: (match) => {
+      const value = match[1] ?? "";
+      return !isPlaceholderSecretValue(value) && !isPathLikeValue(value);
+    },
+    skipWhitespaceStrippedView: true
+  },
+  {
+    id: "url-embedded-credentials",
+    name: "URL with Embedded Credentials",
+    // `scheme://user:secret@host` for ANY scheme (the scheme-specific rules above
+    // only know five). Group 1 = user, group 2 = secret. The secret class
+    // excludes `/ ? # @` and whitespace — in a real URL those are percent-encoded
+    // inside userinfo — so `http://host:8080/path@x` and
+    // `http://host:3000?email=a@b` (a PORT, not a password) never match.
+    //
+    // `accept` rejects documentation placeholders: `username:password`,
+    // `user:pass`, `<password>`, `${DB_PASSWORD}`, `{password}`, `changeme`, …
+    // Linear time: every quantified class is bounded and mutually delimited.
+    regex: /\b[a-z][a-z0-9+.-]{1,31}:\/\/([^\s:@/?#]{0,128}):([^\s@/?#]{3,256})@[^\s@/?#:]/i,
+    description: "URL of any scheme carrying user:secret@ credentials (placeholders excluded)",
+    accept: (match) => !isPlaceholderSecretValue(match[2] ?? ""),
+    skipWhitespaceStrippedView: true
+  }
+];
+var PII_PATTERNS = [
+  {
+    id: "email-address",
+    name: "Email Address",
+    regex: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+    description: "Email address"
+  },
+  {
+    id: "us-phone",
+    name: "US Phone Number",
+    regex: /(?:\+1[-.\s]?)?\(?[0-9]{3}\)?[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}/,
+    description: "US phone number in various formats"
+  },
+  {
+    id: "ssn-like",
+    name: "SSN-like Pattern",
+    regex: /\b[0-9]{3}-[0-9]{2}-[0-9]{4}\b/,
+    description: "Social Security Number pattern (XXX-XX-XXXX)"
+  },
+  // The three patterns below converge this classifier's PII vocabulary UP to the
+  // repository-boundary disclosure filter's PII_PATTERN
+  // (@qmd-team-intent-kb/common). The boundary filter caught SSN keyword, DOB,
+  // and background-check terms; classifyContent did not, so a DOB-only leak
+  // passed the policy pipeline (which gates on classifyContent) and was caught
+  // only at the write boundary — the two vocabularies had drifted, and the
+  // classifier was the weaker one (the e06.3 eval's `pii-inline-dob-01`
+  // documented gap). Adding these TIGHTENS detection (the safe direction) so the
+  // policy pipeline rejects DOB / background-check / SSN-keyword PII pre-boundary
+  // too. Bounded character classes only — linear time, no ReDoS surface.
+  {
+    id: "ssn-keyword",
+    name: "SSN Keyword",
+    regex: /\bSSN\b|social security (?:number|no)/i,
+    description: "Social Security Number referenced by keyword (SSN / social security number)"
+  },
+  {
+    id: "date-of-birth",
+    name: "Date of Birth",
+    regex: /date of birth|\bDOB\b\s*[:=]/i,
+    description: "Date-of-birth disclosure (date of birth / DOB: / DOB=)"
+  },
+  {
+    id: "background-check",
+    name: "Background Check Data",
+    regex: /background[- ]check (?:result|report|passed|failed)/i,
+    description: "Background-check result/report disclosure"
+  }
+];
+
+// ../bobs-big-brain-registrar/packages/claude-runtime/dist/secrets/source-context.js
+var LABEL_END = /(?:[:=]|\bset\s+to|\bis|\bwas|\b(?:key|token|secret|credential|bearer)|HEROKU_API_KEY)[\s`"']*$/i;
+var CREDENTIAL_LABEL = /(?:^|[^a-z0-9])(?:api[-_ ]?key|key|token|secret|credential|bearer|password)(?:[^a-z0-9]|$)/i;
+var LABEL_CONTEXT_MAX_CODE_UNITS = 256;
+var SourceContext = class {
+  content;
+  starts = [0];
+  ends = [];
+  gates = /* @__PURE__ */ new Map();
+  constructor(content) {
+    this.content = content;
+    for (const match of content.matchAll(/\r\n|[\r\n\u2028\u2029]/g)) {
+      this.ends.push(match.index);
+      this.starts.push(match.index + match[0].length);
+    }
+    this.ends.push(content.length);
+  }
+  lineAt(offset) {
+    let low = 0;
+    let high = this.starts.length;
+    while (low + 1 < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (this.starts[mid] <= offset)
+        low = mid;
+      else
+        high = mid;
+    }
+    return low;
+  }
+  locate(offset) {
+    const line = this.lineAt(offset);
+    return { line: line + 1, column: offset - this.starts[line] + 1 };
+  }
+  state(pattern, line) {
+    let lines = this.gates.get(pattern);
+    if (!lines) {
+      lines = /* @__PURE__ */ new Map();
+      this.gates.set(pattern, lines);
+    }
+    let state = lines.get(line);
+    if (!state) {
+      state = {};
+      lines.set(line, state);
+    }
+    return state;
+  }
+  hasContext(pattern, line) {
+    const state = this.state(pattern, line);
+    if (state.context === void 0) {
+      const regex = pattern.requiresContext;
+      if (!regex)
+        return true;
+      regex.lastIndex = 0;
+      state.context = regex.test(this.content.slice(this.starts[line], this.ends[line]));
+    }
+    return state.context;
+  }
+  isLabel(pattern, line) {
+    if (line < 0)
+      return false;
+    const state = this.state(pattern, line);
+    if (state.label === void 0) {
+      const start = Math.max(this.starts[line], this.ends[line] - LABEL_CONTEXT_MAX_CODE_UNITS);
+      const clipped = start > this.starts[line];
+      const contextText = this.content.slice(clipped ? start - 1 : start, this.ends[line]);
+      const labelText = clipped ? "0" + contextText : contextText;
+      const regex = pattern.requiresContext;
+      regex.lastIndex = 0;
+      state.label = CREDENTIAL_LABEL.test(labelText) && LABEL_END.test(contextText) && regex.test(contextText);
+    }
+    return state.label;
+  }
+  allows(pattern, start, end) {
+    if (!pattern.requiresContext)
+      return true;
+    const first = this.lineAt(start);
+    const last = this.lineAt(Math.max(start, end - 1));
+    for (let line = first; line <= last; line++) {
+      if (this.hasContext(pattern, line))
+        return true;
+    }
+    return this.isLabel(pattern, first - 1);
+  }
+};
+function mappedWhitespace(content, keepSpace) {
+  const characters = [];
+  const offsets = [];
+  for (let index = 0; index < content.length; index++) {
+    const character = content[index];
+    if (/\s/.test(character)) {
+      if (keepSpace) {
+        characters.push(" ");
+        offsets.push(index);
+      }
+      while (index + 1 < content.length && /\s/.test(content[index + 1]))
+        index++;
+    } else {
+      characters.push(character);
+      offsets.push(index);
+    }
+  }
+  return { text: characters.join(""), offsets };
+}
+
+// ../bobs-big-brain-registrar/packages/claude-runtime/dist/secrets/secret-scanner.js
+var LIMITS = {
+  /** Max content length (chars) the newline-collapsed pre-pass will process. */
+  collapsedScanMaxChars: 512 * 1024,
+  /** Min length of a base64/hex candidate substring worth decoding (avoids noise). */
+  minEncodedCandidateLen: 24,
+  /** Max length of a single encoded candidate we will decode (bounds one decode). */
+  maxEncodedCandidateLen: 8 * 1024,
+  /** Max number of encoded candidates decoded per scan (bounds candidate count). */
+  maxEncodedCandidates: 64,
+  /** Max total decoded bytes across all candidates (bounds aggregate decode work). */
+  maxTotalDecodedBytes: 256 * 1024
+};
+var BASE64_CANDIDATE_RE = /[A-Za-z0-9+/_-]{24,}={0,2}/g;
+var HEX_CANDIDATE_RE = /[A-Fa-f0-9]{24,}/g;
+function firstCountedMatch(pattern, text3, acceptSource) {
+  if (!pattern.accept && !acceptSource) {
+    if (pattern.regex.global || pattern.regex.sticky) {
+      pattern.regex.lastIndex = 0;
+    }
+    return pattern.regex.exec(text3);
+  }
+  const flags = pattern.regex.flags.includes("g") ? pattern.regex.flags : pattern.regex.flags + "g";
+  const walker = new RegExp(pattern.regex.source, flags);
+  let match = walker.exec(text3);
+  while (match !== null) {
+    const sourceAccepted = !acceptSource || acceptSource(match);
+    if ((!pattern.accept || pattern.accept(match)) && sourceAccepted)
+      return match;
+    if (!sourceAccepted)
+      walker.lastIndex = match.index + 1;
+    else if (match[0].length === 0)
+      walker.lastIndex += 1;
+    match = walker.exec(text3);
+  }
+  return null;
+}
+function execWithContext(pattern, text3, contextText, acceptSource) {
+  const match = firstCountedMatch(pattern, text3, acceptSource);
+  if (!match)
+    return null;
+  if (pattern.requiresContext && !(pattern.requiresSourceContext && acceptSource)) {
+    if (pattern.requiresContext.global || pattern.requiresContext.sticky) {
+      pattern.requiresContext.lastIndex = 0;
+    }
+    const window = contextText ?? text3;
+    if (!pattern.requiresContext.test(window))
+      return null;
+  }
+  return match;
+}
+function scanFlat(text3, patterns, matches, locate, patternIdOverride, contextText, acceptSource) {
+  for (const pattern of patterns) {
+    const match = execWithContext(pattern, text3, contextText, acceptSource ? (item) => acceptSource(pattern, item) : void 0);
+    if (match) {
+      const { line, column } = locate(match.index, match[0].length, pattern);
+      matches.push({
+        patternId: patternIdOverride ? patternIdOverride(pattern.id) : pattern.id,
+        patternName: pattern.name,
+        line,
+        column,
+        matchLength: match[0].length
+      });
+    }
+  }
+}
+function joinLineWraps(text3) {
+  return text3.replace(/\s+/g, (space) => /[\r\n\u2028\u2029]/.test(space) ? "" : space);
+}
+function scanNewlineCollapsed(content, patterns, alreadyFired, matches, sourceContext) {
+  if (content.length > LIMITS.collapsedScanMaxChars)
+    return;
+  const singleSpace = mappedWhitespace(content, true);
+  const remaining = patterns.filter((p) => !alreadyFired.has(p.id));
+  if (remaining.length === 0)
+    return;
+  const locate = () => ({ line: 1, column: 1 });
+  const before = matches.length;
+  const acceptedContext = (pattern, match, offsets2) => {
+    if (!pattern.requiresSourceContext)
+      return true;
+    const start = offsets2[match.index];
+    const end = offsets2[match.index + match[0].length - 1];
+    return start !== void 0 && end !== void 0 && sourceContext?.allows(pattern, start, end + 1) === true;
+  };
+  const sourceLocation = (index, pattern, offsets2) => pattern.requiresSourceContext && sourceContext && offsets2[index] !== void 0 ? sourceContext.locate(offsets2[index]) : locate();
+  scanFlat(singleSpace.text, remaining, matches, (index, _length, pattern) => sourceLocation(index, pattern, singleSpace.offsets), void 0, void 0, (pattern, match) => acceptedContext(pattern, match, singleSpace.offsets));
+  const wrapOnly = remaining.filter((p) => p.lineWrapOnly === true && p.skipWhitespaceStrippedView !== true && !matches.slice(before).some((m) => m.patternId === p.id));
+  if (wrapOnly.length > 0)
+    scanFlat(joinLineWraps(content), wrapOnly, matches, locate);
+  const stillUnmatched = remaining.filter((p) => p.skipWhitespaceStrippedView !== true && p.lineWrapOnly !== true && !matches.slice(before).some((m) => m.patternId === p.id));
+  if (stillUnmatched.length === 0)
+    return;
+  const stripped = mappedWhitespace(content, false);
+  const offsets = stripped.offsets;
+  const originals = new Map(stillUnmatched.map((p) => [p.id, p]));
+  const strippedPatterns = stillUnmatched.map((p) => p.requiresSourceToken && p.regex.source.startsWith("\\b") ? { ...p, regex: new RegExp(p.regex.source.slice(2), p.regex.flags) } : p);
+  scanFlat(stripped.text, strippedPatterns, matches, (index, _length, pattern) => sourceLocation(index, pattern, offsets), void 0, void 0, (strippedPattern, match) => {
+    const pattern = originals.get(strippedPattern.id) ?? strippedPattern;
+    if (!acceptedContext(pattern, match, offsets))
+      return false;
+    if (!pattern.requiresSourceToken)
+      return true;
+    const start = offsets[match.index];
+    const end = offsets[match.index + match[0].length - 1];
+    if (start === void 0 || end === void 0)
+      return false;
+    const source = joinLineWraps(content.slice(start, end + 1));
+    if (firstCountedMatch(pattern, source)?.index === 0)
+      return true;
+    return start === 0 || !/[A-Za-z]/.test(content[start - 1]);
+  });
+}
+function scanEncodedWrapped(content, patterns, matches, sourceContext) {
+  let decodedCandidates = 0;
+  let decodedBytes = 0;
+  const seenWrapped = /* @__PURE__ */ new Set();
+  const decodedCache = /* @__PURE__ */ new Map();
+  const occurrencePatterns = patterns.filter((p) => p.requiresSourceContext);
+  const tryDecode = (raw, index, decode, prefix) => {
+    if (decodedCandidates >= LIMITS.maxEncodedCandidates)
+      return;
+    if (raw.length < LIMITS.minEncodedCandidateLen)
+      return;
+    if (raw.length > LIMITS.maxEncodedCandidateLen)
+      return;
+    if (decodedBytes >= LIMITS.maxTotalDecodedBytes)
+      return;
+    const cached = decodedCache.get(raw);
+    if (cached && cached.encoding !== prefix)
+      return;
+    const decoded = cached?.text ?? decode(raw);
+    if (decoded === null || decoded.length === 0)
+      return;
+    if (cached === void 0) {
+      decodedCandidates += 1;
+      decodedBytes += decoded.length;
+      decodedCache.set(raw, { text: decoded, encoding: prefix });
+    }
+    let legacyLocation;
+    const decodedContext = new SourceContext(decoded);
+    scanFlat(
+      decoded,
+      seenWrapped.has(raw) ? occurrencePatterns : patterns,
+      matches,
+      (_matchIndex, _length, pattern) => {
+        if (pattern.requiresSourceContext && sourceContext)
+          return sourceContext.locate(index);
+        legacyLocation ??= {
+          line: index >= 0 ? content.slice(0, index).split("\n").length : 1,
+          column: index >= 0 ? Math.max(1, index - content.lastIndexOf("\n", index)) : 1
+        };
+        return legacyLocation;
+      },
+      (patternId) => {
+        const wrappedId = `${prefix}:${patternId}`;
+        return wrappedId;
+      },
+      // Legacy custom context gates retain the original window. Heroku's
+      // source predicate below instead associates context with this occurrence
+      // or with the matching value's decoded source lines.
+      content,
+      (pattern, match) => !pattern.requiresSourceContext || sourceContext?.allows(pattern, index, index + raw.length) === true || decodedContext.allows(pattern, match.index, match.index + match[0].length)
+    );
+    seenWrapped.add(raw);
+  };
+  for (const m of content.matchAll(BASE64_CANDIDATE_RE)) {
+    if (decodedCandidates >= LIMITS.maxEncodedCandidates)
+      break;
+    if (decodedBytes >= LIMITS.maxTotalDecodedBytes)
+      break;
+    const raw = m[0];
+    if (seenWrapped.has(raw) && occurrencePatterns.length === 0)
+      continue;
+    tryDecode(raw, m.index ?? -1, decodeBase64, "base64-wrapped");
+  }
+  for (const m of content.matchAll(HEX_CANDIDATE_RE)) {
+    if (decodedCandidates >= LIMITS.maxEncodedCandidates)
+      break;
+    if (decodedBytes >= LIMITS.maxTotalDecodedBytes)
+      break;
+    const raw = m[0];
+    if (seenWrapped.has(raw) && occurrencePatterns.length === 0 || raw.length % 2 !== 0)
+      continue;
+    tryDecode(raw, m.index ?? -1, decodeHex, "hex-wrapped");
+  }
+}
+function decodeBase64(candidate) {
+  const normalized = candidate.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  if (normalized.length % 4 === 1)
+    return null;
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+  try {
+    const buf = Buffer.from(padded, "base64");
+    if (buf.length === 0)
+      return null;
+    const text3 = buf.toString("utf8");
+    if (!isMostlyPrintable(text3))
+      return null;
+    return text3;
+  } catch {
+    return null;
+  }
+}
+function decodeHex(candidate) {
+  try {
+    const buf = Buffer.from(candidate, "hex");
+    if (buf.length === 0 || buf.length * 2 !== candidate.length)
+      return null;
+    const text3 = buf.toString("utf8");
+    if (!isMostlyPrintable(text3))
+      return null;
+    return text3;
+  } catch {
+    return null;
+  }
+}
+function isMostlyPrintable(text3) {
+  if (text3.length === 0)
+    return false;
+  let printable = 0;
+  for (let i = 0; i < text3.length; i++) {
+    const code = text3.charCodeAt(i);
+    if (code >= 32 && code <= 126 || code === 9 || code === 10 || code === 13) {
+      printable += 1;
+    }
+  }
+  return printable / text3.length >= 0.9;
+}
+function scanForSecrets(content, patterns = SECRET_PATTERNS2) {
+  const matches = [];
+  const lines = content.split("\n");
+  const sourceContext = patterns.some((p) => p.requiresSourceContext) ? new SourceContext(content) : void 0;
+  let lineStart = 0;
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+    const line = lines[lineIdx];
+    for (const pattern of patterns) {
+      const match = execWithContext(pattern, line, void 0, pattern.requiresSourceContext ? (item) => sourceContext?.allows(pattern, lineStart + item.index, lineStart + item.index + item[0].length) === true : void 0);
+      if (match) {
+        const location = pattern.requiresSourceContext && sourceContext ? sourceContext.locate(lineStart + match.index) : { line: lineIdx + 1, column: match.index + 1 };
+        matches.push({
+          patternId: pattern.id,
+          patternName: pattern.name,
+          ...location,
+          matchLength: match[0].length
+        });
+      }
+    }
+    lineStart += line.length + 1;
+  }
+  if (/[\r\n\u2028\u2029]/.test(content)) {
+    const firedOnLineScan = new Set(matches.map((m) => m.patternId));
+    scanNewlineCollapsed(content, patterns, firedOnLineScan, matches, sourceContext);
+  }
+  scanEncodedWrapped(content, patterns, matches, sourceContext);
+  return matches;
+}
+
+// ../bobs-big-brain-registrar/packages/claude-runtime/dist/secrets/content-classifier.js
+var INTERNAL_PATH_PATTERNS = [
+  /\/home\/[a-zA-Z0-9_.-]+\//,
+  /\/Users\/[a-zA-Z0-9_.-]+\//,
+  /[A-Z]:\\/
+];
+function classifyContent(content) {
+  const credentialMatches = scanForSecrets(content, SECRET_PATTERNS2);
+  const piiMatches = scanForSecrets(content, PII_PATTERNS);
+  const hasCredentials = credentialMatches.length > 0;
+  const hasPii = piiMatches.length > 0;
+  let hasInternalPaths = false;
+  for (const pattern of INTERNAL_PATH_PATTERNS) {
+    if (pattern.test(content)) {
+      hasInternalPaths = true;
+      break;
+    }
+  }
+  const allMatches = [...credentialMatches, ...piiMatches];
+  const matchedPatterns = [...new Set(allMatches.map((m) => m.patternId))];
+  if (hasInternalPaths) {
+    matchedPatterns.push("internal-path");
+  }
+  let sensitivityLevel = "public";
+  if (hasInternalPaths) {
+    sensitivityLevel = "internal";
+  }
+  if (hasPii) {
+    sensitivityLevel = "confidential";
+  }
+  if (hasCredentials) {
+    sensitivityLevel = "restricted";
+  }
+  return {
+    sensitivityLevel,
+    matchedPatterns,
+    hasPii,
+    hasCredentials,
+    hasInternalPaths
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/repo-resolver/dist/types.js
+var import_zod18 = __toESM(require_zod(), 1);
+var RepoContext = import_zod18.z.object({
+  /** Absolute path to the repo working tree root. */
+  repoRoot: import_zod18.z.string().min(1),
+  /** Lowercased basename of `repoRoot`. */
+  repoName: import_zod18.z.string().min(1),
+  /** Origin remote URL, or null when no origin is configured. */
+  remoteUrl: import_zod18.z.string().nullable(),
+  /** Current branch, or null when HEAD is detached. */
+  branch: import_zod18.z.string().nullable(),
+  /** HEAD commit SHA (40-char hex). */
+  commitSha: import_zod18.z.string().regex(/^[0-9a-f]{40}$/),
+  /** True when a workspace manifest was detected. */
+  isMonorepo: import_zod18.z.boolean(),
+  /** Monorepo root (may equal `repoRoot`), or null when not a monorepo. */
+  workspaceRoot: import_zod18.z.string().nullable(),
+  /** Workspace package `name` containing `cwd`, or null. */
+  workspacePackage: import_zod18.z.string().nullable()
+});
+var ResolverError = import_zod18.z.discriminatedUnion("kind", [
+  import_zod18.z.object({ kind: import_zod18.z.literal("NotAGitRepo"), cwd: import_zod18.z.string() }),
+  import_zod18.z.object({ kind: import_zod18.z.literal("BareRepo"), repoRoot: import_zod18.z.string() }),
+  import_zod18.z.object({ kind: import_zod18.z.literal("NoCommits"), repoRoot: import_zod18.z.string() }),
+  import_zod18.z.object({ kind: import_zod18.z.literal("GitUnavailable"), cause: import_zod18.z.string() }),
+  import_zod18.z.object({ kind: import_zod18.z.literal("Io"), path: import_zod18.z.string(), cause: import_zod18.z.string() })
+]);
+
+// ../bobs-big-brain-registrar/packages/repo-resolver/dist/cache.js
+var DEFAULT_TTL_MS = 5 * 60 * 1e3;
+var RepoContextCache = class {
+  entries = /* @__PURE__ */ new Map();
+  cwdIndex = /* @__PURE__ */ new Map();
+  ttlMs;
+  nowFn;
+  constructor(opts = {}) {
+    this.ttlMs = opts.ttlMs ?? DEFAULT_TTL_MS;
+    this.nowFn = opts.nowFn ?? Date.now;
+  }
+  /**
+   * Look up by canonical cwd. Returns the cached context only when both the
+   * cwd→repoRoot mapping exists AND the entry is still within TTL. Stale
+   * entries are evicted on access.
+   */
+  getByCwd(canonicalCwd) {
+    const repoRoot = this.cwdIndex.get(canonicalCwd);
+    if (!repoRoot)
+      return null;
+    return this.getByRoot(repoRoot);
+  }
+  /** Look up by repoRoot. Stale entries are evicted on access. */
+  getByRoot(repoRoot) {
+    const entry = this.entries.get(repoRoot);
+    if (!entry)
+      return null;
+    if (this.nowFn() - entry.fetchedAt >= this.ttlMs) {
+      this.entries.delete(repoRoot);
+      return null;
+    }
+    return entry.context;
+  }
+  /**
+   * Insert a freshly resolved context. Records both the cwd→repoRoot
+   * mapping and the repoRoot→entry mapping.
+   */
+  set(canonicalCwd, context) {
+    this.cwdIndex.set(canonicalCwd, context.repoRoot);
+    this.entries.set(context.repoRoot, {
+      context,
+      fetchedAt: this.nowFn()
+    });
+  }
+  /** Drop everything. For tests and explicit invalidation. */
+  clear() {
+    this.entries.clear();
+    this.cwdIndex.clear();
+  }
+  /** Replace the TTL. Existing entries keep their original fetchedAt. */
+  setTtl(ttlMs) {
+    this.ttlMs = ttlMs;
+  }
+  /** Test introspection. */
+  size() {
+    return this.entries.size;
+  }
+};
+var defaultCache = new RepoContextCache();
+
+// ../bobs-big-brain-registrar/packages/repo-resolver/dist/monorepo.js
+var MAX_MANIFEST_SIZE = 64 * 1024;
+
+// ../bobs-big-brain-registrar/packages/repo-resolver/dist/tenant.js
+var MAX_CONFIG_SIZE = 64 * 1024;
+
+// ../bobs-big-brain-registrar/packages/repo-resolver/dist/project.js
+var import_zod19 = __toESM(require_zod(), 1);
+var ProjectDefinition = import_zod19.z.object({
+  id: import_zod19.z.string().regex(/^[a-z0-9][a-z0-9._-]{0,127}$/),
+  repositories: import_zod19.z.array(import_zod19.z.string().trim().min(1).max(2048)).min(1).max(128)
+}).strict();
+var ProjectDefinitions = import_zod19.z.array(ProjectDefinition).max(512);
+
+// ../bobs-big-brain-registrar/packages/repo-resolver/dist/brief.js
+var import_zod20 = __toESM(require_zod(), 1);
+var Text = import_zod20.z.string().trim().min(1).max(4096);
+var ProjectId = import_zod20.z.string().regex(/^[a-z0-9][a-z0-9._-]{0,127}$/);
+var Evidence = import_zod20.z.object({
+  projectId: ProjectId,
+  citation: import_zod20.z.string().regex(/^qmd:\/\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9._/-]+$/).max(512),
+  text: Text,
+  state: import_zod20.z.enum(["current", "historical", "unverified", "conflicting", "superseded"])
+}).strict();
+var Input = import_zod20.z.object({
+  repo: RepoContext,
+  projects: import_zod20.z.unknown(),
+  task: import_zod20.z.object({
+    projectId: ProjectId,
+    id: Text,
+    goal: Text,
+    status: import_zod20.z.enum(["open", "in_progress", "blocked", "deferred", "closed"]),
+    nextAction: Text
+  }).strict(),
+  constraints: import_zod20.z.array(Text).max(32),
+  sources: import_zod20.z.array(import_zod20.z.object({
+    reference: Text,
+    revision: Text
+  }).strict()).min(1).max(32),
+  retrievalStatus: import_zod20.z.enum(["available", "unavailable", "not_requested"]),
+  evidence: import_zod20.z.array(Evidence).max(256),
+  maxBytes: import_zod20.z.number().int().min(256).max(65536).default(8192)
+}).strict();
+
+// ../bobs-big-brain-registrar/packages/claude-runtime/dist/capture/git-context.js
+var import_node_child_process = require("node:child_process");
+var import_node_util2 = require("node:util");
+var execFileAsync = (0, import_node_util2.promisify)(import_node_child_process.execFile);
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/secret-scan.js
+function scanTextForSecrets(text3) {
+  const byPattern = /* @__PURE__ */ new Map();
+  for (const match of scanForSecrets(text3)) {
+    const entry = byPattern.get(match.patternId) ?? {
+      patternName: match.patternName,
+      lines: /* @__PURE__ */ new Set()
+    };
+    entry.lines.add(match.line);
+    byPattern.set(match.patternId, entry);
+  }
+  return [...byPattern.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([patternId, { patternName, lines }]) => ({
+    patternId,
+    patternName,
+    lines: [...lines].sort((a, b) => a - b)
+  }));
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/secret-detection-rule.js
+function evaluateSecretDetection(candidate, rule, _context) {
+  const findings = scanTextForSecrets(candidate.content);
+  if (findings.length === 0) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: "No secrets detected in content"
+    };
+  }
+  const patternIds = findings.map((f) => f.patternId).join(", ");
+  const patternNames = [...new Set(findings.map((f) => f.patternName))].join(", ");
+  const locations = findings.map((f) => `${f.patternId} at line ${f.lines.join(", ")}`).join("; ");
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome: "fail",
+    reason: `Secrets detected \u2014 patterns matched: ${patternNames} (ids: ${patternIds}; locations: ${locations})`
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/deterministic-score.js
+function deterministicScore(value) {
+  return value;
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/content-length-rule.js
+var DEFAULT_MIN = 10;
+var DEFAULT_MAX = 5e4;
+function evaluateContentLength(candidate, rule, _context) {
+  const min = typeof rule.parameters["min"] === "number" ? rule.parameters["min"] : DEFAULT_MIN;
+  const max = typeof rule.parameters["max"] === "number" ? rule.parameters["max"] : DEFAULT_MAX;
+  const length = candidate.content.length;
+  if (length < min) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "fail",
+      reason: `Content too short (${length} chars, minimum ${min})`
+    };
+  }
+  if (length > max) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "fail",
+      reason: `Content too long (${length} chars, maximum ${max})`
+    };
+  }
+  const score = Math.min(length / max, 1);
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome: "pass",
+    reason: `Content length ${length} chars is within bounds [${min}, ${max}]`,
+    score: deterministicScore(score)
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/source-trust-rule.js
+var TRUST_ORDER = {
+  high: 4,
+  medium: 3,
+  low: 2,
+  untrusted: 1
+};
+var DEFAULT_MINIMUM_TRUST = "low";
+function isTrustLevel(value) {
+  return value === "high" || value === "medium" || value === "low" || value === "untrusted";
+}
+function evaluateSourceTrust(candidate, rule, _context) {
+  const minimumRaw = rule.parameters["minimumTrust"];
+  const minimumTrust = isTrustLevel(minimumRaw) ? minimumRaw : DEFAULT_MINIMUM_TRUST;
+  const candidateScore = TRUST_ORDER[candidate.trustLevel];
+  const minimumScore = TRUST_ORDER[minimumTrust];
+  if (candidateScore >= minimumScore) {
+    const score = candidateScore / 4;
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: `Trust level '${candidate.trustLevel}' meets minimum '${minimumTrust}'`,
+      score: deterministicScore(score)
+    };
+  }
+  const outcome = rule.action === "flag" ? "flag" : "fail";
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome,
+    reason: `Trust level '${candidate.trustLevel}' is below minimum '${minimumTrust}'`
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/relevance-score-rule.js
+var DEFAULT_MINIMUM_SCORE = 0.3;
+var DEFAULT_REJECT_SOURCES = ["import", "bulk_import"];
+function evaluateRelevanceScore(candidate, rule, _context) {
+  const minimumScore = typeof rule.parameters["minimumScore"] === "number" ? rule.parameters["minimumScore"] : DEFAULT_MINIMUM_SCORE;
+  const rawRejectSources = rule.parameters["rejectSources"];
+  const rejectSources = Array.isArray(rawRejectSources) ? rawRejectSources.filter((s) => typeof s === "string" && MemorySource.safeParse(s).success) : DEFAULT_REJECT_SOURCES;
+  let score = 0;
+  if (candidate.title.trim().length > 0) {
+    score += 0.2;
+  }
+  if (candidate.content.length > 200) {
+    score += 0.2;
+  } else if (candidate.content.length > 50) {
+    score += 0.1;
+  }
+  if (candidate.category) {
+    score += 0.05;
+  }
+  if (candidate.metadata.filePaths.length > 0) {
+    score += 0.1;
+  }
+  if (candidate.metadata.projectContext !== void 0 && candidate.metadata.projectContext !== "") {
+    score += 0.1;
+  }
+  if (candidate.metadata.tags.length > 0) {
+    score += 0.1;
+  }
+  if (candidate.trustLevel === "high") {
+    score += 0.05;
+  }
+  const uniqueWordCount = new Set(candidate.content.toLowerCase().split(/\s+/).filter((w) => w.length > 0)).size;
+  if (uniqueWordCount > 15) {
+    score += 0.1;
+  }
+  if (candidate.source === "manual" || candidate.source === "import") {
+    score += 0.1;
+  }
+  score = Math.round(score * 100) / 100;
+  if (score >= minimumScore) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: `Relevance score ${score.toFixed(2)} meets minimum ${minimumScore.toFixed(2)}`,
+      score: deterministicScore(score)
+    };
+  }
+  if (rejectSources.includes(candidate.source)) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "fail",
+      reason: `Relevance score ${score.toFixed(2)} is below minimum ${minimumScore.toFixed(2)} for import-class source '${candidate.source}' (hard-rejectable per rule parameters)`,
+      score: deterministicScore(score)
+    };
+  }
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome: "flag",
+    reason: `Relevance score ${score.toFixed(2)} is below minimum ${minimumScore.toFixed(2)}`,
+    score: deterministicScore(score)
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/dedup-check-rule.js
+function evaluateDedupCheck(candidate, rule, context) {
+  if (context.existingHashes === void 0 || context.existingHashes.size === 0) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: "No existing hashes provided \u2014 dedup check skipped"
+    };
+  }
+  const hash = computeContentHash(candidate.content);
+  if (context.existingHashes.has(hash)) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "fail",
+      reason: `Exact duplicate detected (hash: ${hash})`
+    };
+  }
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome: "pass",
+    reason: `Content is unique (hash: ${hash})`
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/tenant-match-rule.js
+function evaluateTenantMatch(candidate, rule, context) {
+  if (context.tenantId === void 0) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: "No tenantId in context \u2014 tenant enforcement not active"
+    };
+  }
+  if (candidate.tenantId === context.tenantId) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: `Tenant match confirmed: '${candidate.tenantId}'`
+    };
+  }
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome: "fail",
+    reason: `Tenant mismatch: candidate tenant '${candidate.tenantId}' != expected '${context.tenantId}'`
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/sensitivity-constraint.js
+var RANK = {
+  public: 0,
+  internal: 1,
+  confidential: 2,
+  restricted: 3
+};
+function effectiveSensitivity(classified, minimum) {
+  Sensitivity.parse(classified);
+  if (minimum === void 0)
+    return classified;
+  Sensitivity.parse(minimum);
+  return RANK[minimum] > RANK[classified] ? minimum : classified;
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/sensitivity-gate-rule.js
+var VALID_LEVELS = new Set(Sensitivity.options);
+var DEFAULT_BLOCKED_LEVELS = ["restricted", "confidential"];
+function parseBlockedLevels(params) {
+  if (!params || !Array.isArray(params["blockedLevels"]))
+    return DEFAULT_BLOCKED_LEVELS;
+  const levels = params["blockedLevels"].filter((v) => typeof v === "string" && VALID_LEVELS.has(v));
+  return levels.length > 0 ? levels : DEFAULT_BLOCKED_LEVELS;
+}
+function evaluateSensitivityGate(candidate, rule, context) {
+  const classification = classifyContent(candidate.content);
+  const blockedLevels = parseBlockedLevels(rule.parameters);
+  const effective = effectiveSensitivity(classification.sensitivityLevel, context.minimumSensitivity);
+  const isBlocked = blockedLevels.includes(classification.sensitivityLevel) || blockedLevels.includes(effective);
+  const assessed = context.minimumSensitivity === void 0 ? classification.sensitivityLevel : `${classification.sensitivityLevel} (reviewed minimum ${context.minimumSensitivity}, effective ${effective})`;
+  if (!isBlocked) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: `Content sensitivity level '${assessed}' is allowed`
+    };
+  }
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome: "fail",
+    reason: `Content blocked \u2014 sensitivity level '${assessed}' is restricted. Matched patterns: ${classification.matchedPatterns.join(", ")}`
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/content-sanitization-rule.js
+var DEFAULT_PATTERNS = [
+  {
+    id: "unix-home-path",
+    regex: /\/home\/[a-zA-Z0-9_.-]+\//,
+    description: "Unix home directory path"
+  },
+  {
+    id: "macos-user-path",
+    regex: /\/Users\/[a-zA-Z0-9_.-]+\//,
+    description: "macOS user directory path"
+  },
+  {
+    id: "windows-path",
+    regex: /[A-Z]:\\/,
+    description: "Windows absolute path"
+  },
+  {
+    id: "internal-hostname",
+    regex: /[a-zA-Z0-9-]+\.internal\b/,
+    description: "Internal hostname (.internal)"
+  },
+  {
+    id: "local-hostname",
+    regex: /[a-zA-Z0-9-]+\.local\b/,
+    description: "Local hostname (.local)"
+  },
+  {
+    id: "rfc1918-ip",
+    regex: /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b/,
+    description: "RFC 1918 private IP address"
+  }
+];
+function evaluateContentSanitization(candidate, rule, _context) {
+  const params = rule.parameters;
+  const enabledPatternIds = Array.isArray(params["enabledPatterns"]) ? params["enabledPatterns"].filter((v) => typeof v === "string") : void 0;
+  const patterns = enabledPatternIds !== void 0 ? DEFAULT_PATTERNS.filter((p) => enabledPatternIds.includes(p.id)) : DEFAULT_PATTERNS;
+  const matched = [];
+  for (const pattern of patterns) {
+    if (pattern.regex.test(candidate.content)) {
+      matched.push(pattern.id);
+    }
+  }
+  if (matched.length === 0) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: "No internal paths, hostnames, or private IPs detected"
+    };
+  }
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome: "flag",
+    reason: `Content contains internal references: ${matched.join(", ")}`
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/contradiction-check-rule.js
+var DEFAULT_THRESHOLD = 0.6;
+var MAX_REPORTED = 5;
+function parseThreshold(params) {
+  const raw = params?.["threshold"];
+  if (typeof raw !== "number" || Number.isNaN(raw))
+    return DEFAULT_THRESHOLD;
+  return Math.min(1, Math.max(0, raw));
+}
+var TOKEN_PATTERN = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]|[\p{L}\p{N}]+/gu;
+function tokenSet(text3) {
+  return new Set(text3.toLowerCase().match(TOKEN_PATTERN) ?? []);
+}
+function jaccard(a, b) {
+  if (a.size === 0 && b.size === 0)
+    return 0;
+  let intersection = 0;
+  for (const token of a) {
+    if (b.has(token))
+      intersection++;
+  }
+  const union = a.size + b.size - intersection;
+  return union === 0 ? 0 : intersection / union;
+}
+function evaluateContradictionCheck(candidate, rule, context) {
+  if (context.getActiveMemoriesInCategory === void 0) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: "No active-memory lookup provided \u2014 contradiction check skipped"
+    };
+  }
+  const threshold = parseThreshold(rule.parameters);
+  const candidateTokens = tokenSet(candidate.content);
+  const suspects = [];
+  for (const memory of context.getActiveMemoriesInCategory(candidate.category)) {
+    if (memory.content === candidate.content)
+      continue;
+    const similarity = jaccard(candidateTokens, tokenSet(memory.content));
+    if (similarity >= threshold) {
+      suspects.push({ id: memory.id, similarity });
+    }
+  }
+  if (suspects.length === 0) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: `No active '${candidate.category}' memory overlaps at or above ${threshold}`
+    };
+  }
+  suspects.sort((a, b) => b.similarity - a.similarity);
+  const reported = suspects.slice(0, MAX_REPORTED).map((s) => `${s.id} (${s.similarity.toFixed(2)})`).join(", ");
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome: "flag",
+    reason: `Potential contradiction: high token overlap with ${suspects.length} active '${candidate.category}' memor${suspects.length === 1 ? "y" : "ies"} \u2014 ${reported}. v1 heuristic (token overlap, not semantic) \u2014 human review required.`,
+    // Jaccard overlap is pure token arithmetic — a legitimate govern-side
+    // deterministic score, minted via the factory the seam firewall requires.
+    score: suspects[0] !== void 0 ? deterministicScore(suspects[0].similarity) : void 0
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/audience-narrowing-rule.js
+var DEFAULT_CREDENTIALS_AUDIENCE = "owner";
+var DEFAULT_PII_AUDIENCE = "admins";
+var BASELINE_AUDIENCE = "tenant";
+function parseTier(value, fallback) {
+  return typeof value === "string" && Object.hasOwn(AUDIENCE_RANK, value) ? value : fallback;
+}
+function recommendAudience(content, declaredAudience, tiers = {}) {
+  const classification = classifyContent(content);
+  const declared = resolveAudience(declaredAudience);
+  let basis = "none";
+  let recommended = BASELINE_AUDIENCE;
+  if (classification.hasCredentials) {
+    basis = "credentials";
+    recommended = parseTier(tiers.credentials, DEFAULT_CREDENTIALS_AUDIENCE);
+  } else if (classification.hasPii) {
+    basis = "pii";
+    recommended = parseTier(tiers.pii, DEFAULT_PII_AUDIENCE);
+  }
+  return {
+    declared,
+    recommended,
+    shouldNarrow: validateAudienceNarrowing(declared, recommended).valid,
+    basis,
+    matchedPatterns: classification.matchedPatterns.filter((id2) => id2 !== "internal-path")
+  };
+}
+function evaluateAudienceNarrowing(candidate, rule, _context) {
+  const declared = resolveAudience(candidate.metadata.audience);
+  if (!Object.hasOwn(AUDIENCE_RANK, declared)) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "flag",
+      reason: `Declared audience "${declared}" is not a known tier \u2014 review before promotion`
+    };
+  }
+  const recommendation = recommendAudience(candidate.content, declared, {
+    credentials: rule.parameters["credentialsAudience"],
+    pii: rule.parameters["piiAudience"]
+  });
+  if (!recommendation.shouldNarrow) {
+    return {
+      ruleId: rule.id,
+      ruleType: rule.type,
+      outcome: "pass",
+      reason: `Declared audience '${declared}' is not wider than the content calls for ('${recommendation.recommended}')`
+    };
+  }
+  return {
+    ruleId: rule.id,
+    ruleType: rule.type,
+    outcome: "flag",
+    reason: `Declared audience '${declared}' is wider than the content calls for: ${recommendation.basis} detected (patterns: ${recommendation.matchedPatterns.join(", ")}) \u2014 recommend narrowing to '${recommendation.recommended}'. Recommendation only; nothing was changed.`
+  };
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/rules/index.js
+var RULE_REGISTRY = {
+  secret_detection: evaluateSecretDetection,
+  content_length: evaluateContentLength,
+  source_trust: evaluateSourceTrust,
+  relevance_score: evaluateRelevanceScore,
+  dedup_check: evaluateDedupCheck,
+  tenant_match: evaluateTenantMatch,
+  sensitivity_gate: evaluateSensitivityGate,
+  content_sanitization: evaluateContentSanitization,
+  contradiction_check: evaluateContradictionCheck,
+  audience_narrowing: evaluateAudienceNarrowing
+};
+function createRule(type) {
+  const evaluator = RULE_REGISTRY[type];
+  return evaluator;
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/hold/hold-triggers.js
+var HOLD_TRIGGER_RULE_TYPES = Object.freeze([
+  "audience_narrowing",
+  "secret_detection",
+  "sensitivity_gate"
+]);
+var TRIGGER_BY_RULE_TYPE = Object.freeze({
+  audience_narrowing: "audience_narrowing_flag",
+  secret_detection: "secret_scan_flag",
+  sensitivity_gate: "sensitivity_gate_flag"
+});
+var NARROWEST_AUDIENCE = "owner";
+function rank(audience) {
+  return Object.hasOwn(AUDIENCE_RANK, audience) ? AUDIENCE_RANK[audience] : void 0;
+}
+function narrower(a, b) {
+  const ra = rank(a);
+  const rb = rank(b);
+  if (ra === void 0 || rb === void 0)
+    return NARROWEST_AUDIENCE;
+  return ra >= rb ? a : b;
+}
+function isAudienceAboveProposerClearance(candidate) {
+  const role = candidate.metadata.proposedByRole;
+  if (role === void 0)
+    return false;
+  if (!Object.hasOwn(READER_ROLE_CLEARANCE, role))
+    return true;
+  return !isAudienceVisibleToRole(candidate.metadata.audience, role === "admin" ? "owner" : role);
+}
+function evaluateHoldTriggers(candidate, pipelineResult, policy) {
+  if (pipelineResult.outcome === "rejected")
+    return null;
+  const triggers = /* @__PURE__ */ new Set();
+  const triggerRuleIds = [];
+  for (const evaluation of pipelineResult.evaluations) {
+    const trigger = Object.hasOwn(TRIGGER_BY_RULE_TYPE, evaluation.ruleType) ? TRIGGER_BY_RULE_TYPE[evaluation.ruleType] : void 0;
+    if (trigger !== void 0 && evaluation.outcome !== "pass") {
+      triggers.add(trigger);
+      triggerRuleIds.push(evaluation.ruleId);
+    }
+  }
+  if (isAudienceAboveProposerClearance(candidate)) {
+    triggers.add("audience_above_proposer_clearance");
+  }
+  if (triggers.size === 0)
+    return null;
+  const declaredAudience = resolveAudience(candidate.metadata.audience);
+  const narrowingRule = policy?.rules.find((r) => r.enabled && r.type === "audience_narrowing");
+  const recommendation = recommendAudience(candidate.content, declaredAudience, {
+    credentials: narrowingRule?.parameters["credentialsAudience"],
+    pii: narrowingRule?.parameters["piiAudience"]
+  });
+  return {
+    triggers: [...triggers].sort((a, b) => a.localeCompare(b)),
+    declaredAudience,
+    recommendedAudience: narrower(declaredAudience, recommendation.recommended),
+    basis: recommendation.basis,
+    matchedPatterns: recommendation.matchedPatterns,
+    triggerRuleIds,
+    otherFlags: (pipelineResult.flaggedBy ?? []).filter((id2) => !triggerRuleIds.includes(id2))
+  };
+}
+function unresolvedFlagsAfterRelease(pipelineResult) {
+  const covered = new Set(pipelineResult.evaluations.filter((e) => HOLD_TRIGGER_RULE_TYPES.includes(e.ruleType) && e.outcome !== "pass").map((e) => e.ruleId));
+  return (pipelineResult.flaggedBy ?? []).filter((id2) => !covered.has(id2));
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/recommended-policy.js
+function findUncoveredRuleTypes(policy) {
+  const enabled = new Set(policy.rules.filter((r) => r.enabled).map((r) => r.type));
+  return Object.keys(RULE_REGISTRY).filter((t) => !enabled.has(t)).sort();
+}
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/pipeline.js
+var PolicyPipeline = class {
+  policy;
+  /**
+   * Registered rule types this policy does NOT actively enforce (5bm.2).
+   * Computed once at construction so the completeness gate is available at
+   * RUNTIME, not only in CI — a caller (e.g. the curator) can surface which
+   * rules are silently dormant on the loaded policy. Empty when the policy
+   * covers the full registry.
+   */
+  dormantRuleTypes;
+  constructor(policy) {
+    this.policy = policy;
+    this.dormantRuleTypes = findUncoveredRuleTypes(policy);
+  }
+  evaluate(candidate, partialContext = {}) {
+    if (partialContext.minimumSensitivity !== void 0)
+      Sensitivity.parse(partialContext.minimumSensitivity);
+    const context = {
+      candidate,
+      minimumSensitivity: partialContext.minimumSensitivity,
+      policy: this.policy,
+      existingHashes: partialContext.existingHashes,
+      tenantId: partialContext.tenantId,
+      getActiveMemoriesInCategory: partialContext.getActiveMemoriesInCategory
+    };
+    const enabledRules = this.policy.rules.filter((r) => r.enabled);
+    const byPriority = (a, b) => a.priority - b.priority;
+    const contradictionRules = enabledRules.filter((r) => r.type === "contradiction_check").sort(byPriority);
+    const standardRules = enabledRules.filter((r) => r.type !== "contradiction_check").sort(byPriority);
+    const evaluations = [];
+    const flaggedBy = [];
+    for (const rule of contradictionRules) {
+      const evaluator = createRule(rule.type);
+      const result = evaluator(candidate, rule, context);
+      evaluations.push(result);
+      if (result.outcome !== "pass") {
+        flaggedBy.push(rule.id);
+      }
+    }
+    for (const rule of standardRules) {
+      const evaluator = createRule(rule.type);
+      const result = evaluator(candidate, rule, context);
+      evaluations.push(result);
+      if (result.outcome === "fail") {
+        if (rule.action === "reject") {
+          return {
+            candidateId: candidate.id,
+            outcome: "rejected",
+            evaluations,
+            rejectedBy: rule.id,
+            ...flaggedBy.length > 0 ? { flaggedBy } : {}
+          };
+        }
+        flaggedBy.push(rule.id);
+      } else if (result.outcome === "flag") {
+        flaggedBy.push(rule.id);
+      }
+    }
+    if (flaggedBy.length > 0) {
+      return {
+        candidateId: candidate.id,
+        outcome: "flagged",
+        evaluations,
+        flaggedBy
+      };
+    }
+    return {
+      candidateId: candidate.id,
+      outcome: "approved",
+      evaluations
+    };
+  }
+};
+
+// ../bobs-big-brain-registrar/packages/policy-engine/dist/supersession/supersession-detector.js
+var DEFAULT_SUPERSESSION_THRESHOLD = 0.6;
+var AUTHORITATIVE_CATEGORIES = /* @__PURE__ */ new Set([
+  "decision",
+  "architecture",
+  "convention"
+]);
+var DEFAULT_MAX_SUPERSEDES_PER_PROMOTION = 25;
+function planSupersession(candidate, memorySource, options = {}) {
+  const threshold = options.threshold ?? DEFAULT_SUPERSESSION_THRESHOLD;
+  const cap = options.maxSupersedes ?? DEFAULT_MAX_SUPERSEDES_PER_PROMOTION;
+  const active = memorySource.findByTenantAndLifecycle(candidate.tenantId, "active");
+  const candidateSubjects = new Set(candidate.metadata.subjects ?? []);
+  if (candidateSubjects.size > 0) {
+    const authoritative = AUTHORITATIVE_CATEGORIES.has(candidate.category);
+    const matches = [];
+    for (const memory of active) {
+      const shared = (memory.metadata?.subjects ?? []).filter((s) => candidateSubjects.has(s)).sort()[0];
+      if (shared === void 0)
+        continue;
+      if (!authoritative && memory.category !== candidate.category)
+        continue;
+      if (memory.promotedAt !== void 0 && memory.promotedAt > candidate.capturedAt)
+        continue;
+      matches.push({
+        supersededMemoryId: memory.id,
+        supersededTitle: memory.title,
+        similarity: 1,
+        basis: "subject",
+        subject: shared
+      });
+    }
+    if (matches.length > cap) {
+      return {
+        matches: [],
+        blocked: {
+          reason: "cap_exceeded",
+          wouldSupersede: matches.length,
+          cap,
+          subjects: [...candidateSubjects].sort()
+        }
+      };
+    }
+    if (matches.length > 0) {
+      matches.sort((a, b) => a.supersededMemoryId.localeCompare(b.supersededMemoryId));
+      return { matches };
+    }
+  }
+  let best = null;
+  for (const memory of active) {
+    if (memory.category !== candidate.category)
+      continue;
+    const similarity = computeTitleSimilarity(candidate.title, memory.title);
+    if (similarity >= threshold && (best === null || similarity > best.similarity)) {
+      best = {
+        supersededMemoryId: memory.id,
+        supersededTitle: memory.title,
+        similarity,
+        basis: "title"
+      };
+    }
+  }
+  return { matches: best === null ? [] : [best] };
+}
+function computeTitleSimilarity(a, b) {
+  const tokensA = new Set(tokenize(a));
+  const tokensB = new Set(tokenize(b));
+  if (tokensA.size === 0 && tokensB.size === 0)
+    return 1;
+  if (tokensA.size === 0 || tokensB.size === 0)
+    return 0;
+  let intersection = 0;
+  for (const token of tokensA) {
+    if (tokensB.has(token))
+      intersection++;
+  }
+  const union = tokensA.size + tokensB.size - intersection;
+  return union === 0 ? 0 : intersection / union;
+}
+function tokenize(text3) {
+  return text3.toLowerCase().split(/\s+/).filter((t) => t.length > 0);
+}
+
+// ../bobs-big-brain-registrar/packages/schema/dist/source-classification-schema.js
+var import_zod21 = __toESM(require_zod(), 1);
+var id = import_zod21.z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/);
+var revision = import_zod21.z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+var instant = import_zod21.z.string().datetime().refine((s) => {
+  const time = Date.parse(s);
+  return Number.isFinite(time) && new Date(time).toISOString() === s;
+});
+var SourceClassificationContext = import_zod21.z.object({
+  source: MemorySource,
+  channel: id,
+  repository: id.nullable(),
+  principalBinding: id.nullable()
+}).strict();
+var SourceClassificationProfile = import_zod21.z.object({
+  id,
+  revision,
+  producerId: id,
+  receiverId: id,
+  tenantId: id,
+  context: SourceClassificationContext,
+  minimumSensitivity: Sensitivity
+}).strict();
+var SourceClassificationPayload = import_zod21.z.object({
+  version: import_zod21.z.literal(1),
+  purpose: import_zod21.z.literal("source-classification-assertion-v1"),
+  assertionId: Uuid,
+  producerId: id,
+  keyId: id,
+  receiverId: id,
+  tenantId: id,
+  candidateId: Uuid,
+  capturedAt: instant,
+  contentHash: Sha256Hash,
+  titleHash: Sha256Hash,
+  context: SourceClassificationContext,
+  profileId: id,
+  profileRevision: revision,
+  profileDigest: Sha256Hash,
+  issuedAt: instant,
+  expiresAt: instant
+}).strict();
+var SignedSourceClassification = import_zod21.z.object({
+  payload: SourceClassificationPayload,
+  signature: import_zod21.z.string().regex(/^[a-f0-9]{128}$/)
+}).strict();
+var SourceClassificationKey = import_zod21.z.object({
+  id,
+  producerId: id,
+  receiverId: id,
+  tenantId: id,
+  // Raw 32-byte Ed25519 public key; DER prefix is fixed by the verifier.
+  publicKeyHex: import_zod21.z.string().regex(/^[a-f0-9]{64}$/),
+  profileIds: import_zod21.z.array(id).min(1).max(256),
+  validFrom: instant,
+  validUntil: instant,
+  revoked: import_zod21.z.boolean()
+}).strict();
+var SourceClassificationEnrollment = import_zod21.z.object({
+  receiverId: id,
+  tenantId: id,
+  ingressId: id,
+  revision,
+  required: import_zod21.z.boolean(),
+  profileIds: import_zod21.z.array(id).min(1).max(256)
+}).strict();
+var SourceClassificationRegistry = import_zod21.z.object({
+  version: import_zod21.z.literal(1),
+  revision,
+  profiles: import_zod21.z.array(SourceClassificationProfile).max(256),
+  keys: import_zod21.z.array(SourceClassificationKey).max(256),
+  enrollments: import_zod21.z.array(SourceClassificationEnrollment).max(256)
+}).strict().superRefine((registry, ctx) => {
+  const unique = (values) => new Set(values).size === values.length;
+  if (!unique(registry.profiles.map((p) => p.id)) || !unique(registry.keys.map((k) => `${k.producerId}/${k.id}`)) || !unique(registry.enrollments.map((e) => `${e.receiverId}/${e.tenantId}/${e.ingressId}`)) || registry.keys.some((k) => !unique(k.profileIds)) || registry.enrollments.some((e) => !unique(e.profileIds)))
+    ctx.addIssue({ code: "custom", message: "Duplicate authority identity" });
+});
+var SourceClassificationReceiver = import_zod21.z.object({
+  receiverId: id,
+  tenantId: id,
+  ingressId: id,
+  now: instant
+}).strict();
+
+// ../bobs-big-brain-registrar/packages/schema/dist/source-classification-codec.js
+var import_node_crypto7 = require("node:crypto");
+var SOURCE_CLASSIFICATION_DOMAIN = "bbb-source-classification-assertion:v1\0";
+var MAX_SOURCE_CLASSIFICATION_BYTES = 16384;
+var MAX_SOURCE_CLASSIFICATION_LIFETIME_MS = 36e5;
+function classificationCanonicalJson(value) {
+  return JSON.stringify(value, (_key, item) => {
+    if (item !== null && typeof item === "object" && !Array.isArray(item)) {
+      return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+    }
+    return item;
+  });
+}
+function classificationHash(value) {
+  return (0, import_node_crypto7.createHash)("sha256").update(value, "utf8").digest("hex");
+}
+function sourceProfileDigest(profile) {
+  return classificationHash("bbb-source-classification-profile:v1\0" + classificationCanonicalJson(SourceClassificationProfile.parse(profile)));
+}
+function sourceClassificationSigningBytes(payload) {
+  return Buffer.from(SOURCE_CLASSIFICATION_DOMAIN + classificationCanonicalJson(SourceClassificationPayload.parse(payload)), "utf8");
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/origin/source-classification.js
+var import_node_crypto8 = require("node:crypto");
+var Refusal = class extends Error {
+  reason;
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+  }
+};
+function refuse(reason) {
+  throw new Refusal(reason);
+}
+function parseAssertion(serialized) {
+  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > MAX_SOURCE_CLASSIFICATION_BYTES)
+    refuse("invalid-input");
+  const envelope = SignedSourceClassification.parse(JSON.parse(serialized));
+  if (classificationCanonicalJson(envelope) !== serialized)
+    refuse("invalid-input");
+  return envelope;
+}
+function checkCandidate(p, candidate) {
+  for (const value of [candidate.content, candidate.title]) {
+    if (Buffer.byteLength(value, "utf8") > 1048576 || Buffer.from(value, "utf8").toString("utf8") !== value)
+      refuse("invalid-input");
+  }
+  if (p.candidateId !== candidate.id || p.tenantId !== candidate.tenantId || p.capturedAt !== candidate.capturedAt || p.context.source !== candidate.source || p.contentHash !== classificationHash(candidate.content) || p.titleHash !== classificationHash(candidate.title))
+    refuse("binding-mismatch");
+}
+function checkTime(p, key, now) {
+  const issued = Date.parse(p.issuedAt), expires = Date.parse(p.expiresAt), clock = Date.parse(now);
+  if (issued > clock || expires <= clock || expires <= issued || expires - issued > MAX_SOURCE_CLASSIFICATION_LIFETIME_MS || issued < Date.parse(key.validFrom) || expires > Date.parse(key.validUntil) || Date.parse(p.capturedAt) > issued)
+    refuse("invalid-time");
+}
+function resolveAuthority(p, registry, receiver) {
+  const enrollment = registry.enrollments.find((e) => e.receiverId === receiver.receiverId && e.tenantId === receiver.tenantId && e.ingressId === receiver.ingressId);
+  const profile = registry.profiles.find((entry) => entry.id === p.profileId);
+  const key = registry.keys.find((entry) => entry.producerId === p.producerId && entry.id === p.keyId);
+  if (!enrollment || !profile || !key || key.revoked)
+    refuse("untrusted-source");
+  if (p.receiverId !== receiver.receiverId || p.tenantId !== receiver.tenantId || key.receiverId !== p.receiverId || key.tenantId !== p.tenantId || profile.receiverId !== p.receiverId || profile.tenantId !== p.tenantId || profile.producerId !== p.producerId || !key.profileIds.includes(profile.id) || !enrollment.profileIds.includes(profile.id))
+    refuse("untrusted-source");
+  if (profile.revision !== p.profileRevision || sourceProfileDigest(profile) !== p.profileDigest || classificationCanonicalJson(profile.context) !== classificationCanonicalJson(p.context))
+    refuse("binding-mismatch");
+  return { enrollment, profile, key };
+}
+function verifySourceClassification(input) {
+  try {
+    const registry = SourceClassificationRegistry.parse(input.registry);
+    const receiver = SourceClassificationReceiver.parse(input.receiver);
+    const candidate = MemoryCandidate.parse(input.candidate);
+    if (candidate.tenantId !== receiver.tenantId)
+      refuse("binding-mismatch");
+    const enrollment = registry.enrollments.find((e) => e.receiverId === receiver.receiverId && e.tenantId === receiver.tenantId && e.ingressId === receiver.ingressId);
+    if (input.serialized === void 0) {
+      const tenantRequires = registry.enrollments.some((e) => e.receiverId === receiver.receiverId && e.tenantId === receiver.tenantId && e.required);
+      if (tenantRequires || enrollment?.required)
+        refuse("missing-assertion");
+      return { status: "legacy" };
+    }
+    const envelope = parseAssertion(input.serialized);
+    const p = envelope.payload;
+    const authority2 = resolveAuthority(p, registry, receiver);
+    checkCandidate(p, candidate);
+    checkTime(p, authority2.key, receiver.now);
+    const key = (0, import_node_crypto8.createPublicKey)({
+      key: Buffer.from("302a300506032b6570032100" + authority2.key.publicKeyHex, "hex"),
+      format: "der",
+      type: "spki"
+    });
+    if (!(0, import_node_crypto8.verify)(null, sourceClassificationSigningBytes(p), key, Buffer.from(envelope.signature, "hex")))
+      refuse("invalid-signature");
+    return {
+      status: "verified",
+      minimumSensitivity: authority2.profile.minimumSensitivity,
+      assertionDigest: classificationHash(sourceClassificationSigningBytes(p).toString("utf8")),
+      profileDigest: p.profileDigest,
+      registryDigest: classificationHash("bbb-source-classification-registry:v1\0" + classificationCanonicalJson(registry)),
+      enrollmentRevision: authority2.enrollment.revision,
+      replayIdentity: classificationHash(classificationCanonicalJson([p.receiverId, p.tenantId, p.producerId, p.assertionId]))
+    };
+  } catch (error) {
+    return { status: "refused", reason: error instanceof Refusal ? error.reason : "invalid-input" };
+  }
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/origin/source-enrollment.js
+var SourceEnrollmentRequiredError = class extends Error {
+  code = "SOURCE_ENROLLMENT_REQUIRED";
+  constructor() {
+    super("Source enrollment requires an evidence-capable admission path: use the configured Registrar source-governance v1 API; this legacy route cannot admit the candidate");
+    this.name = "SourceEnrollmentRequiredError";
+  }
+};
+function readStoredSourceRegistry(db) {
+  const rows = db.prepare("SELECT singleton, registry_json FROM source_classification_authority").all();
+  if (rows.length === 0)
+    return null;
+  const row = rows[0];
+  if (rows.length !== 1 || row.singleton !== 1 || typeof row.registry_json !== "string")
+    throw new Error("Invalid stored source authority");
+  try {
+    return SourceClassificationRegistry.parse(JSON.parse(row.registry_json));
+  } catch {
+    throw new Error("Invalid stored source authority");
+  }
+}
+function requireLegacySourceAdmission(db, tenantId2) {
+  const registry = readStoredSourceRegistry(db);
+  if (registry?.enrollments.some((entry) => entry.tenantId === tenantId2 && entry.required))
+    throw new SourceEnrollmentRequiredError();
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/recovery/provenance-sensitivity-constraint.js
+var import_node_util3 = require("node:util");
+var import_zod22 = __toESM(require_zod(), 1);
+var PROVENANCE_FLOOR_KIND = "provenance-sensitivity-floor-v1";
+var PROVENANCE_FLOOR_ACTOR = { type: "system", id: "source-provenance-governor" };
+var REPLAY_NAMESPACE = "b0cb10da-1977-4aad-9dc3-3b862f72cdac";
+var ProvenanceFloor = import_zod22.z.object({
+  kind: import_zod22.z.literal(PROVENANCE_FLOOR_KIND),
+  candidateId: Uuid,
+  contentHash: Sha256Hash,
+  minimumSensitivity: Sensitivity,
+  candidateSnapshotDigest: Sha256Hash,
+  assertionDigest: Sha256Hash,
+  profileDigest: Sha256Hash,
+  registryDigest: Sha256Hash,
+  enrollmentRevision: import_zod22.z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  replayIdentity: Sha256Hash,
+  producerDigest: Sha256Hash,
+  keyDigest: Sha256Hash
+}).strict();
+function provenanceFloorEventId(replayIdentity) {
+  return deriveAuditEventId(REPLAY_NAMESPACE, "governed", `${PROVENANCE_FLOOR_KIND}:${Sha256Hash.parse(replayIdentity)}`);
+}
+function provenanceMinimumSensitivity(event, candidate) {
+  const details = ProvenanceFloor.parse(event.details);
+  if (event.action !== "governed" || event.memoryId !== candidate.id || event.tenantId !== candidate.tenantId || details.candidateId !== candidate.id || details.contentHash !== computeContentHash(candidate.content) || !(0, import_node_util3.isDeepStrictEqual)(event.actor, PROVENANCE_FLOOR_ACTOR) || event.id !== provenanceFloorEventId(details.replayIdentity))
+    throw new Error("Stored provenance sensitivity constraint is invalid or content-mismatched");
+  return details.minimumSensitivity;
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/origin/source-admission.js
+var scopes = /* @__PURE__ */ new WeakMap();
+var digest = (value) => classificationHash(classificationCanonicalJson(value));
+function currentProof(db, candidate, scope) {
+  if (!db.inTransaction || digest(MemoryCandidate.parse(candidate)) !== scope.candidateDigest)
+    throw new Error("Source admission requires its exact candidate and transaction");
+  const receiver = SourceClassificationReceiver.parse(readSourceControlInput(db, () => scope.readReceiver()));
+  if (digest(MemoryCandidate.parse(candidate)) !== scope.candidateDigest)
+    throw new Error("Source admission candidate changed during authority read");
+  if (digest({ ...receiver, now: null }) !== scope.receiverScope)
+    throw new Error("Source admission receiver changed");
+  const verified = verifySourceClassification({
+    candidate,
+    serialized: scope.serialized,
+    receiver,
+    registry: readStoredSourceRegistry(db)
+  });
+  if (verified.status !== "verified")
+    throw new Error("Source admission requires current stored authority");
+  const event = new AuditRepository(db).findByTenantAndAction(candidate.tenantId, "governed").find((entry) => entry.id === provenanceFloorEventId(verified.replayIdentity));
+  if (!event)
+    throw new Error("Source admission requires its durable floor");
+  provenanceMinimumSensitivity(event, candidate);
+  const floor = ProvenanceFloor.parse(event.details);
+  if (floor.candidateSnapshotDigest !== scope.candidateDigest || floor.assertionDigest !== verified.assertionDigest || floor.registryDigest !== verified.registryDigest || effectiveSensitivity(floor.minimumSensitivity, verified.minimumSensitivity) !== floor.minimumSensitivity)
+    throw new Error("Source admission floor does not match current authority");
+  return digest(verified);
+}
+function requireSourceAdmission(db, candidate) {
+  const scope = scopes.get(db);
+  if (!scope)
+    return requireLegacySourceAdmission(db, candidate.tenantId);
+  if (currentProof(db, candidate, scope) !== scope.authorityDigest)
+    throw new Error("Source admission authority changed");
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/recovery/sensitivity-constraint.js
+var import_node_util5 = require("node:util");
+
+// ../bobs-big-brain-registrar/apps/curator/dist/recovery/imported-sensitivity-constraint.js
+var import_node_util4 = require("node:util");
+var import_zod23 = __toESM(require_zod(), 1);
+var IMPORTED_FLOOR_KIND = "imported-sensitivity-floor-v1";
+var SOURCE_IMPORT_ACTOR = { type: "system", id: "governed-source-import" };
+var ImportedFloor = import_zod23.z.object({
+  kind: import_zod23.z.literal(IMPORTED_FLOOR_KIND),
+  candidateId: Uuid,
+  contentHash: Sha256Hash,
+  minimumSensitivity: Sensitivity,
+  importDigest: Sha256Hash,
+  sourceSnapshotDigests: import_zod23.z.array(Sha256Hash).min(1).max(32)
+}).strict();
+function importedMinimumSensitivity(event, candidate) {
+  const details = ImportedFloor.parse(event.details);
+  const sorted = [...new Set(details.sourceSnapshotDigests)].sort();
+  if (event.action !== "governed" || event.memoryId !== candidate.id || event.tenantId !== candidate.tenantId || !(0, import_node_util4.isDeepStrictEqual)(event.actor, SOURCE_IMPORT_ACTOR) || details.candidateId !== candidate.id || details.contentHash !== computeContentHash(candidate.content) || event.id !== deriveAuditEventId(candidate.id, "governed", `${IMPORTED_FLOOR_KIND}:${details.importDigest}`) || !(0, import_node_util4.isDeepStrictEqual)(sorted, details.sourceSnapshotDigests)) {
+    throw new Error("Stored imported sensitivity constraint is invalid or content-mismatched");
+  }
+  return details.minimumSensitivity;
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/recovery/sensitivity-constraint.js
+var KIND = "recovery-sensitivity-floor-v1";
+function candidateSensitivityEvidence(candidate, audit) {
+  const events = /* @__PURE__ */ new Map();
+  for (const event of [
+    ...audit.findByMemoryAndTenant(candidate.id, candidate.tenantId),
+    ...audit.findGovernedByContentHashAndTenant(computeContentHash(candidate.content), candidate.tenantId).filter((event2) => event2.details["kind"] !== KIND)
+  ])
+    events.set(event.id, event);
+  return [...events.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+function resolveCandidateMinimumSensitivity(candidate, audit) {
+  let minimum;
+  for (const event of candidateSensitivityEvidence(candidate, audit)) {
+    const kind = event.details["kind"];
+    if (event.action === "governed" && ("minimumSensitivity" in event.details || typeof kind === "string" && kind.includes("sensitivity-floor")) && kind !== KIND && kind !== IMPORTED_FLOOR_KIND && kind !== PROVENANCE_FLOOR_KIND)
+      throw new Error("Unsupported stored sensitivity constraint");
+    if (event.action === "governed" && kind === PROVENANCE_FLOOR_KIND) {
+      const floor2 = provenanceMinimumSensitivity(event, { ...candidate, id: event.memoryId });
+      minimum = minimum === void 0 ? floor2 : effectiveSensitivity(minimum, floor2);
+      continue;
+    }
+    if (event.action === "governed" && event.details["kind"] === IMPORTED_FLOOR_KIND) {
+      const floor2 = importedMinimumSensitivity(event, { ...candidate, id: event.memoryId });
+      minimum = minimum === void 0 ? floor2 : effectiveSensitivity(minimum, floor2);
+      continue;
+    }
+    if (event.action !== "governed" || event.details["kind"] !== KIND)
+      continue;
+    const floor = Sensitivity.parse(event.details["minimumSensitivity"]);
+    Uuid.parse(event.details["runId"]);
+    Sha256Hash.parse(event.details["candidateSnapshotDigest"]);
+    Sha256Hash.parse(event.details["manifestDigest"]);
+    if (event.details["contentHash"] !== computeContentHash(candidate.content) || event.details["candidateId"] !== event.memoryId || event.actor.type !== "human" || event.details["resolverRole"] !== "admin" && event.details["resolverRole"] !== "owner") {
+      throw new Error("Stored recovery sensitivity constraint is invalid or content-mismatched");
+    }
+    minimum = minimum === void 0 ? floor : effectiveSensitivity(minimum, floor);
+  }
+  return minimum;
+}
+function recordCandidateMinimumSensitivity(candidate, minimum, context, audit) {
+  Sensitivity.parse(minimum);
+  const previous = resolveCandidateMinimumSensitivity(candidate, audit);
+  if (previous !== void 0 && effectiveSensitivity(previous, minimum) === previous)
+    return;
+  const event = AuditEvent.parse({
+    id: deriveAuditEventId(candidate.id, "governed", `${KIND}:${context.runId}`),
+    action: "governed",
+    memoryId: candidate.id,
+    tenantId: candidate.tenantId,
+    actor: context.actor,
+    reason: context.reason,
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    details: {
+      kind: KIND,
+      candidateId: candidate.id,
+      contentHash: computeContentHash(candidate.content),
+      minimumSensitivity: minimum,
+      runId: context.runId,
+      manifestDigest: context.manifestDigest,
+      candidateSnapshotDigest: context.candidateSnapshotDigest,
+      resolverRole: context.role
+    }
+  });
+  audit.insert(event);
+  const stored = audit.findByMemoryAndTenant(candidate.id, candidate.tenantId).find((item) => item.id === event.id);
+  if (!(0, import_node_util5.isDeepStrictEqual)(stored, event))
+    throw new Error("Recovery sensitivity constraint receipt was not retained");
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/dedup/dedup-checker.js
+function checkDuplicate(candidate, memoryRepo, tenantId2) {
+  const contentHash = computeContentHash(candidate.content);
+  const existing = tenantId2 !== void 0 ? memoryRepo.findByContentHashAndTenant(contentHash, tenantId2) : memoryRepo.findByContentHash(contentHash);
+  if (existing !== null) {
+    return {
+      isDuplicate: true,
+      matchedMemoryId: existing.id,
+      matchType: "exact_hash",
+      contentHash
+    };
+  }
+  return { isDuplicate: false, contentHash };
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/promotion/promoter.js
+var import_node_util6 = require("node:util");
+
+// ../bobs-big-brain-registrar/apps/curator/dist/import/wikilink-parser.js
+var WIKILINK_RE = /\[\[([^\[\]|][^\[\]|]*?)(?:\|([^\[\]]*))?\]\]/g;
+function extractWikiLinks(content) {
+  const codeRanges = findCodeRanges(content);
+  const links = [];
+  WIKILINK_RE.lastIndex = 0;
+  let match;
+  while ((match = WIKILINK_RE.exec(content)) !== null) {
+    const startIndex = match.index;
+    const endIndex = startIndex + match[0].length;
+    if (isInsideCodeRange(startIndex, endIndex, codeRanges)) {
+      continue;
+    }
+    const rawSlug = match[1];
+    const rawDisplay = match[2] ?? null;
+    links.push({
+      raw: match[0],
+      slug: rawSlug.trim(),
+      displayText: rawDisplay !== null ? rawDisplay.trim() : null,
+      startIndex,
+      endIndex
+    });
+  }
+  return links;
+}
+function findCodeRanges(content) {
+  const ranges = [];
+  const fencedRe = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\s*$/gm;
+  let m;
+  fencedRe.lastIndex = 0;
+  while ((m = fencedRe.exec(content)) !== null) {
+    ranges.push({ start: m.index, end: m.index + m[0].length });
+  }
+  const inlineRe = /`[^`\n]+`/g;
+  inlineRe.lastIndex = 0;
+  while ((m = inlineRe.exec(content)) !== null) {
+    if (!isInsideCodeRange(m.index, m.index + m[0].length, ranges)) {
+      ranges.push({ start: m.index, end: m.index + m[0].length });
+    }
+  }
+  return ranges;
+}
+function isInsideCodeRange(start, end, ranges) {
+  for (const range of ranges) {
+    if (start >= range.start && end <= range.end) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/promotion/promoter.js
+var CURATOR_ACTOR = { type: "system", id: "curator" };
+function promotionReceiptReason(input) {
+  const resolved = input.humanResolvedFlags ?? [];
+  const verdict = resolved.length > 0 ? `flags resolved by a human releasing a hold: ${resolved.join(", ")}; every other governance rule passed` : "passed all governance rules";
+  return input.promotionReason !== void 0 && input.promotionReason.trim().length > 0 ? `${input.promotionReason} (${verdict})` : `${verdict.charAt(0).toUpperCase()}${verdict.slice(1)}`;
+}
+function promote(input, memoryRepo, auditRepo, dryRun = false, linksRepo, evalCallback, now = (/* @__PURE__ */ new Date()).toISOString()) {
+  requireSourceAdmission(memoryRepo.connection, input.candidate);
+  const memoryId = deriveMemoryId(input.candidate.id, input.contentHash);
+  const supersessions = [];
+  for (const m of [
+    ...input.supersession !== void 0 ? [input.supersession] : [],
+    ...input.supersessions ?? []
+  ]) {
+    if (!supersessions.some((x) => x.supersededMemoryId === m.supersededMemoryId)) {
+      supersessions.push(m);
+    }
+  }
+  const policyEvaluations = input.pipelineResult.evaluations.map((ev, index) => ({
+    policyId: derivePolicyEvaluationId(memoryId, ev.ruleId, String(index)),
+    ruleId: ev.ruleId,
+    result: ev.outcome,
+    reason: ev.reason,
+    evaluatedAt: now
+  }));
+  const minimumSensitivity = resolveCandidateMinimumSensitivity(input.candidate, auditRepo);
+  if (minimumSensitivity !== input.minimumSensitivity) {
+    throw new Error("Sensitivity constraint changed since policy evaluation; retry governance");
+  }
+  const classified = classifyContent(input.candidate.content).sensitivityLevel;
+  const sensitivity = effectiveSensitivity(classified, minimumSensitivity);
+  const memory = CuratedMemory.parse({
+    id: memoryId,
+    candidateId: input.candidate.id,
+    source: input.candidate.source,
+    content: input.candidate.content,
+    title: input.candidate.title,
+    category: input.candidate.category,
+    trustLevel: input.candidate.trustLevel,
+    sensitivity,
+    author: input.candidate.author,
+    tenantId: input.candidate.tenantId,
+    metadata: input.candidate.metadata,
+    lifecycle: "active",
+    contentHash: input.contentHash,
+    policyEvaluations,
+    promotedAt: now,
+    promotedBy: input.promotedBy ?? CURATOR_ACTOR,
+    updatedAt: now,
+    version: 1
+  });
+  if (!dryRun) {
+    memoryRepo.connection.transaction(() => {
+      requireSourceAdmission(memoryRepo.connection, input.candidate);
+      if (resolveCandidateMinimumSensitivity(input.candidate, auditRepo) !== minimumSensitivity) {
+        throw new Error("Sensitivity constraint changed before promotion commit; retry governance");
+      }
+      for (const sup of supersessions) {
+        const oldMemory = memoryRepo.findById(sup.supersededMemoryId);
+        if (oldMemory !== null) {
+          const updatedOld = CuratedMemory.parse({
+            ...oldMemory,
+            lifecycle: "superseded",
+            supersession: {
+              supersededBy: memoryId,
+              reason: sup.basis === "subject" ? `Subject match: ${sup.subject ?? "unknown"}` : `Title similarity: ${sup.similarity.toFixed(2)}`,
+              linkedAt: now
+            },
+            updatedAt: now
+          });
+          memoryRepo.update(updatedOld);
+        }
+        auditRepo.insert(AuditEvent.parse({
+          // Content-derived (bead 8da.5): identity is the superseded memory +
+          // the 'superseded' action + the superseding memory id as discriminator,
+          // so two clones supersede-by-the-same-memory mint the same audit id and
+          // hence the same v2 entry_hash at the same chain position.
+          id: deriveAuditEventId(sup.supersededMemoryId, "superseded", memoryId),
+          action: "superseded",
+          memoryId: sup.supersededMemoryId,
+          tenantId: input.candidate.tenantId,
+          actor: { type: "system", id: "curator" },
+          reason: `Superseded by ${memoryId}`,
+          details: {
+            newMemoryId: memoryId,
+            similarity: sup.similarity,
+            // Legacy title matches keep their exact pre-existing receipt
+            // shape; only subject matches add the basis + subject key.
+            ...sup.basis === "subject" ? { basis: sup.basis, subject: sup.subject ?? "unknown" } : {}
+          },
+          timestamp: now
+        }));
+      }
+      memoryRepo.insert(memory);
+      for (const sup of supersessions) {
+        if (linksRepo === void 0)
+          break;
+        linksRepo.insert({
+          // Content-derived (bead 8da.5): a graph edge's identity is its
+          // (source, target, type) triple, stable across clones for the same
+          // logical promotion. Not part of the audit chain, but kept deterministic
+          // so the whole promotion is byte-reproducible across clones.
+          id: deriveLinkId(memoryId, sup.supersededMemoryId, "supersedes"),
+          sourceMemoryId: memoryId,
+          targetMemoryId: sup.supersededMemoryId,
+          linkType: "supersedes",
+          weight: sup.similarity,
+          createdBy: "curator",
+          source: "curator",
+          importBatchId: null,
+          createdAt: now
+        });
+      }
+      if (linksRepo) {
+        const wikiLinks = extractWikiLinks(input.candidate.content);
+        for (const wl of wikiLinks) {
+          const targets = memoryRepo.searchByText(wl.slug);
+          const match = targets.find((m) => m.title.toLowerCase() === wl.slug.toLowerCase() && m.id !== memoryId);
+          if (match) {
+            try {
+              linksRepo.insert({
+                // Content-derived (bead 8da.5): (source, target, type) edge identity,
+                // stable across clones. See the supersedes edge above.
+                id: deriveLinkId(memoryId, match.id, "relates_to"),
+                sourceMemoryId: memoryId,
+                targetMemoryId: match.id,
+                linkType: "relates_to",
+                weight: 1,
+                createdBy: "curator",
+                source: "curator",
+                importBatchId: null,
+                createdAt: now
+              });
+            } catch {
+            }
+          }
+        }
+      }
+      auditRepo.insert(AuditEvent.parse({
+        // Content-derived (bead 8da.5): one 'promoted' event per memory, so the
+        // (memoryId, action) pair is already unique, so no discriminator needed.
+        id: deriveAuditEventId(memoryId, "promoted"),
+        action: "promoted",
+        memoryId,
+        tenantId: input.candidate.tenantId,
+        actor: input.promotedBy ?? CURATOR_ACTOR,
+        reason: promotionReceiptReason(input),
+        // Write-time provenance on the receipt (GSB Wave-2 H2): the origin
+        // CHANNEL plus a TRUNCATED SHA-256 of the token HMAC — never the
+        // token itself, so surfaced audit details can identify an
+        // attestation without enabling replay-minting (no oracle). An
+        // origin-less candidate is receipted honestly as `unattested`.
+        // Deterministic (a pure function of candidate fields), so
+        // cross-clone entry_hash reproducibility (8da.5/8da.6) holds.
+        details: {
+          candidateId: input.candidate.id,
+          ...minimumSensitivity !== void 0 ? {
+            sensitivityConstraint: {
+              classified,
+              minimum: minimumSensitivity,
+              effective: sensitivity
+            }
+          } : {},
+          ...input.humanResolvedFlags !== void 0 && input.humanResolvedFlags.length > 0 ? { humanResolvedFlags: [...input.humanResolvedFlags] } : {},
+          originChannel: input.candidate.origin?.channel ?? UNATTESTED_CHANNEL,
+          ...input.candidate.origin !== void 0 ? {
+            originTokenHash: hashOriginToken(input.candidate.origin.tokenHmac).slice(0, ORIGIN_TOKEN_HASH_SURFACE_LEN)
+          } : {}
+        },
+        timestamp: now
+      }));
+      if (evalCallback !== void 0) {
+        try {
+          for (const verdict of evalCallback(memory, input.pipelineResult)) {
+            auditRepo.insert(AuditEvent.parse({
+              // Content-derived (bead 8da.5): several eval-result rows can be
+              // emitted per promotion, so the evaluator name discriminates them.
+              // Identical evaluator verdicts on two clones mint the same id.
+              id: deriveAuditEventId(memoryId, "eval-result", verdict.name),
+              action: "eval-result",
+              memoryId,
+              tenantId: input.candidate.tenantId,
+              actor: { type: "system", id: "curator" },
+              reason: `eval ${verdict.name}: ${verdict.passed ? "pass" : "fail"}`,
+              details: {
+                evaluator: verdict.name,
+                passed: verdict.passed,
+                score: verdict.score,
+                threshold: verdict.threshold,
+                ...verdict.details
+              },
+              timestamp: now
+            }));
+          }
+        } catch {
+        }
+      }
+      if (minimumSensitivity !== void 0) {
+        const stored = memoryRepo.findById(memory.id);
+        const receipt = auditRepo.findByMemoryAndTenant(memory.id, memory.tenantId).find((event) => event.id === deriveAuditEventId(memory.id, "promoted"));
+        if (resolveCandidateMinimumSensitivity(input.candidate, auditRepo) !== minimumSensitivity || stored?.sensitivity !== sensitivity || !(0, import_node_util6.isDeepStrictEqual)(receipt?.details["sensitivityConstraint"], {
+          classified,
+          minimum: minimumSensitivity,
+          effective: sensitivity
+        })) {
+          throw new Error("Promoted sensitivity constraint or its receipt was not retained");
+        }
+      }
+      requireSourceAdmission(memoryRepo.connection, input.candidate);
+    }).immediate();
+  }
+  return memory;
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/rejection/rejector.js
+var import_node_crypto9 = require("node:crypto");
+function reject(candidate, pipelineResult, auditRepo, dryRun = false) {
+  const reason = pipelineResult.rejectedBy !== void 0 ? `Rejected by rule: ${pipelineResult.rejectedBy}` : `Flagged by rules: ${pipelineResult.flaggedBy?.join(", ") ?? "unknown"}`;
+  if (!dryRun) {
+    auditRepo.insert(AuditEvent.parse({
+      id: (0, import_node_crypto9.randomUUID)(),
+      action: "deleted",
+      memoryId: candidate.id,
+      tenantId: candidate.tenantId,
+      actor: { type: "system", id: "curator" },
+      reason,
+      details: {
+        candidateId: candidate.id,
+        outcome: pipelineResult.outcome,
+        evaluations: pipelineResult.evaluations
+      },
+      timestamp: (/* @__PURE__ */ new Date()).toISOString()
+    }));
+  }
+  return reason;
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/origin/origin-gate.js
+var ORIGIN_ATTESTATION_RULE_TYPE = "origin_attestation";
+function checkOriginAttestation(candidate, originSecret) {
+  if (candidate.origin === void 0) {
+    return { verdict: "unattested" };
+  }
+  if (originSecret === void 0 || originSecret.length === 0) {
+    return rejected(candidate, "origin_token_unverifiable", "Candidate claims an origin attestation but no installation origin secret is configured on this govern path \u2014 cannot verify, refusing to promote.");
+  }
+  const ok2 = verifyOriginToken(originSecret, {
+    candidateId: candidate.id,
+    tenantId: candidate.tenantId,
+    capturedAt: candidate.capturedAt
+  }, candidate.origin.tokenHmac);
+  if (!ok2) {
+    return rejected(candidate, "origin_token_invalid", "Origin token HMAC does not verify against the installation secret for (id, tenantId, capturedAt) \u2014 the claimed provenance is forged, replayed across identities, or minted under a different secret.");
+  }
+  return { verdict: "attested" };
+}
+function rejected(candidate, code, reason) {
+  return {
+    verdict: "rejected",
+    code,
+    pipelineResult: {
+      candidateId: candidate.id,
+      outcome: "rejected",
+      evaluations: [
+        {
+          ruleId: code,
+          ruleType: ORIGIN_ATTESTATION_RULE_TYPE,
+          outcome: "fail",
+          reason
+        }
+      ],
+      rejectedBy: code
+    }
+  };
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/import-exclusion/brainignore.js
+var DEFAULT_BRAINIGNORE_PATTERNS = [
+  // -- vendored / generated directory trees ---------------------------------
+  "**/node_modules/**",
+  "**/site-packages/**",
+  "**/bower_components/**",
+  "**/vendor/**",
+  "**/.venv/**",
+  "**/venv/**",
+  "**/__pycache__/**",
+  "**/.git/**",
+  "**/.next/**",
+  "**/coverage/**",
+  "**/dist/**",
+  "**/build/**",
+  // -- minified / generated file names --------------------------------------
+  "*.min.js",
+  "*.min.css",
+  "*.map",
+  "*.bundle.js",
+  "*.chunk.js",
+  // -- lockfiles (machine-written dependency state, never knowledge) --------
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "Cargo.lock",
+  "poetry.lock",
+  "uv.lock",
+  "Pipfile.lock",
+  "Gemfile.lock",
+  "composer.lock",
+  "go.sum",
+  "flake.lock",
+  // -- repo boilerplate templates (CoC / SECURITY / SUPPORT / license) ------
+  "CODE_OF_CONDUCT*",
+  "SECURITY.md",
+  "SUPPORT.md",
+  "PULL_REQUEST_TEMPLATE*",
+  "**/ISSUE_TEMPLATE/**",
+  "LICENSE*",
+  "LICENCE*",
+  "NOTICE*",
+  "PATENTS*"
+];
+function compilePattern(raw, source) {
+  let pattern = raw.trim();
+  if (pattern === "" || pattern.startsWith("#"))
+    return null;
+  let negated = false;
+  if (pattern.startsWith("!")) {
+    negated = true;
+    pattern = pattern.slice(1).trim();
+    if (pattern === "")
+      return null;
+  }
+  const anchored = pattern.startsWith("/");
+  if (anchored)
+    pattern = pattern.slice(1);
+  const basenameOnly = !pattern.includes("/");
+  let re = "";
+  let i = 0;
+  while (i < pattern.length) {
+    const ch = pattern[i];
+    if (ch === "*" && pattern[i + 1] === "*") {
+      re += ".*";
+      i += 2;
+      if (pattern[i] === "/")
+        i += 1;
+    } else if (ch === "*") {
+      re += "[^/]*";
+      i += 1;
+    } else if (ch === "?") {
+      re += "[^/]";
+      i += 1;
+    } else {
+      re += ch.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+      i += 1;
+    }
+  }
+  const full = basenameOnly ? `^${re}$` : anchored ? `^${re}$` : `^(?:.*/)?${re}$`;
+  return {
+    pattern: raw.trim().replace(/^!/, "").trim(),
+    negated,
+    source,
+    regex: new RegExp(full, "i"),
+    basenameOnly
+  };
+}
+var DEFAULT_BRAINIGNORE_RULESET = {
+  patterns: DEFAULT_BRAINIGNORE_PATTERNS.map((p) => {
+    const compiled = compilePattern(p, "default");
+    if (compiled === null)
+      throw new Error(`invalid default brainignore pattern: ${p}`);
+    return compiled;
+  }),
+  overridePath: null
+};
+function normalizePath(p) {
+  let n = p.replace(/\\/g, "/");
+  while (n.startsWith("./"))
+    n = n.slice(2);
+  while (n.startsWith("/"))
+    n = n.slice(1);
+  return n;
+}
+function matchPath(path2, ruleset) {
+  const normalized = normalizePath(path2);
+  const basename = normalized.split("/").pop() ?? normalized;
+  let decision = null;
+  for (const p of ruleset.patterns) {
+    const subject = p.basenameOnly ? basename : normalized;
+    if (p.regex.test(subject))
+      decision = p;
+  }
+  return decision !== null && !decision.negated ? decision : null;
+}
+var MINIFIED_LINE_LENGTH = 1e3;
+var MINIFIED_WHITESPACE_RATIO = 0.1;
+var ENTROPY_MIN_LENGTH = 1024;
+var ENTROPY_THRESHOLD = 5.2;
+var LICENSE_SCAN_WINDOW = 600;
+var LICENSE_MARKERS = [
+  "apache license",
+  "mit license",
+  "gnu general public license",
+  "gnu lesser general public license",
+  "mozilla public license",
+  "permission is hereby granted, free of charge",
+  "redistribution and use in source and binary forms"
+];
+var UNTITLED_TITLES = /* @__PURE__ */ new Set(["untitled", "untitled document", "no title"]);
+function shannonEntropy(text3) {
+  if (text3.length === 0)
+    return 0;
+  const counts = /* @__PURE__ */ new Map();
+  for (const ch of text3)
+    counts.set(ch, (counts.get(ch) ?? 0) + 1);
+  let entropy = 0;
+  for (const count of counts.values()) {
+    const p = count / text3.length;
+    entropy -= p * Math.log2(p);
+  }
+  return entropy;
+}
+function analyzeContent(content, title) {
+  const normalizedTitle = title.trim().toLowerCase();
+  if (UNTITLED_TITLES.has(normalizedTitle)) {
+    return {
+      code: "brainignore_untitled_title",
+      evidence: `title "${title.trim()}" is a placeholder, not a real title`
+    };
+  }
+  const head = content.slice(0, LICENSE_SCAN_WINDOW).toLowerCase();
+  for (const marker of LICENSE_MARKERS) {
+    if (head.includes(marker)) {
+      return {
+        code: "brainignore_license_boilerplate",
+        evidence: `license marker "${marker}" found in the first ${LICENSE_SCAN_WINDOW} chars`
+      };
+    }
+  }
+  for (const line of content.split("\n")) {
+    if (line.length > MINIFIED_LINE_LENGTH) {
+      const whitespace = line.length - line.replace(/\s/g, "").length;
+      const ratio = whitespace / line.length;
+      if (ratio < MINIFIED_WHITESPACE_RATIO) {
+        return {
+          code: "brainignore_minified_content",
+          evidence: `line of ${line.length} chars with whitespace ratio ${ratio.toFixed(3)} (> ${MINIFIED_LINE_LENGTH} chars and < ${MINIFIED_WHITESPACE_RATIO} reads as minified)`
+        };
+      }
+    }
+  }
+  if (content.length >= ENTROPY_MIN_LENGTH) {
+    const entropy = shannonEntropy(content);
+    if (entropy > ENTROPY_THRESHOLD) {
+      return {
+        code: "brainignore_generated_content",
+        evidence: `Shannon entropy ${entropy.toFixed(2)} bits/char over ${content.length} chars (> ${ENTROPY_THRESHOLD} reads as encoded/generated, prose is \u2248 4.2\u20134.8)`
+      };
+    }
+  }
+  return null;
+}
+function evaluateBrainignore(filePaths, content, title, ruleset) {
+  for (const path2 of filePaths) {
+    const match = matchPath(path2, ruleset);
+    if (match !== null) {
+      return {
+        code: "brainignore_path",
+        evidence: `path "${path2}" matches ${match.source} pattern "${match.pattern}"`
+      };
+    }
+  }
+  return analyzeContent(content, title);
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/import-exclusion/import-exclusion-gate.js
+var IMPORT_EXCLUSION_RULE_TYPE = "import_exclusion";
+var IMPORT_SOURCES = /* @__PURE__ */ new Set(["import", "bulk_import"]);
+function checkImportExclusion(candidate, ruleset = DEFAULT_BRAINIGNORE_RULESET) {
+  if (!IMPORT_SOURCES.has(candidate.source)) {
+    return { verdict: "not_applicable" };
+  }
+  const match = evaluateBrainignore(candidate.metadata.filePaths, candidate.content, candidate.title, ruleset);
+  if (match === null) {
+    return { verdict: "clear" };
+  }
+  return {
+    verdict: "rejected",
+    match,
+    pipelineResult: {
+      candidateId: candidate.id,
+      outcome: "rejected",
+      evaluations: [
+        {
+          ruleId: match.code,
+          ruleType: IMPORT_EXCLUSION_RULE_TYPE,
+          outcome: "fail",
+          reason: `Import exclusion (brainignore): ${match.evidence}`
+        }
+      ],
+      rejectedBy: match.code
+    }
+  };
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/hold/escalation-receipts.js
+var import_zod24 = __toESM(require_zod(), 1);
+var escalationOutcome = import_zod24.z.enum(["delivered", "failed", "unknown"]);
+
+// ../bobs-big-brain-registrar/apps/curator/dist/hold/hold.js
+var HOLD_STATUS = "quarantined";
+var DEFAULT_HOLD_TTL_DAYS = 14;
+var DEFAULT_MAX_ACTIVE_HOLDS = 100;
+var HOLD_GATE_ACTOR = { type: "system", id: "hold-gate" };
+var MS_PER_DAY = 864e5;
+function resolveTtlDays(limits) {
+  const ttl = limits?.ttlDays;
+  return ttl !== void 0 && Number.isFinite(ttl) && ttl > 0 ? ttl : DEFAULT_HOLD_TTL_DAYS;
+}
+function resolveMaxActiveHolds(limits) {
+  const max = limits?.maxActiveHolds;
+  return max !== void 0 && Number.isInteger(max) && max >= 0 ? max : DEFAULT_MAX_ACTIVE_HOLDS;
+}
+function asString(value, fallback = "") {
+  return typeof value === "string" ? value : fallback;
+}
+function asStringArray(value) {
+  return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
+}
+function hasElapsed(expiresAt, now) {
+  const expiry = Date.parse(expiresAt);
+  const at = Date.parse(now);
+  if (Number.isNaN(expiry) || Number.isNaN(at))
+    return true;
+  return at >= expiry;
+}
+function toRecommendation(event) {
+  const verdict = event.details["verdict"] === "release" ? "release" : "reject";
+  const audience = event.details["audience"];
+  return {
+    auditEventId: event.id,
+    actor: event.actor,
+    verdict,
+    ...typeof audience === "string" ? { audience } : {},
+    reasoning: event.reason ?? "",
+    at: event.timestamp
+  };
+}
+function toActiveHold(candidate, held, recommendations, now) {
+  const expiresAt = asString(held.details["expiresAt"]);
+  const declaredAudience = resolveAudience(candidate.metadata.audience);
+  return {
+    candidateId: candidate.id,
+    tenantId: candidate.tenantId,
+    title: candidate.title,
+    category: candidate.category,
+    authorId: candidate.author.id,
+    ...candidate.metadata.proposedByRole !== void 0 ? { proposedByRole: candidate.metadata.proposedByRole } : {},
+    declaredAudience,
+    recommendedAudience: asString(held.details["recommendedAudience"], declaredAudience),
+    triggers: asStringArray(held.details["triggers"]),
+    matchedPatterns: asStringArray(held.details["matchedPatterns"]),
+    holdEventId: held.id,
+    heldAt: held.timestamp,
+    expiresAt,
+    expired: hasElapsed(expiresAt, now),
+    recommendations: recommendations.map(toRecommendation)
+  };
+}
+function findCandidateSafe(repo, id2) {
+  try {
+    return repo.findById(id2);
+  } catch {
+    return null;
+  }
+}
+function findActiveHold(candidateId, tenantId2, repos, now = (/* @__PURE__ */ new Date()).toISOString()) {
+  const candidate = findCandidateSafe(repos.candidateRepo, candidateId);
+  if (candidate === null || candidate.tenantId !== tenantId2)
+    return null;
+  if (candidate.status !== HOLD_STATUS)
+    return null;
+  const events = repos.auditRepo.findByMemoryAndTenant(candidateId, tenantId2);
+  const held = events.find((e) => e.action === "held");
+  if (held === void 0 || events.some((e) => e.action === "hold_resolved"))
+    return null;
+  return toActiveHold(candidate, held, events.filter((e) => e.action === "hold_recommended"), now);
+}
+function listActiveHolds(tenantId2, repos, now = (/* @__PURE__ */ new Date()).toISOString()) {
+  const resolved = new Set(repos.auditRepo.findByTenantAndAction(tenantId2, "hold_resolved").map((e) => e.memoryId));
+  const recommendations = /* @__PURE__ */ new Map();
+  for (const event of repos.auditRepo.findByTenantAndAction(tenantId2, "hold_recommended")) {
+    const list = recommendations.get(event.memoryId) ?? [];
+    list.push(event);
+    recommendations.set(event.memoryId, list);
+  }
+  const holds = [];
+  for (const held of repos.auditRepo.findByTenantAndAction(tenantId2, "held")) {
+    if (resolved.has(held.memoryId))
+      continue;
+    const candidate = findCandidateSafe(repos.candidateRepo, held.memoryId);
+    if (candidate === null || candidate.tenantId !== tenantId2)
+      continue;
+    if (candidate.status !== HOLD_STATUS)
+      continue;
+    holds.push(toActiveHold(candidate, held, recommendations.get(held.memoryId) ?? [], now));
+  }
+  return holds.sort((a, b) => a.expiresAt.localeCompare(b.expiresAt) || a.candidateId.localeCompare(b.candidateId));
+}
+function placeHold(candidate, decision, repos, options = {}) {
+  const now = options.now ?? (/* @__PURE__ */ new Date()).toISOString();
+  const ttlDays = resolveTtlDays(options.limits);
+  const max = resolveMaxActiveHolds(options.limits);
+  const expiresAt = new Date(Date.parse(now) + ttlDays * MS_PER_DAY).toISOString();
+  const attempt = () => {
+    const existing = findActiveHold(candidate.id, candidate.tenantId, repos, now);
+    if (existing !== null)
+      return { status: "already_held", hold: existing };
+    const stored = findCandidateSafe(repos.candidateRepo, candidate.id);
+    if (stored === null || stored.tenantId !== candidate.tenantId) {
+      return { status: "not_holdable", reason: "the candidate has no stored row to hold" };
+    }
+    if (stored.status !== "inbox" && stored.status !== HOLD_STATUS) {
+      return {
+        status: "not_holdable",
+        reason: `the candidate is already '${stored.status}' and cannot be held`
+      };
+    }
+    const events = repos.auditRepo.findByMemoryAndTenant(candidate.id, candidate.tenantId);
+    if (events.some((e) => e.action === "held")) {
+      return { status: "not_holdable", reason: "an earlier hold on the candidate was resolved" };
+    }
+    const active = listActiveHolds(candidate.tenantId, repos, now).length;
+    if (active >= max)
+      return { status: "cap_reached", active, max };
+    if (options.dryRun === true)
+      return { status: "would_hold", expiresAt };
+    const held = AuditEvent.parse({
+      // Content-derived: one `held` receipt per candidate, the same id on every clone.
+      id: deriveAuditEventId(candidate.id, "held"),
+      action: "held",
+      memoryId: candidate.id,
+      tenantId: candidate.tenantId,
+      actor: HOLD_GATE_ACTOR,
+      reason: `Held for human review: ${decision.triggers.join(", ")}`,
+      details: {
+        candidateId: candidate.id,
+        triggers: decision.triggers,
+        declaredAudience: decision.declaredAudience,
+        recommendedAudience: decision.recommendedAudience,
+        basis: decision.basis,
+        matchedPatterns: decision.matchedPatterns,
+        triggerRuleIds: decision.triggerRuleIds,
+        otherFlags: decision.otherFlags,
+        ttlDays,
+        expiresAt,
+        ...options.triggeredBy !== void 0 ? { triggeredBy: options.triggeredBy } : {}
+      },
+      timestamp: now
+    });
+    repos.candidateRepo.updateStatus(candidate.id, HOLD_STATUS, candidate.tenantId);
+    repos.auditRepo.insert(held);
+    return { status: "held", hold: toActiveHold(stored, held, [], now) };
+  };
+  if (options.dryRun === true)
+    return attempt();
+  return repos.memoryRepo.connection.transaction(attempt).immediate();
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/review/registrar-mcp-review.js
+function requiresRegistrarMcpReview(candidate) {
+  return candidate.source === "mcp" && candidate.author.type === "ai" && candidate.author.id === "mcp-server";
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/curator.js
+var DEFAULT_MAX_SUPERSEDES_PER_RUN = 200;
+var Curator = class {
+  deps;
+  config;
+  /**
+   * Policy ids already warned about for dormant rules (5bm.2), so the runtime
+   * completeness check fires ONCE per policy rather than per candidate — a
+   * digestion batch must not emit 17k identical warnings.
+   */
+  warnedDormantPolicies = /* @__PURE__ */ new Set();
+  /**
+   * Set once the hold queue is found full in this run (K6). The cap frees up
+   * only when a person resolves a hold, which no run does, so later candidates
+   * skip the count: a bulk digestion past the cap stays cheap and fails closed.
+   */
+  holdCapReached;
+  /** Subject-key retirements applied so far by this instance (the per-run budget meter). */
+  subjectSupersessionsApplied = 0;
+  constructor(deps, config) {
+    this.deps = deps;
+    this.config = config;
+  }
+  /**
+   * Process a single candidate through the full governance pipeline.
+   *
+   * @param existingHashes - Pre-loaded set of content hashes (hoisted from batch).
+   *                         When provided, avoids N+1 queries against the store.
+   * @param release - Set ONLY by `resolveHold`: a human released this candidate
+   *                  from a hold. The gate runs in full; hold triggers are not
+   *                  re-applied and no per-candidate reject receipt is written.
+   * @returns A CurationResult describing the outcome.
+   */
+  processSingle(candidate, existingHashes, release) {
+    requireSourceAdmission(this.deps.memoryRepo.connection, candidate);
+    if (this.config.tenantId !== candidate.tenantId)
+      requireLegacySourceAdmission(this.deps.memoryRepo.connection, this.config.tenantId);
+    const minimumSensitivity = resolveCandidateMinimumSensitivity(candidate, this.deps.auditRepo);
+    const contentHash = computeContentHash(candidate.content);
+    const dedup = checkDuplicate(candidate, this.deps.memoryRepo, this.config.tenantId);
+    if (dedup.isDuplicate) {
+      return {
+        candidateId: candidate.id,
+        outcome: "duplicate",
+        reason: `Exact duplicate of memory ${dedup.matchedMemoryId}`
+      };
+    }
+    const redaction = this.deps.auditRepo.findRedactionByOldContentHash(contentHash, this.config.tenantId);
+    if (redaction !== null) {
+      return {
+        candidateId: candidate.id,
+        outcome: "duplicate",
+        reason: `Content was removed by a governed redaction (receipt ${redaction.eventId}) \u2014 re-ingest refused`
+      };
+    }
+    if (existingHashes?.has(contentHash)) {
+      return {
+        candidateId: candidate.id,
+        outcome: "duplicate",
+        reason: "Intra-batch duplicate (same content already promoted in this batch)"
+      };
+    }
+    const suppressReject = this.config.dryRun === true || this.config.suppressRejectionReceipts === true || release !== void 0;
+    const originGate = checkOriginAttestation(candidate, this.config.originSecret);
+    if (originGate.verdict === "rejected") {
+      const reason = reject(candidate, originGate.pipelineResult, this.deps.auditRepo, suppressReject);
+      return {
+        candidateId: candidate.id,
+        outcome: "rejected",
+        pipelineResult: originGate.pipelineResult,
+        reason
+      };
+    }
+    const importGate = checkImportExclusion(candidate, this.config.importExclusions);
+    if (importGate.verdict === "rejected") {
+      const reason = reject(candidate, importGate.pipelineResult, this.deps.auditRepo, suppressReject);
+      return {
+        candidateId: candidate.id,
+        outcome: "rejected",
+        pipelineResult: importGate.pipelineResult,
+        reason
+      };
+    }
+    if (requiresRegistrarMcpReview(candidate) && (release === void 0 || release.promotedBy.type !== "human")) {
+      return {
+        candidateId: candidate.id,
+        outcome: "flagged",
+        reason: "Registrar MCP proposals require explicit review before admission.",
+        pipelineResult: {
+          candidateId: candidate.id,
+          outcome: "flagged",
+          evaluations: [],
+          flaggedBy: ["registrar_mcp_review_required"]
+        }
+      };
+    }
+    const policies = this.deps.policyRepo.findByTenant(this.config.tenantId);
+    const policy = policies.find((p) => p.enabled);
+    const pipelineResult = policy === void 0 ? { candidateId: candidate.id, outcome: "approved", evaluations: [] } : this.evaluatePolicy(candidate, policy, existingHashes, minimumSensitivity);
+    if (pipelineResult.outcome === "rejected") {
+      const reason = reject(candidate, pipelineResult, this.deps.auditRepo, suppressReject);
+      return {
+        candidateId: candidate.id,
+        outcome: "rejected",
+        pipelineResult,
+        reason
+      };
+    }
+    if (release === void 0) {
+      const decision = evaluateHoldTriggers(candidate, pipelineResult, policy);
+      if (decision !== null) {
+        return this.holdCandidate(candidate, decision, pipelineResult, suppressReject);
+      }
+    }
+    const releasedFlags = release !== void 0 && unresolvedFlagsAfterRelease(pipelineResult).length === 0 ? pipelineResult.flaggedBy ?? [] : void 0;
+    if (pipelineResult.outcome === "flagged" && releasedFlags === void 0) {
+      const reason = reject(candidate, pipelineResult, this.deps.auditRepo, suppressReject);
+      return {
+        candidateId: candidate.id,
+        outcome: "flagged",
+        pipelineResult,
+        reason
+      };
+    }
+    return this.promoteCandidate(candidate, contentHash, pipelineResult, release, releasedFlags, minimumSensitivity);
+  }
+  /** Run the tenant's policy pipeline over one candidate (tenant-scoped context). */
+  evaluatePolicy(candidate, policy, existingHashes, minimumSensitivity) {
+    const pipeline = new PolicyPipeline(policy);
+    if (pipeline.dormantRuleTypes.length > 0 && !this.warnedDormantPolicies.has(policy.id)) {
+      this.warnedDormantPolicies.add(policy.id);
+      if (this.config.onDormantPolicy !== void 0) {
+        this.config.onDormantPolicy([...pipeline.dormantRuleTypes]);
+      } else
+        console.warn(`[curator] governance policy "${policy.name}" (${policy.id}) leaves ${pipeline.dormantRuleTypes.length} registered rule(s) dormant: ${pipeline.dormantRuleTypes.join(", ")}. They gate nothing on this store. See buildRecommendedPolicy / bead qmd-team-intent-kb-5bm.10.`);
+    }
+    const hashSet = existingHashes ?? new Set(this.deps.memoryRepo.getContentHashesByTenant(this.config.tenantId));
+    return pipeline.evaluate(candidate, {
+      minimumSensitivity,
+      existingHashes: hashSet,
+      tenantId: this.config.tenantId,
+      // contradiction_check lookup (E1): tenant-scoped ACTIVE memories filtered
+      // to the requested category AT THE STORE QUERY — loading the whole active
+      // set and filtering in JS deserialized a 17k-row corpus per candidate to
+      // keep ~6%. Queried lazily — the store is only hit when a contradiction
+      // rule actually runs.
+      getActiveMemoriesInCategory: (category) => this.deps.memoryRepo.findByTenantAndLifecycleAndCategory(this.config.tenantId, "active", category).map((m) => ({ id: m.id, content: m.content }))
+    });
+  }
+  /**
+   * Put a candidate on a human-escalation hold (K6), or report why it could not
+   * be held. Either way it is NOT promoted: a full queue or an unholdable row
+   * fails closed to `flagged`.
+   */
+  holdCandidate(candidate, decision, pipelineResult, suppressReject) {
+    const placed = this.holdCapReached !== void 0 ? { status: "cap_reached", ...this.holdCapReached } : placeHold(candidate, decision, {
+      candidateRepo: this.deps.candidateRepo,
+      memoryRepo: this.deps.memoryRepo,
+      auditRepo: this.deps.auditRepo
+    }, {
+      limits: this.config.holdLimits,
+      dryRun: this.config.dryRun,
+      ...this.config.now !== void 0 ? { now: this.config.now() } : {}
+    });
+    if (placed.status === "cap_reached") {
+      this.holdCapReached = { active: placed.active, max: placed.max };
+    }
+    const triggers = decision.triggers;
+    const report = { triggers, recommendedAudience: decision.recommendedAudience };
+    if (placed.status === "cap_reached" || placed.status === "not_holdable") {
+      if (pipelineResult.outcome === "flagged") {
+        reject(candidate, pipelineResult, this.deps.auditRepo, suppressReject);
+      }
+      const why = placed.status === "cap_reached" ? `the hold queue is full (${placed.active}/${placed.max}); resolve open holds and re-run` : placed.reason;
+      return {
+        candidateId: candidate.id,
+        outcome: "flagged",
+        pipelineResult,
+        hold: { status: placed.status, ...report },
+        reason: `Needs human review (${triggers.join(", ")}) but was not held: ${why}. Not promoted.`
+      };
+    }
+    const expiresAt = placed.status === "would_hold" ? placed.expiresAt : placed.hold.expiresAt;
+    return {
+      candidateId: candidate.id,
+      outcome: "held",
+      pipelineResult,
+      hold: { status: placed.status, ...report, expiresAt },
+      reason: `Held for human review until ${expiresAt}: ${triggers.join(", ")}`
+    };
+  }
+  /**
+   * Process a batch of candidates through the pipeline.
+   *
+   * Content hashes are loaded once before the loop (not per-candidate) to avoid
+   * N+1 queries. The hash set is updated after each promotion to catch intra-batch
+   * duplicates.
+   */
+  processBatch(candidates) {
+    const results = [];
+    let promoted = 0;
+    let rejected2 = 0;
+    let flagged = 0;
+    let duplicates = 0;
+    let held = 0;
+    let holdCapBlocked = 0;
+    const existingHashes = new Set(this.deps.memoryRepo.getContentHashesByTenant(this.config.tenantId));
+    for (const candidate of candidates) {
+      const result = this.processSingle(candidate, existingHashes);
+      results.push(result);
+      switch (result.outcome) {
+        case "promoted":
+          promoted++;
+          existingHashes.add(computeContentHash(candidate.content));
+          break;
+        case "rejected":
+          rejected2++;
+          break;
+        case "flagged":
+          flagged++;
+          if (result.hold?.status === "cap_reached")
+            holdCapBlocked++;
+          break;
+        case "duplicate":
+          duplicates++;
+          break;
+        case "held":
+          held++;
+          break;
+      }
+    }
+    return {
+      processed: candidates.length,
+      promoted,
+      rejected: rejected2,
+      flagged,
+      duplicates,
+      held,
+      holdCapBlocked,
+      results
+    };
+  }
+  promoteCandidate(candidate, contentHash, pipelineResult, release, releasedFlags, minimumSensitivity) {
+    const plan = planSupersession(candidate, this.deps.memoryRepo, {
+      threshold: this.config.supersessionThreshold ?? DEFAULT_SUPERSESSION_THRESHOLD,
+      maxSupersedes: this.config.maxSupersedesPerPromotion ?? DEFAULT_MAX_SUPERSEDES_PER_PROMOTION
+    });
+    let toApply = plan.matches;
+    let report;
+    const subjectCount = toApply.filter((m) => m.basis === "subject").length;
+    const runBudget = this.config.maxSupersedesPerRun ?? DEFAULT_MAX_SUPERSEDES_PER_RUN;
+    if (plan.blocked !== void 0) {
+      report = {
+        status: "blocked",
+        wouldSupersede: [],
+        blockedReason: `subject match exceeds per-promotion cap (${plan.blocked.cap})`,
+        blockedCount: plan.blocked.wouldSupersede
+      };
+      toApply = [];
+    } else if (this.config.supersessionMode === "report") {
+      if (toApply.length > 0) {
+        report = { status: "report", wouldSupersede: toApply };
+      }
+      toApply = [];
+    } else if (subjectCount > 0 && this.subjectSupersessionsApplied + subjectCount > runBudget) {
+      report = {
+        status: "blocked",
+        wouldSupersede: [],
+        blockedReason: `per-run subject-supersession budget exhausted (${runBudget})`,
+        blockedCount: subjectCount
+      };
+      toApply = [];
+    }
+    const memory = promote({
+      candidate,
+      contentHash,
+      pipelineResult,
+      ...minimumSensitivity !== void 0 ? { minimumSensitivity } : {},
+      supersessions: toApply,
+      ...release !== void 0 ? { promotedBy: release.promotedBy, promotionReason: release.promotionReason } : {},
+      ...releasedFlags !== void 0 ? { humanResolvedFlags: releasedFlags } : {}
+    }, this.deps.memoryRepo, this.deps.auditRepo, this.config.dryRun, this.deps.linksRepo);
+    if (this.config.dryRun !== true) {
+      this.subjectSupersessionsApplied += toApply.filter((m) => m.basis === "subject").length;
+    }
+    return {
+      candidateId: candidate.id,
+      outcome: "promoted",
+      memoryId: memory.id,
+      supersedes: toApply[0]?.supersededMemoryId,
+      ...toApply.length > 0 ? { supersededIds: toApply.map((m) => m.supersededMemoryId) } : {},
+      ...report !== void 0 ? { supersessionReport: report } : {},
+      pipelineResult,
+      reason: toApply.length > 0 ? `Promoted (supersedes ${toApply.map((m) => m.supersededMemoryId).join(", ")})` : report?.status === "blocked" ? `Promoted (supersession blocked: ${report.blockedReason})` : "Promoted"
+    };
+  }
+};
+
 // ../bobs-big-brain-registrar/apps/curator/dist/recovery/selected-governance.js
+var import_node_crypto10 = require("node:crypto");
+var import_node_util7 = require("node:util");
 function stableJson(value) {
   return JSON.stringify(value, (_key, item) => {
     if (item !== null && typeof item === "object" && !Array.isArray(item)) {
@@ -36225,24 +36920,24 @@ function requireInput(input) {
     throw new Error("Selected governance requires between one and one hundred bindings");
   }
   const ids = /* @__PURE__ */ new Set();
-  for (const binding of input.selections) {
-    Uuid.parse(binding.candidateId);
-    Sha256Hash.parse(binding.snapshotDigest);
-    if (binding.minimumSensitivity !== void 0)
-      Sensitivity.parse(binding.minimumSensitivity);
-    if (ids.has(binding.candidateId))
+  for (const binding2 of input.selections) {
+    Uuid.parse(binding2.candidateId);
+    Sha256Hash.parse(binding2.snapshotDigest);
+    if (binding2.minimumSensitivity !== void 0)
+      Sensitivity.parse(binding2.minimumSensitivity);
+    if (ids.has(binding2.candidateId))
       throw new Error("Duplicate selected candidate binding");
-    ids.add(binding.candidateId);
+    ids.add(binding2.candidateId);
   }
 }
 function governSelectedCandidates(input, connection, options = {}) {
   requireInput(input);
-  const manifestDigest = (0, import_node_crypto8.createHash)("sha256").update(stableJson({
+  const manifestDigest = (0, import_node_crypto10.createHash)("sha256").update(stableJson({
     tenantId: input.tenantId,
     selections: input.selections,
     // Version the constrained manifest: older code accepted unknown binding
     // keys without applying them. Such a historical run cannot claim a floor.
-    ...input.selections.some((binding) => binding.minimumSensitivity !== void 0) ? { sensitivityConstraintVersion: 1 } : {}
+    ...input.selections.some((binding2) => binding2.minimumSensitivity !== void 0) ? { sensitivityConstraintVersion: 1 } : {}
   })).digest("hex");
   const candidateRepo = new CandidateRepository(connection);
   const memoryRepo = new MemoryRepository(connection);
@@ -36267,7 +36962,7 @@ function governSelectedCandidates(input, connection, options = {}) {
     if (!policyRepo.findByTenant(input.tenantId).some((policy) => policy.enabled)) {
       throw new Error("Selected governance requires an existing enabled tenant policy");
     }
-    const candidates = input.selections.map((binding) => validateSelection(binding, input, deps));
+    const candidates = input.selections.map((binding2) => validateSelection(binding2, input, deps));
     const config = {
       tenantId: input.tenantId,
       ...options.onDormantPolicy === void 0 ? {} : { onDormantPolicy: options.onDormantPolicy },
@@ -36279,13 +36974,13 @@ function governSelectedCandidates(input, connection, options = {}) {
     const hashes = new Set(memoryRepo.getContentHashesByTenant(input.tenantId));
     const outcomes = [];
     const receiptWitnesses = /* @__PURE__ */ new Map();
-    for (const binding of input.selections) {
-      const candidate = validateSelection(binding, input, deps);
-      if (binding.minimumSensitivity !== void 0) {
-        recordCandidateMinimumSensitivity(candidate, binding.minimumSensitivity, {
+    for (const binding2 of input.selections) {
+      const candidate = validateSelection(binding2, input, deps);
+      if (binding2.minimumSensitivity !== void 0) {
+        recordCandidateMinimumSensitivity(candidate, binding2.minimumSensitivity, {
           runId: input.runId,
           manifestDigest,
-          candidateSnapshotDigest: binding.snapshotDigest,
+          candidateSnapshotDigest: binding2.snapshotDigest,
           actor: input.actor,
           role: input.role,
           reason: input.reason
@@ -36301,7 +36996,7 @@ function governSelectedCandidates(input, connection, options = {}) {
         }
       }
     }
-    const auditEventId = (0, import_node_crypto8.randomUUID)();
+    const auditEventId = (0, import_node_crypto10.randomUUID)();
     const batchReceipt = AuditEvent.parse({
       id: auditEventId,
       action: "governed",
@@ -36325,29 +37020,29 @@ function governSelectedCandidates(input, connection, options = {}) {
     return { runId: input.runId, auditEventId, alreadySettled: false, outcomes };
   }).immediate();
 }
-function verifyReceiptWitnesses(events, auditRepo, tenantId) {
+function verifyReceiptWitnesses(events, auditRepo, tenantId2) {
   for (const expected of events.values()) {
-    const current = auditRepo.findByMemoryAndTenant(expected.memoryId, tenantId).find((event) => event.id === expected.id);
-    if (!(0, import_node_util5.isDeepStrictEqual)(current, expected)) {
+    const current = auditRepo.findByMemoryAndTenant(expected.memoryId, tenantId2).find((event) => event.id === expected.id);
+    if (!(0, import_node_util7.isDeepStrictEqual)(current, expected)) {
       throw new Error("Selected governance receipt changed or was not persisted");
     }
   }
 }
-function validateSelection(binding, input, deps) {
-  const candidate = deps.candidateRepo.findById(binding.candidateId);
-  if (candidate === null || candidate.tenantId !== input.tenantId || candidateSnapshotDigest(candidate) !== binding.snapshotDigest || candidate.status !== "inbox" || deps.memoryRepo.existsForCandidate(candidate.id, input.tenantId) || !isAudienceVisibleToRole(candidate.metadata.audience, input.role) || findActiveHold(candidate.id, input.tenantId, deps) !== null) {
+function validateSelection(binding2, input, deps) {
+  const candidate = deps.candidateRepo.findById(binding2.candidateId);
+  if (candidate === null || candidate.tenantId !== input.tenantId || candidateSnapshotDigest(candidate) !== binding2.snapshotDigest || candidate.status !== "inbox" || deps.memoryRepo.existsForCandidate(candidate.id, input.tenantId) || !isAudienceVisibleToRole(candidate.metadata.audience, input.role) || findActiveHold(candidate.id, input.tenantId, deps) !== null) {
     throw new Error("Selected candidate is missing, changed, held, admitted or outside authority");
   }
   return candidate;
 }
-function setSelectedStatus(candidateRepo, tenantId, candidate, status) {
-  if (candidateRepo.updateStatus(candidate.id, status, tenantId) !== 1) {
+function setSelectedStatus(candidateRepo, tenantId2, candidate, status) {
+  if (candidateRepo.updateStatus(candidate.id, status, tenantId2) !== 1) {
     throw new Error("Selected candidate status was not persisted");
   }
   verifySelectedRow(candidate, status, candidateRepo);
 }
 function verifySelectedRow(candidate, status, candidateRepo) {
-  if (!(0, import_node_util5.isDeepStrictEqual)(candidateRepo.findById(candidate.id), { ...candidate, status })) {
+  if (!(0, import_node_util7.isDeepStrictEqual)(candidateRepo.findById(candidate.id), { ...candidate, status })) {
     throw new Error("Selected candidate changed during settlement");
   }
 }
@@ -36358,13 +37053,13 @@ function expectedStatus(outcome) {
     return "inbox";
   return outcome;
 }
-function verifyPromotion(candidate, memoryId, deps, tenantId) {
+function verifyPromotion(candidate, memoryId, deps, tenantId2) {
   const memory = memoryId === void 0 ? null : deps.memoryRepo.findById(memoryId);
   const minimum = resolveCandidateMinimumSensitivity(candidate, deps.auditRepo);
   if (minimum !== void 0 && memory !== null && memory.sensitivity !== effectiveSensitivity(classifyContent(candidate.content).sensitivityLevel, minimum)) {
     throw new Error("Selected promotion lost its reviewed sensitivity floor");
   }
-  if (memory === null || memory.candidateId !== candidate.id || memory.tenantId !== tenantId || memory.lifecycle !== "active" || memory.content !== candidate.content || memory.contentHash !== computeContentHash(candidate.content) || memory.title !== candidate.title || memory.category !== candidate.category || memory.trustLevel !== candidate.trustLevel || memory.source !== candidate.source || !(0, import_node_util5.isDeepStrictEqual)(memory.author, candidate.author) || !(0, import_node_util5.isDeepStrictEqual)(memory.metadata, candidate.metadata) || !deps.auditRepo.findByMemoryAndTenant(memory.id, tenantId).some((event) => event.action === "promoted" && event.details["candidateId"] === candidate.id))
+  if (memory === null || memory.candidateId !== candidate.id || memory.tenantId !== tenantId2 || memory.lifecycle !== "active" || memory.content !== candidate.content || memory.contentHash !== computeContentHash(candidate.content) || memory.title !== candidate.title || memory.category !== candidate.category || memory.trustLevel !== candidate.trustLevel || memory.source !== candidate.source || !(0, import_node_util7.isDeepStrictEqual)(memory.author, candidate.author) || !(0, import_node_util7.isDeepStrictEqual)(memory.metadata, candidate.metadata) || !deps.auditRepo.findByMemoryAndTenant(memory.id, tenantId2).some((event) => event.action === "promoted" && event.details["candidateId"] === candidate.id))
     throw new Error("Selected promotion or its canonical receipt was not persisted");
 }
 function settleCandidate(candidate, deps, config, curator, hashes) {
@@ -36442,11 +37137,233 @@ function parseReceiptOutcomes(value, bindings) {
 // ../bobs-big-brain-registrar/apps/curator/dist/merge/merge-gate.js
 var MERGE_EPOCH_MS = Date.parse("2026-01-01T00:00:00.000Z");
 
+// ../bobs-big-brain-registrar/apps/curator/dist/merge/source-snapshot-schema.js
+var import_zod25 = __toESM(require_zod(), 1);
+var MAX_SOURCE_SNAPSHOT_BYTES = 8 * 1024 * 1024;
+var MAX_SOURCE_SNAPSHOT_ITEMS = 1e4;
+var sourceId = import_zod25.z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/);
+var tenantId = TenantId.refine((value) => value.trim() === value && value.length > 0);
+var sequence = import_zod25.z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+var SourceSnapshotOptions = import_zod25.z.object({
+  sourceId,
+  sourceTenantId: tenantId,
+  destinationTenantId: tenantId,
+  sequence,
+  issuedAt: IsoDatetime,
+  expiresAt: IsoDatetime
+}).strict();
+var SourceSnapshotItem = import_zod25.z.object({
+  memory: CuratedMemory,
+  minimumSensitivity: Sensitivity,
+  /** Digest of candidate-scoped source audit evidence; no raw audit details leave the source. */
+  constraintEvidenceDigest: Sha256Hash
+}).strict();
+var SourceSnapshotPayload = SourceSnapshotOptions.extend({
+  version: import_zod25.z.literal(1),
+  scope: import_zod25.z.literal("all-active-source-tenant-v1"),
+  constraintModel: import_zod25.z.literal("registrar-sensitivity-floor-v1"),
+  keyId: Sha256Hash,
+  auditHead: Sha256Hash.nullable(),
+  itemCount: import_zod25.z.number().int().min(0).max(MAX_SOURCE_SNAPSHOT_ITEMS),
+  inventoryDigest: Sha256Hash,
+  items: import_zod25.z.array(SourceSnapshotItem).max(MAX_SOURCE_SNAPSHOT_ITEMS)
+}).strict();
+var SignedSourceSnapshot = import_zod25.z.object({
+  payload: SourceSnapshotPayload,
+  digest: Sha256Hash,
+  signature: import_zod25.z.string().regex(/^[a-f0-9]{128}$/)
+}).strict();
+var TrustedSourceCheckpoint = import_zod25.z.object({
+  sourceId,
+  sourceTenantId: tenantId,
+  destinationTenantId: tenantId,
+  keyId: Sha256Hash,
+  publicKeyHex: import_zod25.z.string().regex(/^[a-f0-9]{88}$/),
+  sequence,
+  snapshotDigest: Sha256Hash,
+  validFrom: IsoDatetime,
+  validUntil: IsoDatetime,
+  revoked: import_zod25.z.boolean()
+}).strict();
+
+// ../bobs-big-brain-registrar/apps/curator/dist/merge/source-import-schema.js
+var import_zod26 = __toESM(require_zod(), 1);
+var MAX_IMPORT_SOURCES = 32;
+var SourceImportPlan = import_zod26.z.object({
+  version: import_zod26.z.literal(1),
+  tenantId: import_zod26.z.string().trim().min(1),
+  importDigest: Sha256Hash,
+  destinationDigest: Sha256Hash,
+  authorityDigest: Sha256Hash,
+  policyDigest: Sha256Hash,
+  sourceSnapshotDigests: import_zod26.z.array(Sha256Hash).min(1).max(MAX_IMPORT_SOURCES)
+}).strict();
+var SourceImportOutcome = import_zod26.z.object({
+  candidateId: Uuid,
+  memoryId: Uuid,
+  contentHash: Sha256Hash,
+  minimumSensitivity: Sensitivity,
+  sensitivity: Sensitivity,
+  status: import_zod26.z.enum(["promoted", "existing", "deduplicated", "rejected"]),
+  reason: import_zod26.z.string().optional()
+}).strict();
+
+// ../bobs-big-brain-registrar/apps/curator/dist/merge/source-import-state.js
+var import_zod27 = __toESM(require_zod(), 1);
+var ACCEPTED = "source-snapshot-accepted-v1";
+var SETTLED = "source-import-settled-v1";
+var Accepted = SourceSnapshotOptions.pick({
+  sourceId: true,
+  sourceTenantId: true,
+  destinationTenantId: true,
+  sequence: true
+}).extend({
+  kind: import_zod27.z.literal(ACCEPTED),
+  keyId: Sha256Hash,
+  snapshotDigest: Sha256Hash,
+  importDigest: Sha256Hash
+}).strict();
+var Settled = import_zod27.z.object({
+  kind: import_zod27.z.literal(SETTLED),
+  importDigest: Sha256Hash,
+  policyDigest: Sha256Hash,
+  sourceSnapshotDigests: import_zod27.z.array(Sha256Hash).min(1).max(32),
+  outcomes: import_zod27.z.array(SourceImportOutcome).max(1e4)
+}).strict();
+
+// ../bobs-big-brain-registrar/apps/curator/dist/recovery/filesystem-boundary.js
+var import_node_child_process2 = require("node:child_process");
+var import_node_fs3 = require("node:fs");
+var import_node_path3 = require("node:path");
+var import_node_util8 = require("node:util");
+function inspectRecoveryStore(databasePath) {
+  if (!(0, import_node_path3.isAbsolute)(databasePath) || (0, import_node_path3.normalize)(databasePath) !== databasePath || (0, import_node_fs3.realpathSync)(databasePath) !== databasePath) {
+    throw new Error("Recovery store path must be canonical and existing");
+  }
+  const basePath = (0, import_node_path3.dirname)(databasePath);
+  const base = (0, import_node_fs3.lstatSync)(basePath);
+  const database = (0, import_node_fs3.lstatSync)(databasePath);
+  if (!base.isDirectory() || !database.isFile() || database.nlink !== 1 || base.uid !== process.getuid?.() || database.uid !== process.getuid?.() || (base.mode & 63) !== 0 || (database.mode & 63) !== 0) {
+    throw new Error("Recovery store must be an owner-private directory and regular file");
+  }
+  return {
+    databasePath,
+    basePath,
+    baseDevice: base.dev,
+    baseInode: base.ino,
+    databaseDevice: database.dev,
+    databaseInode: database.ino
+  };
+}
+function requireRecoveryStore(witness) {
+  if (!(0, import_node_util8.isDeepStrictEqual)(inspectRecoveryStore(witness.databasePath), witness)) {
+    throw new Error("Reviewed physical recovery store changed");
+  }
+}
+function acquireRecoveryWriteLock(witness, timeoutMs = 8e3) {
+  if (process.platform !== "linux" || !Number.isInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > 3e4) {
+    throw new Error("Recovery lock requires Linux and a bounded timeout");
+  }
+  requireRecoveryStore(witness);
+  const path2 = (0, import_node_path3.join)(witness.basePath, ".write.lock");
+  const fd = (0, import_node_fs3.openSync)(path2, import_node_fs3.constants.O_RDWR | import_node_fs3.constants.O_CREAT | import_node_fs3.constants.O_NOFOLLOW, 384);
+  try {
+    const before = (0, import_node_fs3.fstatSync)(fd);
+    if (!before.isFile() || before.nlink !== 1 || before.uid !== process.getuid?.())
+      throw new Error("Unsafe recovery lock file");
+    const child = (0, import_node_child_process2.spawnSync)("/usr/bin/flock", ["--exclusive", "--timeout", String(timeoutMs / 1e3), "3"], { stdio: ["ignore", "pipe", "pipe", fd], timeout: timeoutMs + 2e3, maxBuffer: 4096 });
+    if (child.error !== void 0 || child.status !== 0)
+      throw new Error("Recovery brain write lock unavailable");
+    let released = false;
+    const verify2 = () => {
+      const after = (0, import_node_fs3.lstatSync)(path2);
+      if (released || after.dev !== before.dev || after.ino !== before.ino || (0, import_node_fs3.realpathSync)(path2) !== path2) {
+        throw new Error("Recovery lock path changed");
+      }
+      requireRecoveryStore(witness);
+    };
+    verify2();
+    return {
+      verify: verify2,
+      release: () => {
+        if (!released) {
+          released = true;
+          (0, import_node_fs3.closeSync)(fd);
+        }
+      }
+    };
+  } catch (error) {
+    (0, import_node_fs3.closeSync)(fd);
+    throw error;
+  }
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/recovery/private-files.js
+var import_node_fs4 = require("node:fs");
+var MAX_RECOVERY_FILE_BYTES = 64 * 1024 * 1024;
+function readPrivateRecoveryFile(path2, maximum = MAX_RECOVERY_FILE_BYTES) {
+  const fd = (0, import_node_fs4.openSync)(path2, import_node_fs4.constants.O_RDONLY | import_node_fs4.constants.O_NOFOLLOW | import_node_fs4.constants.O_NONBLOCK);
+  try {
+    const stat = (0, import_node_fs4.fstatSync)(fd);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid?.() || (stat.mode & 63) !== 0 || stat.size > maximum) {
+      throw new Error("Recovery input must be a bounded private owner file");
+    }
+    const buffer = Buffer.alloc(stat.size + 1);
+    let size = 0;
+    while (size < buffer.length) {
+      const read = (0, import_node_fs4.readSync)(fd, buffer, size, buffer.length - size, null);
+      if (read === 0)
+        break;
+      size += read;
+    }
+    if (size > maximum)
+      throw new Error("Recovery input grew beyond its bound");
+    const after = (0, import_node_fs4.fstatSync)(fd);
+    if (after.size !== size || after.mtimeMs !== stat.mtimeMs || after.ctimeMs !== stat.ctimeMs) {
+      throw new Error("Recovery input changed during read");
+    }
+    return buffer.subarray(0, size).toString("utf8");
+  } finally {
+    (0, import_node_fs4.closeSync)(fd);
+  }
+}
+
+// ../bobs-big-brain-registrar/apps/curator/dist/merge/snapshot-command-schema.js
+var import_zod28 = __toESM(require_zod(), 1);
+var path = import_zod28.z.string().min(1).max(4096);
+var integer = import_zod28.z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+var SnapshotStoreWitness = import_zod28.z.object({
+  databasePath: path,
+  basePath: path,
+  baseDevice: integer,
+  baseInode: integer,
+  databaseDevice: integer,
+  databaseInode: integer
+}).strict();
+var SnapshotExportRequest = import_zod28.z.object({
+  storePath: path,
+  options: SourceSnapshotOptions
+}).strict();
+var SnapshotPreviewRequest = import_zod28.z.object({
+  storePath: path,
+  tenantId: import_zod28.z.string().min(1).max(256).refine((value) => value.trim() === value),
+  artifactPaths: import_zod28.z.array(path).min(1).max(MAX_IMPORT_SOURCES)
+}).strict();
+var SnapshotImportEnvelope = import_zod28.z.object({
+  kind: import_zod28.z.literal("reviewed-source-import-v1"),
+  store: SnapshotStoreWitness,
+  artifactPaths: import_zod28.z.array(path).min(1).max(MAX_IMPORT_SOURCES),
+  checkpointPath: path,
+  plan: SourceImportPlan,
+  outcomes: import_zod28.z.array(SourceImportOutcome).max(1e4),
+  digest: Sha256Hash
+}).strict();
+
 // ../bobs-big-brain-registrar/apps/curator/dist/hold/resolve-hold.js
 var RESOLVER_ROLES = Object.freeze(["admin", "owner"]);
 
 // ../bobs-big-brain-registrar/apps/curator/dist/intake/candidate-intake.js
-var import_node_util6 = require("node:util");
+var import_node_util9 = require("node:util");
 var CandidateIntakeError = class extends Error {
   kind;
   code;
@@ -36469,20 +37386,23 @@ function jsonValue(value) {
 function applyIntakeOverrides(candidate, ctx) {
   const author = ctx.actor !== void 0 && ctx.actor.length > 0 ? { type: "human", id: ctx.actor } : candidate.author;
   const trustLevel = ctx.role === "member" ? "untrusted" : candidate.trustLevel;
-  const tenantId = ctx.tenants !== void 0 && ctx.tenants.length === 1 ? ctx.tenants[0] : candidate.tenantId;
+  const tenantId2 = ctx.tenants !== void 0 && ctx.tenants.length === 1 ? ctx.tenants[0] : candidate.tenantId;
   const prePolicyFlags = { potentialSecret: false, lowConfidence: false, duplicateSuspect: false };
   const metadata = ctx.role !== void 0 ? { ...candidate.metadata, proposedByRole: ctx.role } : candidate.metadata;
   return MemoryCandidate.parse({
     ...candidate,
     author,
     trustLevel,
-    tenantId,
+    tenantId: tenantId2,
     prePolicyFlags,
     metadata
   });
 }
 var DEFAULT_ALLOWED_ORIGIN_CHANNELS = ["team-mcp", "local-mcp"];
 function prepareIntakeCandidate(data, ctx = {}, allowedChannels = DEFAULT_ALLOWED_ORIGIN_CHANNELS) {
+  if (hasUnsupportedSourceEvidence(data)) {
+    throw disallowedIntake("This intake accepts candidates only. Use the versioned source-governance endpoint after intake; evidence fields cannot be discarded.", "source_evidence_unsupported");
+  }
   const parsed = MemoryCandidate.safeParse(data);
   if (!parsed.success) {
     throw invalidIntake(`Invalid candidate: ${parsed.error.message}`);
@@ -36576,11 +37496,11 @@ var CandidateIntake = class {
     if (this.auditRepo !== void 0) {
       const stored = this.repo.findById(candidate.id);
       const hash = this.repo.connection.prepare("SELECT content_hash FROM candidates WHERE id = ?").get(candidate.id);
-      if (!(0, import_node_util6.isDeepStrictEqual)(jsonValue(stored), jsonValue(candidate)) || hash?.content_hash !== contentHash) {
+      if (!(0, import_node_util9.isDeepStrictEqual)(jsonValue(stored), jsonValue(candidate)) || hash?.content_hash !== contentHash) {
         throw new Error("Candidate intake did not retain the canonical candidate");
       }
       const actual = this.auditRepo.findByMemoryAndTenant(candidate.id, candidate.tenantId).find((event) => event.id === receipt?.id);
-      if (receipt === void 0 || !(0, import_node_util6.isDeepStrictEqual)(actual, receipt)) {
+      if (receipt === void 0 || !(0, import_node_util9.isDeepStrictEqual)(actual, receipt)) {
         throw new Error("Candidate intake did not retain its canonical proposal receipt");
       }
     }
@@ -36623,8 +37543,8 @@ function intakeCandidate(data, connection, ctx = {}, allowedChannels = DEFAULT_A
 }
 
 // ../bobs-big-brain-registrar/apps/curator/dist/recovery/source-archive.js
-var import_node_crypto9 = require("node:crypto");
-var import_node_util7 = require("node:util");
+var import_node_crypto11 = require("node:crypto");
+var import_node_util10 = require("node:util");
 function snapshotDigest(value) {
   return computeContentHash(JSON.stringify(value, (_key, item) => {
     if (item !== null && typeof item === "object" && !Array.isArray(item)) {
@@ -36647,20 +37567,20 @@ function requireInput2(input) {
   if (input.actor.type !== "human" || input.actor.id.trim() === "" || input.role !== "admin" && input.role !== "owner" || typeof input.reason !== "string" || input.reason.trim() === "" || input.sourceTenantId === input.targetTenantId || input.source.id === input.target.id) {
     throw new Error("Recovery archival requires distinct tenants and declared human admin/owner authority and reason");
   }
-  for (const binding of [
+  for (const binding2 of [
     input.source,
     input.target,
     input.candidate,
     input.promotionReceipt,
     input.settlementReceipt
   ]) {
-    Uuid.parse(binding.id);
-    Sha256Hash.parse(binding.snapshotDigest);
+    Uuid.parse(binding2.id);
+    Sha256Hash.parse(binding2.snapshotDigest);
   }
 }
-function requireReceipt(binding, memoryId, tenantId, audit) {
-  const event = audit.findByMemoryAndTenant(memoryId, tenantId).find((item) => item.id === binding.id);
-  if (event === void 0 || auditEventSnapshotDigest(event) !== binding.snapshotDigest) {
+function requireReceipt(binding2, memoryId, tenantId2, audit) {
+  const event = audit.findByMemoryAndTenant(memoryId, tenantId2).find((item) => item.id === binding2.id);
+  if (event === void 0 || auditEventSnapshotDigest(event) !== binding2.snapshotDigest) {
     throw new Error("Recovery target receipt is missing or changed");
   }
   return event;
@@ -36678,17 +37598,17 @@ function sameRecoveredPayload(source, target) {
   const { proposedByRole: _targetRole, ...targetMetadata } = target.metadata;
   const trust = { untrusted: 0, low: 1, medium: 2, high: 3 };
   const sensitivity = { public: 0, internal: 1, confidential: 2, restricted: 3 };
-  return source.content === target.content && source.title === target.title && source.category === target.category && source.contentHash === computeContentHash(source.content) && target.contentHash === source.contentHash && trust[target.trustLevel] <= trust[source.trustLevel] && sensitivity[target.sensitivity] >= sensitivity[source.sensitivity] && (0, import_node_util7.isDeepStrictEqual)(sourceMetadata, targetMetadata);
+  return source.content === target.content && source.title === target.title && source.category === target.category && source.contentHash === computeContentHash(source.content) && target.contentHash === source.contentHash && trust[target.trustLevel] <= trust[source.trustLevel] && sensitivity[target.sensitivity] >= sensitivity[source.sensitivity] && (0, import_node_util10.isDeepStrictEqual)(sourceMetadata, targetMetadata);
 }
 function verifyTarget(input, memories, candidates, audit) {
   const target = memories.findById(input.target.id);
   const candidate = candidates.findById(input.candidate.id);
-  if (target === null || candidate === null || target.tenantId !== input.targetTenantId || candidate.tenantId !== input.targetTenantId || target.lifecycle !== "active" || candidate.status !== "promoted" || target.candidateId !== candidate.id || memorySnapshotDigest(target) !== input.target.snapshotDigest || candidateSnapshotDigest(candidate) !== input.candidate.snapshotDigest || !isAudienceVisibleToRole(target.metadata.audience, input.role) || target.content !== candidate.content || target.contentHash !== computeContentHash(candidate.content) || target.title !== candidate.title || target.category !== candidate.category || target.source !== candidate.source || target.trustLevel !== candidate.trustLevel || !(0, import_node_util7.isDeepStrictEqual)(target.author, candidate.author) || !(0, import_node_util7.isDeepStrictEqual)(target.metadata, candidate.metadata)) {
+  if (target === null || candidate === null || target.tenantId !== input.targetTenantId || candidate.tenantId !== input.targetTenantId || target.lifecycle !== "active" || candidate.status !== "promoted" || target.candidateId !== candidate.id || memorySnapshotDigest(target) !== input.target.snapshotDigest || candidateSnapshotDigest(candidate) !== input.candidate.snapshotDigest || !isAudienceVisibleToRole(target.metadata.audience, input.role) || target.content !== candidate.content || target.contentHash !== computeContentHash(candidate.content) || target.title !== candidate.title || target.category !== candidate.category || target.source !== candidate.source || target.trustLevel !== candidate.trustLevel || !(0, import_node_util10.isDeepStrictEqual)(target.author, candidate.author) || !(0, import_node_util10.isDeepStrictEqual)(target.metadata, candidate.metadata)) {
     throw new Error("Recovery target is not the current reviewed admitted candidate");
   }
   const promotion = requireReceipt(input.promotionReceipt, target.id, input.targetTenantId, audit);
   const settlement = requireReceipt(input.settlementReceipt, input.runId, input.targetTenantId, audit);
-  if (promotion.id !== deriveAuditEventId(target.id, "promoted") || promotion.action !== "promoted" || promotion.details["candidateId"] !== candidate.id || promotion.timestamp !== target.promotedAt || !(0, import_node_util7.isDeepStrictEqual)(promotion.actor, target.promotedBy) || settlement.action !== "governed" || settlement.details["kind"] !== "selected-govern-v1" || !selectedPromotion(settlement.details["outcomes"], candidate.id, target.id)) {
+  if (promotion.id !== deriveAuditEventId(target.id, "promoted") || promotion.action !== "promoted" || promotion.details["candidateId"] !== candidate.id || promotion.timestamp !== target.promotedAt || !(0, import_node_util10.isDeepStrictEqual)(promotion.actor, target.promotedBy) || settlement.action !== "governed" || settlement.details["kind"] !== "selected-govern-v1" || !selectedPromotion(settlement.details["outcomes"], candidate.id, target.id)) {
     throw new Error("Recovery target lacks canonical promotion and selected-run evidence");
   }
   return { target, candidate, promotion, settlement };
@@ -36723,7 +37643,7 @@ function archiveRecoveredSource(input, connection) {
     const at = (/* @__PURE__ */ new Date()).toISOString();
     const archived = CuratedMemory.parse({ ...source, lifecycle: "archived", updatedAt: at });
     const receipt = AuditEvent.parse({
-      id: (0, import_node_crypto9.randomUUID)(),
+      id: (0, import_node_crypto11.randomUUID)(),
       action: "archived",
       memoryId: source.id,
       tenantId: input.sourceTenantId,
@@ -36748,7 +37668,7 @@ function archiveRecoveredSource(input, connection) {
       throw new Error("Recovery source archival was not persisted");
     audit.insert(receipt);
     const after = verifyTarget(input, memories, candidates, audit);
-    if (!(0, import_node_util7.isDeepStrictEqual)(before, after) || !(0, import_node_util7.isDeepStrictEqual)(memories.findById(source.id), archived) || !(0, import_node_util7.isDeepStrictEqual)(audit.findByMemoryAndTenant(source.id, input.sourceTenantId).find((event) => event.id === receipt.id), receipt)) {
+    if (!(0, import_node_util10.isDeepStrictEqual)(before, after) || !(0, import_node_util10.isDeepStrictEqual)(memories.findById(source.id), archived) || !(0, import_node_util10.isDeepStrictEqual)(audit.findByMemoryAndTenant(source.id, input.sourceTenantId).find((event) => event.id === receipt.id), receipt)) {
       throw new Error("Recovery archival state or receipt changed during settlement");
     }
     return {
@@ -36761,9 +37681,9 @@ function archiveRecoveredSource(input, connection) {
 }
 
 // ../bobs-big-brain-registrar/apps/curator/dist/recovery/recovery-plan.js
-var import_node_path3 = require("node:path");
-var import_node_util8 = require("node:util");
-function digest(value) {
+var import_node_path4 = require("node:path");
+var import_node_util11 = require("node:util");
+function digest2(value) {
   return computeContentHash(JSON.stringify(value, (_key, item) => {
     if (item !== null && typeof item === "object" && !Array.isArray(item)) {
       return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
@@ -36772,7 +37692,7 @@ function digest(value) {
   }));
 }
 function importRulesDigest() {
-  return digest(DEFAULT_BRAINIGNORE_RULESET.patterns.map(({ regex, ...pattern }) => ({
+  return digest2(DEFAULT_BRAINIGNORE_RULESET.patterns.map(({ regex, ...pattern }) => ({
     ...pattern,
     regexSource: regex.source,
     regexFlags: regex.flags
@@ -36787,7 +37707,7 @@ function requireAuthority(input) {
   if (input.actor.type !== "human" || input.actor.id.trim() === "" || !["admin", "owner"].includes(input.role) || typeof input.reason !== "string" || input.reason.trim() === "" || input.sourceTenantId === input.targetTenantId) {
     throw new Error("Recovery plan requires distinct tenants and declared human admin/owner authority and reason");
   }
-  if (typeof input.storeLocator !== "string" || input.storeLocator !== ":memory:" && (!(0, import_node_path3.isAbsolute)(input.storeLocator) || (0, import_node_path3.normalize)(input.storeLocator) !== input.storeLocator)) {
+  if (typeof input.storeLocator !== "string" || input.storeLocator !== ":memory:" && (!(0, import_node_path4.isAbsolute)(input.storeLocator) || (0, import_node_path4.normalize)(input.storeLocator) !== input.storeLocator)) {
     throw new Error("Recovery plan requires an explicit normalized absolute store locator");
   }
 }
@@ -36796,16 +37716,16 @@ function requireBindings(selections, exclusions) {
     throw new Error("Recovery plan requires one to one hundred selections and at most one hundred exclusions");
   }
   const ids = /* @__PURE__ */ new Set();
-  for (const binding of [...selections, ...exclusions]) {
-    Uuid.parse(binding.id);
-    Sha256Hash.parse(binding.snapshotDigest);
-    if (ids.has(binding.id))
+  for (const binding2 of [...selections, ...exclusions]) {
+    Uuid.parse(binding2.id);
+    Sha256Hash.parse(binding2.snapshotDigest);
+    if (ids.has(binding2.id))
       throw new Error("Duplicate or overlapping recovery binding");
-    ids.add(binding.id);
+    ids.add(binding2.id);
   }
 }
-function requireSource(source, binding, input) {
-  if (source.id !== binding.id || source.tenantId !== input.sourceTenantId || source.lifecycle !== "active" || source.contentHash !== computeContentHash(source.content) || memorySnapshotDigest(source) !== binding.snapshotDigest || !isAudienceVisibleToRole(source.metadata.audience, input.role)) {
+function requireSource(source, binding2, input) {
+  if (source.id !== binding2.id || source.tenantId !== input.sourceTenantId || source.lifecycle !== "active" || source.contentHash !== computeContentHash(source.content) || memorySnapshotDigest(source) !== binding2.snapshotDigest || !isAudienceVisibleToRole(source.metadata.audience, input.role)) {
     throw new Error("Recovery source or exclusion is foreign, nonactive, inaccessible or changed");
   }
 }
@@ -36813,14 +37733,14 @@ function proposalFor(source, input, allowedChannels, origin) {
   const levels = ["untrusted", "low", "medium", "high"];
   const ceiling = source.source === "bulk_import" ? 1 : 2;
   const trustLevel = levels[Math.min(levels.indexOf(source.trustLevel), ceiling)];
-  const id = deriveCandidateId(`recovery-${input.runId}`, JSON.stringify({
+  const id2 = deriveCandidateId(`recovery-${input.runId}`, JSON.stringify({
     sourceId: source.id,
     sourceTenantId: input.sourceTenantId,
     targetTenantId: input.targetTenantId
   }), source.contentHash);
   return prepareIntakeCandidate({
     schemaVersion: "1",
-    id,
+    id: id2,
     status: "inbox",
     source: source.source,
     content: source.content,
@@ -36836,7 +37756,7 @@ function proposalFor(source, input, allowedChannels, origin) {
   }, { actor: input.actor.id, role: "admin", tenants: [input.targetTenantId] }, allowedChannels);
 }
 function record(value, keys) {
-  if (value === null || typeof value !== "object" || Array.isArray(value) || !(0, import_node_util8.isDeepStrictEqual)(Object.keys(value).sort(), [...keys].sort())) {
+  if (value === null || typeof value !== "object" || Array.isArray(value) || !(0, import_node_util11.isDeepStrictEqual)(Object.keys(value).sort(), [...keys].sort())) {
     throw new Error("Invalid recovery plan object fields");
   }
   return value;
@@ -36863,16 +37783,16 @@ function validateRecoveryPlan(data, expectedDigest) {
     "digest"
   ]);
   const { digest: suppliedDigest, ...payload } = raw;
-  if (suppliedDigest !== expectedDigest || digest(payload) !== expectedDigest || raw["schemaVersion"] !== 1) {
+  if (suppliedDigest !== expectedDigest || digest2(payload) !== expectedDigest || raw["schemaVersion"] !== 1) {
     throw new Error("Recovery plan differs from externally reviewed digest or version");
   }
   const plan = JSON.parse(JSON.stringify(raw));
   requireAuthority(plan);
   if (!Array.isArray(plan.entries) || !Array.isArray(plan.policies) || !Array.isArray(plan.allowedOriginChannels) || plan.allowedOriginChannels.some((item) => typeof item !== "string" || item.trim() === "") || !["fresh", "unattested"].includes(plan.originMode))
     throw new Error("Invalid recovery plan arrays or origin mode");
-  plan.exclusions = plan.exclusions.map((binding) => {
-    record(binding, ["id", "snapshotDigest"]);
-    return { id: Uuid.parse(binding.id), snapshotDigest: Sha256Hash.parse(binding.snapshotDigest) };
+  plan.exclusions = plan.exclusions.map((binding2) => {
+    record(binding2, ["id", "snapshotDigest"]);
+    return { id: Uuid.parse(binding2.id), snapshotDigest: Sha256Hash.parse(binding2.snapshotDigest) };
   });
   const bindings = [];
   const hashes = /* @__PURE__ */ new Set();
@@ -36886,11 +37806,11 @@ function validateRecoveryPlan(data, expectedDigest) {
     ]);
     const source = CuratedMemory.parse(entry.source);
     const proposal = MemoryCandidate.parse(entry.proposal);
-    const binding = { id: source.id, snapshotDigest: Sha256Hash.parse(entry.sourceSnapshotDigest) };
-    requireSource(source, binding, plan);
-    bindings.push(binding);
+    const binding2 = { id: source.id, snapshotDigest: Sha256Hash.parse(entry.sourceSnapshotDigest) };
+    requireSource(source, binding2, plan);
+    bindings.push(binding2);
     const origin = proposal.origin;
-    if (plan.originMode === "fresh" !== (origin !== void 0) || origin !== void 0 && origin.mintedAt !== plan.createdAt || entry.minimumSensitivity !== source.sensitivity || hashes.has(source.contentHash) || candidateSnapshotDigest(proposal) !== Sha256Hash.parse(entry.candidateSnapshotDigest) || !(0, import_node_util8.isDeepStrictEqual)(proposal, proposalFor(source, plan, plan.allowedOriginChannels, origin))) {
+    if (plan.originMode === "fresh" !== (origin !== void 0) || origin !== void 0 && origin.mintedAt !== plan.createdAt || entry.minimumSensitivity !== source.sensitivity || hashes.has(source.contentHash) || candidateSnapshotDigest(proposal) !== Sha256Hash.parse(entry.candidateSnapshotDigest) || !(0, import_node_util11.isDeepStrictEqual)(proposal, proposalFor(source, plan, plan.allowedOriginChannels, origin))) {
       throw new Error("Recovery proposal does not match reviewed source, authority, origin or sensitivity");
     }
     hashes.add(source.contentHash);
@@ -36898,15 +37818,15 @@ function validateRecoveryPlan(data, expectedDigest) {
   });
   requireBindings(bindings, plan.exclusions);
   plan.policies = plan.policies.map((policy) => GovernancePolicy.parse(policy));
-  if (!plan.policies.some((policy) => policy.enabled) || plan.policies.some((policy) => policy.tenantId !== plan.targetTenantId) || plan.policySnapshotDigest !== digest(plan.policies) || plan.defaultImportRulesDigest !== importRulesDigest())
+  if (!plan.policies.some((policy) => policy.enabled) || plan.policies.some((policy) => policy.tenantId !== plan.targetTenantId) || plan.policySnapshotDigest !== digest2(plan.policies) || plan.defaultImportRulesDigest !== importRulesDigest())
     throw new Error("Recovery policy or default import rules snapshot differs");
-  if (!(0, import_node_util8.isDeepStrictEqual)(plan, raw))
+  if (!(0, import_node_util11.isDeepStrictEqual)(plan, raw))
     throw new Error("Recovery plan is not schema-normalized");
   return plan;
 }
 
 // ../bobs-big-brain-registrar/apps/curator/dist/recovery/recovery-application.js
-var import_node_util9 = require("node:util");
+var import_node_util12 = require("node:util");
 var KIND2 = "memory-recovery-apply-v1";
 function json(value) {
   return JSON.parse(JSON.stringify(value));
@@ -36927,19 +37847,19 @@ function storeMatches(plan, connection) {
   return (databases.find((row) => row.name === "main")?.file || ":memory:") === plan.storeLocator;
 }
 function policyMatches(plan, repos) {
-  return (0, import_node_util9.isDeepStrictEqual)(json(repos.policies.findByTenant(plan.targetTenantId)), plan.policies);
+  return (0, import_node_util12.isDeepStrictEqual)(json(repos.policies.findByTenant(plan.targetTenantId)), plan.policies);
 }
 function exclusionProblems(plan, repos) {
-  return plan.exclusions.flatMap((binding) => {
-    const memory = repos.memories.findById(binding.id);
-    return memory !== null && memory.tenantId === plan.sourceTenantId && memory.lifecycle === "active" && memorySnapshotDigest(memory) === binding.snapshotDigest ? [] : [`excluded_source_changed:${binding.id}`];
+  return plan.exclusions.flatMap((binding2) => {
+    const memory = repos.memories.findById(binding2.id);
+    return memory !== null && memory.tenantId === plan.sourceTenantId && memory.lifecycle === "active" && memorySnapshotDigest(memory) === binding2.snapshotDigest ? [] : [`excluded_source_changed:${binding2.id}`];
   });
 }
 function previousReceipt(plan, repos) {
   return repos.audit.findByMemoryAndTenant(plan.runId, plan.targetTenantId).find((event) => event.id === applyId(plan));
 }
-function requireEvent(id, memoryId, tenantId, repos) {
-  const event = repos.audit.findByMemoryAndTenant(memoryId, tenantId).find((row) => row.id === id);
+function requireEvent(id2, memoryId, tenantId2, repos) {
+  const event = repos.audit.findByMemoryAndTenant(memoryId, tenantId2).find((row) => row.id === id2);
   if (event === void 0)
     throw new Error("Recovery canonical receipt is missing");
   return event;
@@ -36971,7 +37891,7 @@ function parseEntry(value, expected) {
 }
 function parseSettlement(event, plan) {
   const details = event.details;
-  if (event.action !== "governed" || details["kind"] !== KIND2 || details["planDigest"] !== plan.digest || !(0, import_node_util9.isDeepStrictEqual)(event.actor, plan.actor) || event.reason !== plan.reason || !Array.isArray(details["entries"]) || details["entries"].length !== plan.entries.length || !Array.isArray(details["witnesses"]))
+  if (event.action !== "governed" || details["kind"] !== KIND2 || details["planDigest"] !== plan.digest || !(0, import_node_util12.isDeepStrictEqual)(event.actor, plan.actor) || event.reason !== plan.reason || !Array.isArray(details["entries"]) || details["entries"].length !== plan.entries.length || !Array.isArray(details["witnesses"]))
     throw new Error("Recovery run has a different or malformed apply receipt");
   const entries = details["entries"].map((value, index) => parseEntry(value, plan.entries[index]));
   const witnesses = details["witnesses"].map((value) => {
@@ -36990,7 +37910,7 @@ function parseSettlement(event, plan) {
     const required = [deriveAuditEventId(entry.candidateId, "proposed")];
     if (entry.memoryId !== void 0)
       required.push(deriveAuditEventId(entry.memoryId, "promoted"), entry.archiveEventId);
-    if (required.some((id) => !witnesses.some((item) => item.id === id))) {
+    if (required.some((id2) => !witnesses.some((item) => item.id === id2))) {
       throw new Error("Recovery settlement omits required canonical receipts");
     }
   }
@@ -37145,13 +38065,13 @@ function archiveOutcome(outcome, entry, plan, settlementId, expectedTargetDigest
   };
 }
 function collectWitnesses(plan, entries, repos, witnesses) {
-  const scopes = [{ id: plan.runId, tenant: plan.targetTenantId }];
+  const scopes2 = [{ id: plan.runId, tenant: plan.targetTenantId }];
   for (const entry of entries) {
-    scopes.push({ id: entry.sourceId, tenant: plan.sourceTenantId }, { id: entry.candidateId, tenant: plan.targetTenantId });
+    scopes2.push({ id: entry.sourceId, tenant: plan.sourceTenantId }, { id: entry.candidateId, tenant: plan.targetTenantId });
     if (entry.memoryId !== void 0)
-      scopes.push({ id: entry.memoryId, tenant: plan.targetTenantId });
+      scopes2.push({ id: entry.memoryId, tenant: plan.targetTenantId });
   }
-  for (const scope of scopes) {
+  for (const scope of scopes2) {
     for (const event of repos.audit.findByMemoryAndTenant(scope.id, scope.tenant)) {
       const witness = {
         id: event.id,
@@ -37160,7 +38080,7 @@ function collectWitnesses(plan, entries, repos, witnesses) {
         snapshotDigest: auditEventSnapshotDigest(event)
       };
       const previous = witnesses.get(event.id);
-      if (previous !== void 0 && !(0, import_node_util9.isDeepStrictEqual)(previous, witness)) {
+      if (previous !== void 0 && !(0, import_node_util12.isDeepStrictEqual)(previous, witness)) {
         throw new Error("Recovery earlier-stage receipt changed");
       }
       witnesses.set(event.id, witness);
@@ -37170,7 +38090,7 @@ function collectWitnesses(plan, entries, repos, witnesses) {
 function applyRecoveryPlan(data, expectedDigest, connection, options = {}) {
   const plan = validateRecoveryPlan(data, expectedDigest);
   const channels = options.allowedOriginChannels ?? DEFAULT_ALLOWED_ORIGIN_CHANNELS;
-  if (!(0, import_node_util9.isDeepStrictEqual)([...channels], plan.allowedOriginChannels))
+  if (!(0, import_node_util12.isDeepStrictEqual)([...channels], plan.allowedOriginChannels))
     throw new Error("Recovery intake channel configuration changed");
   return connection.transaction(() => {
     const repos = repositories(connection);
@@ -37188,11 +38108,11 @@ function applyRecoveryPlan(data, expectedDigest, connection, options = {}) {
     }
     requireFreshSources(plan, repos);
     const witnesses = /* @__PURE__ */ new Map();
-    const scopes = plan.entries.map((entry) => ({
+    const scopes2 = plan.entries.map((entry) => ({
       sourceId: entry.source.id,
       candidateId: entry.proposal.id
     }));
-    collectWitnesses(plan, scopes, repos, witnesses);
+    collectWitnesses(plan, scopes2, repos, witnesses);
     capture(plan, connection, repos, channels, witnesses);
     const settlement = governSelectedCandidates({
       runId: plan.runId,
@@ -37214,7 +38134,7 @@ function applyRecoveryPlan(data, expectedDigest, connection, options = {}) {
     if (settlement.alreadySettled)
       throw new Error("Recovery cannot adopt a historical selected run");
     const settledScopes = settlement.outcomes.map((outcome, index) => ({
-      ...scopes[index],
+      ...scopes2[index],
       ...outcome.memoryId === void 0 ? {} : { memoryId: outcome.memoryId }
     }));
     collectWitnesses(plan, settledScopes, repos, witnesses);
@@ -37248,7 +38168,7 @@ function applyRecoveryPlan(data, expectedDigest, connection, options = {}) {
     });
     repos.audit.insert(event);
     const stored = requireEvent(event.id, plan.runId, plan.targetTenantId, repos);
-    if (!(0, import_node_util9.isDeepStrictEqual)(stored, event))
+    if (!(0, import_node_util12.isDeepStrictEqual)(stored, event))
       throw new Error("Recovery apply receipt was not retained");
     const status = statusWithin(plan, connection, repos);
     if (status.state === "drifted")
@@ -37258,107 +38178,8 @@ function applyRecoveryPlan(data, expectedDigest, connection, options = {}) {
 }
 
 // ../bobs-big-brain-registrar/apps/curator/dist/recovery/command.js
-var import_node_util11 = require("node:util");
-
-// ../bobs-big-brain-registrar/apps/curator/dist/recovery/filesystem-boundary.js
-var import_node_child_process2 = require("node:child_process");
-var import_node_fs3 = require("node:fs");
-var import_node_path4 = require("node:path");
-var import_node_util10 = require("node:util");
-function inspectRecoveryStore(databasePath) {
-  if (!(0, import_node_path4.isAbsolute)(databasePath) || (0, import_node_path4.normalize)(databasePath) !== databasePath || (0, import_node_fs3.realpathSync)(databasePath) !== databasePath) {
-    throw new Error("Recovery store path must be canonical and existing");
-  }
-  const basePath = (0, import_node_path4.dirname)(databasePath);
-  const base = (0, import_node_fs3.lstatSync)(basePath);
-  const database = (0, import_node_fs3.lstatSync)(databasePath);
-  if (!base.isDirectory() || !database.isFile() || database.nlink !== 1 || base.uid !== process.getuid?.() || database.uid !== process.getuid?.() || (base.mode & 63) !== 0 || (database.mode & 63) !== 0) {
-    throw new Error("Recovery store must be an owner-private directory and regular file");
-  }
-  return {
-    databasePath,
-    basePath,
-    baseDevice: base.dev,
-    baseInode: base.ino,
-    databaseDevice: database.dev,
-    databaseInode: database.ino
-  };
-}
-function requireRecoveryStore(witness) {
-  if (!(0, import_node_util10.isDeepStrictEqual)(inspectRecoveryStore(witness.databasePath), witness)) {
-    throw new Error("Reviewed physical recovery store changed");
-  }
-}
-function acquireRecoveryWriteLock(witness, timeoutMs = 8e3) {
-  if (process.platform !== "linux" || !Number.isInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > 3e4) {
-    throw new Error("Recovery lock requires Linux and a bounded timeout");
-  }
-  requireRecoveryStore(witness);
-  const path = (0, import_node_path4.join)(witness.basePath, ".write.lock");
-  const fd = (0, import_node_fs3.openSync)(path, import_node_fs3.constants.O_RDWR | import_node_fs3.constants.O_CREAT | import_node_fs3.constants.O_NOFOLLOW, 384);
-  try {
-    const before = (0, import_node_fs3.fstatSync)(fd);
-    if (!before.isFile() || before.nlink !== 1 || before.uid !== process.getuid?.())
-      throw new Error("Unsafe recovery lock file");
-    const child = (0, import_node_child_process2.spawnSync)("/usr/bin/flock", ["--exclusive", "--timeout", String(timeoutMs / 1e3), "3"], { stdio: ["ignore", "pipe", "pipe", fd], timeout: timeoutMs + 2e3, maxBuffer: 4096 });
-    if (child.error !== void 0 || child.status !== 0)
-      throw new Error("Recovery brain write lock unavailable");
-    let released = false;
-    const verify = () => {
-      const after = (0, import_node_fs3.lstatSync)(path);
-      if (released || after.dev !== before.dev || after.ino !== before.ino || (0, import_node_fs3.realpathSync)(path) !== path) {
-        throw new Error("Recovery lock path changed");
-      }
-      requireRecoveryStore(witness);
-    };
-    verify();
-    return {
-      verify,
-      release: () => {
-        if (!released) {
-          released = true;
-          (0, import_node_fs3.closeSync)(fd);
-        }
-      }
-    };
-  } catch (error) {
-    (0, import_node_fs3.closeSync)(fd);
-    throw error;
-  }
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/recovery/private-files.js
-var import_node_fs4 = require("node:fs");
-var MAX_RECOVERY_FILE_BYTES = 64 * 1024 * 1024;
-function readPrivateRecoveryFile(path, maximum = MAX_RECOVERY_FILE_BYTES) {
-  const fd = (0, import_node_fs4.openSync)(path, import_node_fs4.constants.O_RDONLY | import_node_fs4.constants.O_NOFOLLOW | import_node_fs4.constants.O_NONBLOCK);
-  try {
-    const stat = (0, import_node_fs4.fstatSync)(fd);
-    if (!stat.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid?.() || (stat.mode & 63) !== 0 || stat.size > maximum) {
-      throw new Error("Recovery input must be a bounded private owner file");
-    }
-    const buffer = Buffer.alloc(stat.size + 1);
-    let size = 0;
-    while (size < buffer.length) {
-      const read = (0, import_node_fs4.readSync)(fd, buffer, size, buffer.length - size, null);
-      if (read === 0)
-        break;
-      size += read;
-    }
-    if (size > maximum)
-      throw new Error("Recovery input grew beyond its bound");
-    const after = (0, import_node_fs4.fstatSync)(fd);
-    if (after.size !== size || after.mtimeMs !== stat.mtimeMs || after.ctimeMs !== stat.ctimeMs) {
-      throw new Error("Recovery input changed during read");
-    }
-    return buffer.subarray(0, size).toString("utf8");
-  } finally {
-    (0, import_node_fs4.closeSync)(fd);
-  }
-}
-
-// ../bobs-big-brain-registrar/apps/curator/dist/recovery/command.js
-function digest2(value) {
+var import_node_util13 = require("node:util");
+function digest3(value) {
   return computeContentHash(JSON.stringify(value, (_key, item) => {
     if (item !== null && typeof item === "object" && !Array.isArray(item)) {
       return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
@@ -37367,19 +38188,19 @@ function digest2(value) {
   }));
 }
 function object(value, keys) {
-  if (value === null || typeof value !== "object" || Array.isArray(value) || !(0, import_node_util11.isDeepStrictEqual)(Object.keys(value).sort(), [...keys].sort()))
+  if (value === null || typeof value !== "object" || Array.isArray(value) || !(0, import_node_util13.isDeepStrictEqual)(Object.keys(value).sort(), [...keys].sort()))
     throw new Error("Invalid recovery envelope");
   return value;
 }
-function readRecoveryEnvelope(path, expectedDigest) {
-  const raw = object(JSON.parse(readPrivateRecoveryFile(path)), [
+function readRecoveryEnvelope(path2, expectedDigest) {
+  const raw = object(JSON.parse(readPrivateRecoveryFile(path2)), [
     "schemaVersion",
     "plan",
     "store",
     "digest"
   ]);
   const { digest: supplied, ...payload } = raw;
-  if (!/^[a-f0-9]{64}$/.test(expectedDigest) || supplied !== expectedDigest || digest2(payload) !== expectedDigest || raw["schemaVersion"] !== 1) {
+  if (!/^[a-f0-9]{64}$/.test(expectedDigest) || supplied !== expectedDigest || digest3(payload) !== expectedDigest || raw["schemaVersion"] !== 1) {
     throw new Error("Recovery envelope differs from reviewed digest");
   }
   const planValue = raw["plan"];
@@ -37406,7 +38227,7 @@ function readRecoveryEnvelope(path, expectedDigest) {
 }
 
 // ../bobs-big-brain-registrar/apps/curator/dist/recovery/recovery-execution.js
-var import_node_util12 = require("node:util");
+var import_node_util14 = require("node:util");
 function failure(observed) {
   return {
     ok: false,
@@ -37420,10 +38241,10 @@ function failure(observed) {
     warnings: [...observed.warnings]
   };
 }
-function readApplySecret(path) {
-  if (path === void 0)
+function readApplySecret(path2) {
+  if (path2 === void 0)
     return void 0;
-  const secret = readPrivateRecoveryFile(path, 4096).trim();
+  const secret = readPrivateRecoveryFile(path2, 4096).trim();
   if (secret === "")
     throw new Error("Empty recovery key");
   return secret;
@@ -37444,7 +38265,7 @@ async function executeRecoveryEnvelope(request, postcommit, beforeApply) {
     if (operation !== "apply" && operation !== "repair")
       throw new Error("Unknown recovery operation");
     observed.operation = operation;
-    if (typeof postcommit !== "function" || operation === "repair" && request.originSecretFile !== void 0 || beforeApply !== void 0 && (typeof beforeApply !== "function" || import_node_util12.types.isAsyncFunction(beforeApply)))
+    if (typeof postcommit !== "function" || operation === "repair" && request.originSecretFile !== void 0 || beforeApply !== void 0 && (typeof beforeApply !== "function" || import_node_util14.types.isAsyncFunction(beforeApply)))
       throw new Error("Invalid recovery composition");
     const envelope = readRecoveryEnvelope(request.planPath, request.expectedDigest);
     const secret = operation === "apply" ? readApplySecret(request.originSecretFile) : void 0;
@@ -37478,7 +38299,7 @@ async function executeRecoveryEnvelope(request, postcommit, beforeApply) {
             targetTenantId: envelope.plan.targetTenantId,
             assertStillBound: () => lock.verify()
           });
-          if (import_node_util12.types.isPromise(value)) {
+          if (import_node_util14.types.isPromise(value)) {
             void Promise.prototype.then.call(value, void 0, () => void 0);
           }
           if (value !== void 0)
@@ -37503,7 +38324,7 @@ async function executeRecoveryEnvelope(request, postcommit, beforeApply) {
     const assertStillBound = () => {
       lock.verify();
       const current = readRecoveryStatus(envelope.plan, envelope.plan.digest, database);
-      if (!(0, import_node_util12.isDeepStrictEqual)(current, status))
+      if (!(0, import_node_util14.isDeepStrictEqual)(current, status))
         throw new Error("Recovery settlement changed");
     };
     assertStillBound();
@@ -37559,13 +38380,224 @@ async function executeRecoveryEnvelope(request, postcommit, beforeApply) {
   return result;
 }
 
+// ../bobs-big-brain-registrar/apps/curator/dist/staleness/reviewed-staleness-execution.js
+var import_zod30 = __toESM(require_zod(), 1);
+
+// ../bobs-big-brain-registrar/apps/curator/dist/staleness/reviewed-staleness-manifest.js
+var import_zod29 = __toESM(require_zod(), 1);
+var text = import_zod29.z.string().min(1).max(4096).refine((value) => value.trim() !== "");
+var binding = import_zod29.z.object({ id: Uuid, snapshotDigest: Sha256Hash }).strict();
+var selection = import_zod29.z.object({
+  memoryId: Uuid,
+  snapshotDigest: Sha256Hash,
+  storedRowDigest: Sha256Hash,
+  ruleId: text,
+  ruleDigest: Sha256Hash,
+  scope: import_zod29.z.enum(["intent-solutions-estate", "external", "unresolved"]),
+  scopeEvidenceRef: text,
+  deprecationReceipt: binding.optional()
+}).strict();
+var ReviewedStalenessManifest = import_zod29.z.object({
+  version: import_zod29.z.literal(1),
+  runId: Uuid,
+  tenantId: TenantId.refine((value) => value.trim() !== ""),
+  operation: import_zod29.z.enum(["deprecate", "reactivate"]),
+  actor: Author.strict().refine((actor) => actor.type === "human" && actor.id.trim() !== ""),
+  role: import_zod29.z.enum(["admin", "owner"]),
+  reason: text,
+  reviewedAt: IsoDatetime,
+  selections: import_zod29.z.array(selection).min(1).max(100)
+}).strict().superRefine((manifest, context) => {
+  const ids = /* @__PURE__ */ new Set();
+  for (const item of manifest.selections) {
+    if (ids.has(item.memoryId) || manifest.operation === "reactivate" !== (item.deprecationReceipt !== void 0)) {
+      context.addIssue({
+        code: "custom",
+        message: "Duplicate selection or wrong reversal binding"
+      });
+    }
+    ids.add(item.memoryId);
+  }
+});
+
+// ../bobs-big-brain-registrar/apps/curator/dist/staleness/staleness-rules.js
+var TOPOLOGY = {
+  repository: "intent-solutions-io/bobs-big-brain-umbrella",
+  path: "000-docs/007-AT-SMAP-repo-topology-and-working-surface.md",
+  revision: "f3ad9856d3f150360e6f437a2c724f7ee5b70d37",
+  sha256: "e43d07fd17475060155d77a67f13a1c23b2009542cb2832f6de9dd04eb470f7f",
+  visibility: "public",
+  locator: "section 2"
+};
+var PRIVATE_REVISION = "138932ce0fbf3aa9045e1504c449c4571d691101";
+var GCP_DECISION = {
+  repository: "intent-solutions-io/intent-os",
+  path: "000-docs/030-AT-DECR-intendants-naming-and-slice0-supersession-2026-07-10.md",
+  revision: PRIVATE_REVISION,
+  sha256: "750ad4807a83a3bcbed6781b545ef98f32c59e737386470ab18a3c20470aeb17",
+  visibility: "private",
+  locator: "context, record dated 2026-07-10"
+};
+var NTFY_DECISION = {
+  repository: "intent-solutions-io/intent-os",
+  path: "decision-log/003-2026-06-13-foundation-and-notifications.md",
+  revision: PRIVATE_REVISION,
+  sha256: "5af0773673fe06101891cf71171bdc9f53a109f2cbce2168aca1f17694a8358d",
+  visibility: "private",
+  locator: "D23, record dated 2026-06-13"
+};
+function authority(basis, effectiveDate, sources, limitations) {
+  return {
+    basis,
+    scope: "intent-solutions-estate",
+    effectiveDate,
+    authentication: "unsigned-record",
+    currentness: "not-revalidated",
+    sources,
+    limitations
+  };
+}
+var TOPOLOGY_LIMITS = "Public topology declaration, not a signed teardown receipt or a current URL probe. Repository identity drift does not prove the memory content obsolete.";
+var PRIVATE_LIMITS = "Private historical decision; public readers cannot independently inspect its contents. Pinned bytes are not signed authorization, a current service inventory or global platform status.";
+var ESTATE_STALENESS_RULES = [
+  {
+    id: "gcp-torn-down-2026-07-09",
+    because: "A dated estate decision records the Intent Solutions GCP estate torn down on 2026-07-09. Review prescriptions for that estate; external GCP guidance is outside this declaration.",
+    tokens: [
+      "gcloud",
+      "bq",
+      "bigquery",
+      "vertex ai",
+      "vertexai",
+      "firebase",
+      "firestore",
+      "cloud run",
+      "app engine",
+      "secret manager",
+      "gcp project"
+    ],
+    exemptIfHistorical: true,
+    remedy: "retirement-review",
+    authority: authority("historical-decision", "2026-07-09", [GCP_DECISION], PRIVATE_LIMITS)
+  },
+  {
+    id: "repo-renamed-2026-07-19-compiler",
+    because: "Public topology records the repository rename intentional-cognition-os to bobs-big-brain-compiler on 2026-07-19; npm name and @ico/* scope are separate identities. Review repository metadata or links; an old URL can redirect.",
+    tokens: ["jeremylongshore/intentional-cognition-os"],
+    exemptIfHistorical: false,
+    remedy: "metadata-review",
+    authority: authority("documented-topology", "2026-07-19", [TOPOLOGY], TOPOLOGY_LIMITS)
+  },
+  {
+    id: "repo-renamed-2026-07-19-registrar",
+    because: "Public topology records the repository rename qmd-team-intent-kb to bobs-big-brain-registrar on 2026-07-19; package scope and GHCR image are separate identities. Review repository metadata or links; an old URL can redirect.",
+    tokens: ["jeremylongshore/qmd-team-intent-kb"],
+    exemptIfHistorical: false,
+    remedy: "metadata-review",
+    authority: authority("documented-topology", "2026-07-19", [TOPOLOGY], TOPOLOGY_LIMITS)
+  },
+  {
+    // Preserve the existing id; July 14 refers to the local-directory event.
+    id: "repo-renamed-2026-07-14-plugin",
+    because: "Public topology records governed-second-brain-plugin renamed to bobs-big-brain-plugin: remote repository on 2026-07-13, local directory on 2026-07-14. Review repository metadata or paths; this is not memory-retirement evidence.",
+    tokens: ["governed-second-brain-plugin"],
+    exemptIfHistorical: false,
+    remedy: "metadata-review",
+    authority: authority("documented-topology", "2026-07-13", [TOPOLOGY], TOPOLOGY_LIMITS)
+  },
+  {
+    id: "marketplace-retired-2026-07-17",
+    because: "Public topology records the private team-intent-claude-plugins marketplace retired and archived on 2026-07-17. Review instructions to use that marketplace; team mode in the public plugin is a separate concept.",
+    tokens: ["team-intent-claude-plugins"],
+    exemptIfHistorical: true,
+    remedy: "retirement-review",
+    authority: authority("documented-topology", "2026-07-17", [TOPOLOGY], "Public topology records the retirement date. No signed retirement receipt or fresh private-repository availability verification is supplied.")
+  },
+  {
+    id: "ntfy-removed-2026-06-13",
+    because: "A dated estate decision records ntfy removed on 2026-06-13. Review instructions for that estate service; this does not prescribe a current notification replacement or invalidate external ntfy deployments.",
+    tokens: ["ntfy"],
+    exemptIfHistorical: true,
+    remedy: "retirement-review",
+    authority: authority("historical-decision", "2026-06-13", [NTFY_DECISION], PRIVATE_LIMITS)
+  }
+];
+
+// ../bobs-big-brain-registrar/apps/curator/dist/staleness/reviewed-staleness-execution.js
+var identifier = import_zod30.z.string().trim().min(1).max(256);
+var physicalStore = import_zod30.z.object({
+  databasePath: import_zod30.z.string().min(1),
+  basePath: import_zod30.z.string().min(1),
+  baseDevice: import_zod30.z.number().int().nonnegative().safe(),
+  baseInode: import_zod30.z.number().int().nonnegative().safe(),
+  databaseDevice: import_zod30.z.number().int().nonnegative().safe(),
+  databaseInode: import_zod30.z.number().int().nonnegative().safe()
+}).strict();
+var approvalSchema = import_zod30.z.object({
+  version: import_zod30.z.literal(1),
+  manifestDigest: Sha256Hash,
+  actorId: identifier,
+  role: import_zod30.z.enum(["admin", "owner"]),
+  tenantId: identifier,
+  expiresAt: IsoDatetime,
+  store: physicalStore,
+  sources: import_zod30.z.array(import_zod30.z.object({ sha256: Sha256Hash, base64: import_zod30.z.string().max(14e5) }).strict()).max(100)
+}).strict();
+
+// ../bobs-big-brain-registrar/apps/curator/dist/hold/escalation.js
+var import_zod31 = __toESM(require_zod(), 1);
+var completion = import_zod31.z.object({
+  candidateId: Uuid,
+  tenantId: import_zod31.z.string().min(1),
+  attemptId: Uuid,
+  snapshotDigest: Sha256Hash,
+  outcome: escalationOutcome,
+  transportBinding: Sha256Hash.optional(),
+  transportReceiptDigest: Sha256Hash.optional()
+}).strict();
+
+// ../bobs-big-brain-registrar/apps/curator/dist/origin/source-governance-schema.js
+var import_zod32 = __toESM(require_zod(), 1);
+var SourceGovernancePlan = import_zod32.z.object({
+  version: import_zod32.z.literal(1),
+  candidateId: Uuid,
+  tenantId: TenantId,
+  receiverId: import_zod32.z.string().min(1).max(128),
+  ingressId: import_zod32.z.string().min(1).max(128),
+  envelopeDigest: Sha256Hash,
+  candidateSnapshotDigest: Sha256Hash,
+  assertionDigest: Sha256Hash,
+  replayIdentity: Sha256Hash,
+  authorityDigest: Sha256Hash,
+  policyDigest: Sha256Hash,
+  configDigest: Sha256Hash,
+  stateDigest: Sha256Hash,
+  minimumSensitivity: Sensitivity,
+  restrictionOnly: import_zod32.z.boolean(),
+  policyOutcome: import_zod32.z.enum(["approved", "flagged", "rejected"])
+}).strict();
+var SourceGovernanceSettlement = import_zod32.z.object({
+  kind: import_zod32.z.literal("source-governance-settlement-v1"),
+  plan: SourceGovernancePlan,
+  outcome: import_zod32.z.enum([
+    "promoted",
+    "rejected",
+    "flagged",
+    "duplicate",
+    "held",
+    "quarantined",
+    "restricted-existing"
+  ]),
+  memoryId: Uuid.nullable()
+}).strict();
+
 // src/recovery-audit.ts
 var import_node_fs9 = require("node:fs");
 var import_node_path9 = require("node:path");
-var import_node_util13 = require("node:util");
+var import_node_util15 = require("node:util");
 
 // src/recovery-export.ts
-var import_node_crypto10 = require("node:crypto");
+var import_node_crypto12 = require("node:crypto");
 var import_node_fs8 = require("node:fs");
 var import_node_path8 = require("node:path");
 
@@ -37695,19 +38727,19 @@ var EXPORT_DIRS = ["decisions", "curated", "guides", "archive", "bulk"];
 var MEMORY_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.md$/i;
 function readFileTenant(filePath) {
   try {
-    const text2 = (0, import_node_fs5.readFileSync)(filePath, "utf8");
-    if (!text2.startsWith("---"))
+    const text3 = (0, import_node_fs5.readFileSync)(filePath, "utf8");
+    if (!text3.startsWith("---"))
       return null;
-    const end = text2.indexOf("\n---", 3);
+    const end = text3.indexOf("\n---", 3);
     if (end === -1)
       return null;
-    const m = /^tenant_id:\s*"([^"\n]*)"\s*$/m.exec(text2.slice(0, end));
+    const m = /^tenant_id:\s*"([^"\n]*)"\s*$/m.exec(text3.slice(0, end));
     return m?.[1] ?? null;
   } catch {
     return null;
   }
 }
-function findStaleFiles(outputDir, memories, quarantinedIds, tenantId, maxOrphanRemovals) {
+function findStaleFiles(outputDir, memories, quarantinedIds, tenantId2, maxOrphanRemovals) {
   const desired = /* @__PURE__ */ new Map();
   for (const m of memories) {
     if (quarantinedIds.has(m.id))
@@ -37738,24 +38770,24 @@ function findStaleFiles(outputDir, memories, quarantinedIds, tenantId, maxOrphan
       const m = MEMORY_FILE.exec(name);
       if (m === null)
         continue;
-      const id = m[1].toLowerCase();
-      if (quarantinedIds.has(id))
+      const id2 = m[1].toLowerCase();
+      if (quarantinedIds.has(id2))
         continue;
       const rel = `${dir}/${name}`;
       const abs = (0, import_node_path5.join)(absDir, name);
-      if (known.has(id)) {
-        if (!desired.has(id))
+      if (known.has(id2)) {
+        if (!desired.has(id2))
           continue;
-        const want = desired.get(id);
+        const want = desired.get(id2);
         if (want === void 0 || want !== rel) {
-          const owner = tenantId === void 0 ? null : readFileTenant(abs);
-          if (owner !== null && owner !== tenantId)
+          const owner = tenantId2 === void 0 ? null : readFileTenant(abs);
+          if (owner !== null && owner !== tenantId2)
             continue;
           relocated.push(abs);
         }
         continue;
       }
-      if (tenantId !== void 0 && readFileTenant(abs) !== tenantId)
+      if (tenantId2 !== void 0 && readFileTenant(abs) !== tenantId2)
         continue;
       orphans.push(abs);
     }
@@ -37971,9 +39003,9 @@ function requireRoot(root, expected) {
   if (actual.device !== expected.device || actual.inode !== expected.inode)
     throw new Error("Recovery export root changed");
 }
-function readDocument(path) {
+function readDocument(path2) {
   const fd = (0, import_node_fs8.openSync)(
-    path,
+    path2,
     import_node_fs8.constants.O_RDONLY | import_node_fs8.constants.O_NOFOLLOW | import_node_fs8.constants.O_NONBLOCK
   );
   try {
@@ -37988,7 +39020,7 @@ function readDocument(path) {
       used += count;
     }
     const after = (0, import_node_fs8.fstatSync)(fd);
-    const named = (0, import_node_fs8.lstatSync)(path);
+    const named = (0, import_node_fs8.lstatSync)(path2);
     if (used !== info.size || after.size !== info.size || after.mtimeMs !== info.mtimeMs || named.dev !== info.dev || named.ino !== info.ino || named.nlink !== 1)
       throw new Error("Recovery export document changed during read");
     return buffer.subarray(0, used).toString("utf8");
@@ -37996,40 +39028,40 @@ function readDocument(path) {
     (0, import_node_fs8.closeSync)(fd);
   }
 }
-function scanTree(root, tenantId) {
+function scanTree(root, tenantId2) {
   const documents = /* @__PURE__ */ new Map();
   for (const directory of (0, import_node_fs8.readdirSync)(root).sort()) {
-    const path = (0, import_node_path8.join)(root, directory);
-    const info = (0, import_node_fs8.lstatSync)(path);
-    if (!DIRECTORIES.has(directory) || !info.isDirectory() || info.uid !== process.getuid?.() || (0, import_node_fs8.realpathSync)(path) !== path)
+    const path2 = (0, import_node_path8.join)(root, directory);
+    const info = (0, import_node_fs8.lstatSync)(path2);
+    if (!DIRECTORIES.has(directory) || !info.isDirectory() || info.uid !== process.getuid?.() || (0, import_node_fs8.realpathSync)(path2) !== path2)
       throw new Error("Recovery export tree has an unexpected entry");
-    for (const name of (0, import_node_fs8.readdirSync)(path).sort()) {
+    for (const name of (0, import_node_fs8.readdirSync)(path2).sort()) {
       if (!MEMORY_FILE2.test(name))
         throw new Error("Unexpected recovery export filename");
-      const text2 = readDocument((0, import_node_path8.join)(path, name));
-      const end = text2.indexOf("\n---\n", 4);
-      const header = text2.slice(0, end);
+      const text3 = readDocument((0, import_node_path8.join)(path2, name));
+      const end = text3.indexOf("\n---\n", 4);
+      const header = text3.slice(0, end);
       const tenants = [...header.matchAll(/^tenant_id: "([^"\n]*)"$/gm)];
-      if (!text2.startsWith("---\n") || end < 0 || tenants.length !== 1 || tenants[0][1] !== tenantId)
+      if (!text3.startsWith("---\n") || end < 0 || tenants.length !== 1 || tenants[0][1] !== tenantId2)
         throw new Error("Recovery export tree is not tenant-exclusive");
-      documents.set((0, import_node_path8.relative)(root, (0, import_node_path8.join)(path, name)), text2);
+      documents.set((0, import_node_path8.relative)(root, (0, import_node_path8.join)(path2, name)), text3);
     }
   }
   return documents;
 }
-function reconcileRecoveryExport(database, binding, assertStillBound) {
-  const { tenantId, exportDir } = binding;
-  if (!TENANT.test(tenantId))
+function reconcileRecoveryExport(database, binding2, assertStillBound) {
+  const { tenantId: tenantId2, exportDir } = binding2;
+  if (!TENANT.test(tenantId2))
     throw new Error("Unsupported recovery export tenant");
   const identity2 = inspectRecoveryExportRoot(exportDir);
   assertStillBound();
-  scanTree(exportDir, tenantId);
+  scanTree(exportDir, tenantId2);
   const memories = new MemoryRepository(database);
   const state = new ExportStateRepository(database);
-  const targetId = `recovery-${(0, import_node_crypto10.createHash)("sha256").update(JSON.stringify([tenantId, exportDir])).digest("hex")}`;
+  const targetId = `recovery-${(0, import_node_crypto12.createHash)("sha256").update(JSON.stringify([tenantId2, exportDir])).digest("hex")}`;
   const result = runExport(memories, state, {
     outputDir: exportDir,
-    tenantId,
+    tenantId: tenantId2,
     targetId,
     reconcile: true
   });
@@ -38046,20 +39078,20 @@ function reconcileRecoveryExport(database, binding, assertStillBound) {
     complete: false
   };
   if (summary.quarantined > 0 || summary.removalBlocked) return summary;
-  const actual = verifyRecoveryExportDocuments(database, binding, () => {
+  const actual = verifyRecoveryExportDocuments(database, binding2, () => {
   });
   assertStillBound();
   requireRoot(exportDir, identity2);
   return { ...summary, verifiedDocuments: actual.size, complete: true };
 }
-function verifyRecoveryExportDocuments(database, binding, assertStillBound) {
-  const { tenantId, exportDir } = binding;
-  if (!TENANT.test(tenantId))
+function verifyRecoveryExportDocuments(database, binding2, assertStillBound) {
+  const { tenantId: tenantId2, exportDir } = binding2;
+  if (!TENANT.test(tenantId2))
     throw new Error("Unsupported recovery export tenant");
   assertStillBound();
   const identity2 = inspectRecoveryExportRoot(exportDir);
   const current = new MemoryRepository(database).findByTenantResilient(
-    tenantId
+    tenantId2
   );
   if (current.failures.length > 0)
     throw new Error("Recovery export source cannot be read");
@@ -38069,8 +39101,8 @@ function verifyRecoveryExportDocuments(database, binding, assertStillBound) {
       formatMemoryAsMarkdown(memory)
     ])
   );
-  const actual = scanTree(exportDir, tenantId);
-  if (actual.size !== expected.size || [...expected].some(([path, text2]) => actual.get(path) !== text2))
+  const actual = scanTree(exportDir, tenantId2);
+  if (actual.size !== expected.size || [...expected].some(([path2, text3]) => actual.get(path2) !== text3))
     throw new Error("Recovery export differs from canonical tenant rendering");
   assertStillBound();
   requireRoot(exportDir, identity2);
@@ -38080,11 +39112,11 @@ function verifyRecoveryExportDocuments(database, binding, assertStillBound) {
 // src/recovery-audit.ts
 function readRecoveryExceptionManifest(options) {
   if (options.exceptionManifest === void 0) return null;
-  const { path, expectedManifestHash } = options.exceptionManifest;
-  if (!/^[a-f0-9]{64}$/.test(expectedManifestHash) || (0, import_node_fs9.realpathSync)(path) !== path)
+  const { path: path2, expectedManifestHash } = options.exceptionManifest;
+  if (!/^[a-f0-9]{64}$/.test(expectedManifestHash) || (0, import_node_fs9.realpathSync)(path2) !== path2)
     throw new Error("Invalid recovery exception manifest binding");
   const fd = (0, import_node_fs9.openSync)(
-    path,
+    path2,
     import_node_fs9.constants.O_RDONLY | import_node_fs9.constants.O_NOFOLLOW | import_node_fs9.constants.O_NONBLOCK
   );
   try {
@@ -38099,7 +39131,7 @@ function readRecoveryExceptionManifest(options) {
       used += count;
     }
     const after = (0, import_node_fs9.fstatSync)(fd);
-    const named = (0, import_node_fs9.lstatSync)(path);
+    const named = (0, import_node_fs9.lstatSync)(path2);
     if (used !== info.size || after.size !== info.size || after.mtimeMs !== info.mtimeMs || after.ctimeMs !== info.ctimeMs || named.dev !== info.dev || named.ino !== info.ino || named.nlink !== 1)
       throw new Error("Recovery exception manifest changed during read");
     const value = ExceptionManifestSchema.parse(
@@ -38161,17 +39193,17 @@ function verifyRecoveryAuditSnapshot(database, snapshot, approved) {
     throw new Error("Recovery anchor or chain verification refused");
   return { rows, verification, classified };
 }
-function absent(path) {
+function absent(path2) {
   try {
-    (0, import_node_fs9.lstatSync)(path);
+    (0, import_node_fs9.lstatSync)(path2);
     return false;
   } catch (error) {
     if (error.code === "ENOENT") return true;
     throw error;
   }
 }
-function directoryBinding(path, fd) {
-  const named = inspectRecoveryExportRoot(path);
+function directoryBinding(path2, fd) {
+  const named = inspectRecoveryExportRoot(path2);
   const opened = (0, import_node_fs9.fstatSync)(fd);
   if (!opened.isDirectory() || opened.dev !== named.device || opened.ino !== named.inode || opened.uid !== process.getuid?.() || (opened.mode & 63) !== 0)
     throw new Error("Recovery audit directory binding changed");
@@ -38202,7 +39234,7 @@ function assertRecoveryAuditReadiness(context, options = {}) {
       throw new Error("Recovery audit base changed while opening");
     const boundBase = () => {
       context.assertStillBound();
-      if (!(0, import_node_util13.isDeepStrictEqual)(initialBase, directoryBinding(base, baseFd)))
+      if (!(0, import_node_util15.isDeepStrictEqual)(initialBase, directoryBinding(base, baseFd)))
         throw new Error("Recovery audit base changed");
     };
     boundBase();
@@ -38225,7 +39257,7 @@ function assertRecoveryAuditReadiness(context, options = {}) {
       throw new Error("Recovery audit directory changed while opening");
     const boundAudit = () => {
       boundBase();
-      if (!(0, import_node_util13.isDeepStrictEqual)(initialAudit, directoryBinding(auditPath, auditFd)))
+      if (!(0, import_node_util15.isDeepStrictEqual)(initialAudit, directoryBinding(auditPath, auditFd)))
         throw new Error("Recovery audit directory changed");
     };
     boundAudit();
@@ -38266,19 +39298,19 @@ function assertRecoveryAuditReadiness(context, options = {}) {
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/config.js
 var import_node_path10 = require("node:path");
 var QMD_INDEX_DIR = "qmd-index";
-function getQmdTenantIndexPath(tenantId, basePath) {
+function getQmdTenantIndexPath(tenantId2, basePath) {
   const root = (0, import_node_path10.resolve)(basePath ?? getTeamKbBasePath(), QMD_INDEX_DIR);
-  const parts = tenantId.split(import_node_path10.sep);
-  if (!tenantId || tenantId.includes("\0") || (0, import_node_path10.isAbsolute)(tenantId) || parts.some((p) => p === "." || p === ".." || p === ""))
+  const parts = tenantId2.split(import_node_path10.sep);
+  if (!tenantId2 || tenantId2.includes("\0") || (0, import_node_path10.isAbsolute)(tenantId2) || parts.some((p) => p === "." || p === ".." || p === ""))
     throw new Error("Tenant index identity must be a nonempty relative path without traversal");
-  const path = (0, import_node_path10.resolve)(root, tenantId);
-  const within = (0, import_node_path10.relative)(root, path);
+  const path2 = (0, import_node_path10.resolve)(root, tenantId2);
+  const within = (0, import_node_path10.relative)(root, path2);
   if (!within || (0, import_node_path10.isAbsolute)(within) || within === ".." || within.startsWith(`..${import_node_path10.sep}`))
     throw new Error("Tenant index path escapes the configured TeamKB base");
-  return path;
+  return path2;
 }
-function getQmdTenantEnv(tenantId, basePath) {
-  const base = getQmdTenantIndexPath(tenantId, basePath);
+function getQmdTenantEnv(tenantId2, basePath) {
+  const base = getQmdTenantIndexPath(tenantId2, basePath);
   return {
     XDG_CONFIG_HOME: (0, import_node_path10.join)(base, "config"),
     XDG_CACHE_HOME: (0, import_node_path10.join)(base, "cache"),
@@ -38381,7 +39413,7 @@ function findOnPath(name, env, isExecutable) {
 }
 
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/resolve-command.js
-var import_node_crypto11 = require("node:crypto");
+var import_node_crypto13 = require("node:crypto");
 var import_node_fs11 = require("node:fs");
 var import_node_path12 = require("node:path");
 var QMD_RUNTIME_ENV = "TEAMKB_QMD_RUNTIME";
@@ -38401,24 +39433,24 @@ function record2(value, label) {
     throw new OwnedQmdRuntimeError(`invalid ${label}`);
   return value;
 }
-function text(value, label) {
+function text2(value, label) {
   if (typeof value !== "string" || value.length === 0 || value.length > 1024)
     throw new OwnedQmdRuntimeError(`invalid ${label}`);
   return value;
 }
-function digest3(value, label) {
-  const result = text(value, label);
+function digest4(value, label) {
+  const result = text2(value, label);
   if (!/^[a-f\d]{64}$/i.test(result))
     throw new OwnedQmdRuntimeError(`invalid ${label}`);
   return result.toLowerCase();
 }
-var sha256 = (bytes) => (0, import_node_crypto11.createHash)("sha256").update(bytes).digest("hex");
+var sha256 = (bytes) => (0, import_node_crypto13.createHash)("sha256").update(bytes).digest("hex");
 function exactFile(root, relative5, limit) {
-  const path = (0, import_node_path12.join)(root, relative5);
-  const before = (0, import_node_fs11.lstatSync)(path);
-  if (!before.isFile() || (0, import_node_fs11.realpathSync)(path) !== path)
+  const path2 = (0, import_node_path12.join)(root, relative5);
+  const before = (0, import_node_fs11.lstatSync)(path2);
+  if (!before.isFile() || (0, import_node_fs11.realpathSync)(path2) !== path2)
     throw new OwnedQmdRuntimeError(`invalid or redirected ${relative5} under declared root`);
-  const fd = (0, import_node_fs11.openSync)(path, import_node_fs11.constants.O_RDONLY | import_node_fs11.constants.O_NOFOLLOW);
+  const fd = (0, import_node_fs11.openSync)(path2, import_node_fs11.constants.O_RDONLY | import_node_fs11.constants.O_NOFOLLOW);
   try {
     const opened = (0, import_node_fs11.fstatSync)(fd);
     if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino || opened.size > limit)
@@ -38431,9 +39463,9 @@ function exactFile(root, relative5, limit) {
         break;
       length += read;
     }
-    if (length > limit || (0, import_node_fs11.realpathSync)(path) !== path)
+    if (length > limit || (0, import_node_fs11.realpathSync)(path2) !== path2)
       throw new OwnedQmdRuntimeError(`oversized or redirected ${relative5} under declared root`);
-    const after = (0, import_node_fs11.lstatSync)(path);
+    const after = (0, import_node_fs11.lstatSync)(path2);
     if (after.dev !== opened.dev || after.ino !== opened.ino)
       throw new OwnedQmdRuntimeError(`replaced ${relative5} under declared root`);
     return bytes.subarray(0, length);
@@ -38442,8 +39474,8 @@ function exactFile(root, relative5, limit) {
   }
 }
 function exactDirectory(root, relative5) {
-  const path = (0, import_node_path12.join)(root, relative5);
-  if (!(0, import_node_fs11.lstatSync)(path).isDirectory() || (0, import_node_fs11.realpathSync)(path) !== path)
+  const path2 = (0, import_node_path12.join)(root, relative5);
+  if (!(0, import_node_fs11.lstatSync)(path2).isDirectory() || (0, import_node_fs11.realpathSync)(path2) !== path2)
     throw new OwnedQmdRuntimeError(`redirected ${relative5} directory under declared root`);
 }
 function sourceIdentity(root, manifest) {
@@ -38451,7 +39483,7 @@ function sourceIdentity(root, manifest) {
   for (const name of ["bin/owned-qmd.mjs", "lib/runtime-inventory.mjs"]) {
     const expected = record2(entries[name], `${name} identity`);
     const bytes = exactFile(root, name, SOURCE_LIMIT);
-    if (expected["kind"] !== "file" || bytes.length !== expected["bytes"] || ((0, import_node_fs11.lstatSync)((0, import_node_path12.join)(root, name)).mode & 511) !== expected["mode"] || sha256(bytes) !== digest3(expected["sha256"], `${name} SHA256`)) {
+    if (expected["kind"] !== "file" || bytes.length !== expected["bytes"] || ((0, import_node_fs11.lstatSync)((0, import_node_path12.join)(root, name)).mode & 511) !== expected["mode"] || sha256(bytes) !== digest4(expected["sha256"], `${name} SHA256`)) {
       throw new OwnedQmdRuntimeError(`${name} differs from the bound manifest`);
     }
   }
@@ -38464,18 +39496,18 @@ function platformIdentity(manifest) {
   if (Number(process.versions.node.split(".")[0]) < 22 || platform["os"] !== process.platform || platform["cpu"] !== process.arch || platform["libc"] !== libc || manifest["nodeAbi"] !== process.versions.modules) {
     throw new OwnedQmdRuntimeError("Node 22+, host platform and matching Node ABI are required");
   }
-  return text(manifest["nodeAbi"], "Node ABI");
+  return text2(manifest["nodeAbi"], "Node ABI");
 }
 function sourceSnapshot(manifest) {
   const snapshot = record2(manifest["sourceSnapshot"], "source snapshot");
-  const baseCommit = text(snapshot["baseCommit"], "source base commit");
+  const baseCommit = text2(snapshot["baseCommit"], "source base commit");
   if (!/^[a-f\d]{40}$/i.test(baseCommit) || typeof snapshot["uncommittedCandidate"] !== "boolean")
     throw new OwnedQmdRuntimeError("invalid source snapshot binding");
   const files = Object.entries(record2(manifest["sourceFiles"], "source files")).sort(([a], [b]) => a.localeCompare(b));
   if (files.length === 0)
     throw new OwnedQmdRuntimeError("missing source file binding");
   for (const [, hash] of files)
-    digest3(hash, "source file SHA256");
+    digest4(hash, "source file SHA256");
   return Object.freeze({
     baseCommit,
     uncommittedCandidate: snapshot["uncommittedCandidate"],
@@ -38485,8 +39517,8 @@ function sourceSnapshot(manifest) {
 function dependencyVersions(manifest) {
   const projection = record2(manifest["projection"], "projection");
   const nodes = record2(projection["nodes"], "projected nodes");
-  const node = (id, name) => {
-    const key = text(id, `${name} snapshot`);
+  const node = (id2, name) => {
+    const key = text2(id2, `${name} snapshot`);
     if (!Object.hasOwn(nodes, key))
       throw new OwnedQmdRuntimeError(`missing ${name} snapshot`);
     const result = record2(nodes[key], `${name} node`);
@@ -38500,8 +39532,8 @@ function dependencyVersions(manifest) {
   const deps = record2(qmd["dependencies"], "qmd dependency edges");
   return {
     qmdVersion: "2.5.3",
-    sdkVersion: text(node(deps["@modelcontextprotocol/sdk"], "@modelcontextprotocol/sdk")["version"], "SDK version"),
-    zodVersion: text(node(deps["zod"], "zod")["version"], "Zod version")
+    sdkVersion: text2(node(deps["@modelcontextprotocol/sdk"], "@modelcontextprotocol/sdk")["version"], "SDK version"),
+    zodVersion: text2(node(deps["zod"], "zod")["version"], "Zod version")
   };
 }
 function inspectOwnedQmdRuntime(declaration) {
@@ -38513,7 +39545,7 @@ function inspectOwnedQmdRuntime(declaration) {
       throw new OwnedQmdRuntimeError("root must be a directory");
     exactDirectory(root, "bin");
     exactDirectory(root, "lib");
-    const expected = digest3(declaration.manifestSha256, "expected manifest SHA256");
+    const expected = digest4(declaration.manifestSha256, "expected manifest SHA256");
     const bytes = exactFile(root, "runtime-manifest.json", MANIFEST_LIMIT);
     if (sha256(bytes) !== expected)
       throw new OwnedQmdRuntimeError("manifest SHA256 mismatch");
@@ -38529,7 +39561,7 @@ function inspectOwnedQmdRuntime(declaration) {
       manifestSha256: expected,
       ...dependencyVersions(manifest),
       nodeAbi,
-      lockSha256: digest3(manifest["lockSha256"], "lock SHA256"),
+      lockSha256: digest4(manifest["lockSha256"], "lock SHA256"),
       sourceSnapshot: sourceSnapshot(manifest)
     });
   } catch (error) {
@@ -38550,8 +39582,8 @@ function declaredRuntime(options) {
     const value = JSON.parse(raw);
     const object3 = record2(value, QMD_RUNTIME_ENV);
     return {
-      root: text(object3["root"], "runtime root"),
-      manifestSha256: digest3(object3["manifestSha256"], "expected manifest SHA256")
+      root: text2(object3["root"], "runtime root"),
+      manifestSha256: digest4(object3["manifestSha256"], "expected manifest SHA256")
     };
   } catch {
     throw new OwnedQmdRuntimeError(`${QMD_RUNTIME_ENV} must be JSON with root and manifestSha256`);
@@ -39081,39 +40113,39 @@ var import_better_sqlite37 = __toESM(require("better-sqlite3"), 1);
 var sqliteVec2 = __toESM(require("sqlite-vec"), 1);
 
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/recovery/registry.js
-var import_node_util14 = require("node:util");
+var import_node_util16 = require("node:util");
 var import_node_path15 = require("node:path");
 var import_better_sqlite38 = __toESM(require("better-sqlite3"), 1);
 var import_yaml = __toESM(require_dist(), 1);
 
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/recovery/registry-files.js
-var import_node_crypto12 = require("node:crypto");
+var import_node_crypto14 = require("node:crypto");
 var import_node_fs13 = require("node:fs");
 var import_node_path14 = require("node:path");
-function existingIdentity(path, directory) {
+function existingIdentity(path2, directory) {
   let info;
   try {
-    info = (0, import_node_fs13.lstatSync)(path);
+    info = (0, import_node_fs13.lstatSync)(path2);
   } catch (error) {
     if (error.code === "ENOENT")
       return null;
     throw error;
   }
-  if (!(0, import_node_path14.isAbsolute)(path) || (0, import_node_path14.normalize)(path) !== path || (0, import_node_fs13.realpathSync)(path) !== path || (directory ? !info.isDirectory() : !info.isFile() || info.nlink !== 1) || info.uid !== process.getuid?.())
+  if (!(0, import_node_path14.isAbsolute)(path2) || (0, import_node_path14.normalize)(path2) !== path2 || (0, import_node_fs13.realpathSync)(path2) !== path2 || (directory ? !info.isDirectory() : !info.isFile() || info.nlink !== 1) || info.uid !== process.getuid?.())
     throw new Error("Unsafe recovery registry path");
   return { device: info.dev, inode: info.ino };
 }
-function bindDirectory(path, bindings, privateRoot = false) {
-  const identity2 = existingIdentity(path, true);
-  if (identity2 === null || privateRoot && ((0, import_node_fs13.lstatSync)(path).mode & 63) !== 0)
+function bindDirectory(path2, bindings, privateRoot = false) {
+  const identity2 = existingIdentity(path2, true);
+  if (identity2 === null || privateRoot && ((0, import_node_fs13.lstatSync)(path2).mode & 63) !== 0)
     throw new Error("Missing or nonprivate recovery registry directory");
-  bindings[path] = identity2;
+  bindings[path2] = identity2;
 }
-function bindParents(path, root, bindings) {
-  const within = (0, import_node_path14.relative)(root, path);
+function bindParents(path2, root, bindings) {
+  const within = (0, import_node_path14.relative)(root, path2);
   if (!within || within === ".." || within.startsWith(`..${import_node_path14.sep}`) || (0, import_node_path14.isAbsolute)(within))
     throw new Error("Recovery registry path escapes tenant root");
-  let parent = (0, import_node_path14.dirname)(path);
+  let parent = (0, import_node_path14.dirname)(path2);
   while (parent !== root) {
     const identity2 = existingIdentity(parent, true);
     if (identity2 !== null)
@@ -39121,11 +40153,11 @@ function bindParents(path, root, bindings) {
     parent = (0, import_node_path14.dirname)(parent);
   }
 }
-function readRegistry(path, bindings) {
-  const identity2 = existingIdentity(path, false);
+function readRegistry(path2, bindings) {
+  const identity2 = existingIdentity(path2, false);
   if (identity2 === null)
     return null;
-  const fd = (0, import_node_fs13.openSync)(path, import_node_fs13.constants.O_RDONLY | import_node_fs13.constants.O_NOFOLLOW | import_node_fs13.constants.O_NONBLOCK);
+  const fd = (0, import_node_fs13.openSync)(path2, import_node_fs13.constants.O_RDONLY | import_node_fs13.constants.O_NOFOLLOW | import_node_fs13.constants.O_NONBLOCK);
   try {
     const before = (0, import_node_fs13.fstatSync)(fd);
     if (!before.isFile() || before.nlink !== 1 || before.uid !== process.getuid?.() || before.dev !== identity2.device || before.ino !== identity2.inode || before.size > 1024 * 1024)
@@ -39139,13 +40171,13 @@ function readRegistry(path, bindings) {
       used += count;
     }
     const after = (0, import_node_fs13.fstatSync)(fd);
-    const named = existingIdentity(path, false);
+    const named = existingIdentity(path2, false);
     if (used !== before.size || after.size !== before.size || after.mtimeMs !== before.mtimeMs || named?.device !== identity2.device || named.inode !== identity2.inode)
       throw new Error("Recovery registry changed during read");
-    bindings[path] = identity2;
+    bindings[path2] = identity2;
     return {
       text: bytes.subarray(0, used).toString("utf8"),
-      sha256: (0, import_node_crypto12.createHash)("sha256").update(bytes.subarray(0, used)).digest("hex")
+      sha256: (0, import_node_crypto14.createHash)("sha256").update(bytes.subarray(0, used)).digest("hex")
     };
   } finally {
     (0, import_node_fs13.closeSync)(fd);
@@ -39165,8 +40197,8 @@ function validateModelMetadata(value) {
   if (Object.keys(models).sort().join(",") !== "embed,generate,rerank" || Object.values(models).some((uri) => typeof uri !== "string" || uri.length === 0 || uri.length > 2048 || /[\x00-\x1f]/.test(uri)))
     throw new Error("Unsupported recovery model metadata");
 }
-function yamlCollections(text2, expected) {
-  const document = (0, import_yaml.parseDocument)(text2, { uniqueKeys: true });
+function yamlCollections(text3, expected) {
+  const document = (0, import_yaml.parseDocument)(text3, { uniqueKeys: true });
   if (document.errors.length > 0 || document.warnings.length > 0)
     throw new Error("Malformed recovery collection YAML");
   const data = object2(document.toJS({ maxAliasCount: 0 }));
@@ -39182,8 +40214,8 @@ function yamlCollections(text2, expected) {
   }
   return names;
 }
-function sqliteCollections(path, expected) {
-  const db = new import_better_sqlite38.default(path, { readonly: true, fileMustExist: true });
+function sqliteCollections(path2, expected) {
+  const db = new import_better_sqlite38.default(path2, { readonly: true, fileMustExist: true });
   try {
     return db.transaction(() => {
       const rows = db.prepare("SELECT name, path, pattern, ignore_patterns, include_by_default, update_command, context FROM store_collections ORDER BY name").all();
@@ -39217,31 +40249,31 @@ function inspectRecoveryQmdRegistry(options) {
   bindParents(registryPath, root, bindings);
   bindParents(indexPath, root, bindings);
   const expected = new Map(getExportableCollections().map((def) => {
-    const path = (0, import_node_path15.join)(options.exportDir, def.sourceSubdir);
-    bindDirectory(path, bindings);
-    return [def.name, path];
+    const path2 = (0, import_node_path15.join)(options.exportDir, def.sourceSubdir);
+    bindDirectory(path2, bindings);
+    return [def.name, path2];
   }));
   const registry = readRegistry(registryPath, bindings);
   const index = existingIdentity(indexPath, false);
-  const sidecars = [indexPath + "-wal", indexPath + "-shm"].map((path) => existingIdentity(path, false));
+  const sidecars = [indexPath + "-wal", indexPath + "-shm"].map((path2) => existingIdentity(path2, false));
   if (index !== null)
     bindings[indexPath] = index;
   const yamlNames = registry === null ? [] : yamlCollections(registry.text, expected);
   const sqliteNames = index === null ? [] : sqliteCollections(indexPath, expected);
-  if (!(0, import_node_util14.isDeepStrictEqual)(yamlNames, sqliteNames) || registry === null !== (index === null))
+  if (!(0, import_node_util16.isDeepStrictEqual)(yamlNames, sqliteNames) || registry === null !== (index === null))
     throw new Error("Recovery YAML and SQLite registry disagree");
   const complete = yamlNames.length === expected.size && registry !== null && index !== null;
   if (!complete && options.allowPartial !== true)
     throw new Error("Recovery registry is incomplete");
   const registryAfter = readRegistry(registryPath, {});
-  if (registry?.sha256 !== registryAfter?.sha256 || !(0, import_node_util14.isDeepStrictEqual)(index, existingIdentity(indexPath, false)))
+  if (registry?.sha256 !== registryAfter?.sha256 || !(0, import_node_util16.isDeepStrictEqual)(index, existingIdentity(indexPath, false)))
     throw new Error("Recovery registry changed during inspection");
   if (index === null && sidecars.some((identity2) => identity2 !== null))
     throw new Error("Recovery index has orphan SQLite sidecars");
-  for (const path of [indexPath + "-wal", indexPath + "-shm"])
-    existingIdentity(path, false);
-  for (const [path, identity2] of Object.entries(bindings)) {
-    if (!(0, import_node_util14.isDeepStrictEqual)(identity2, existingIdentity(path, path !== registryPath && path !== indexPath)))
+  for (const path2 of [indexPath + "-wal", indexPath + "-shm"])
+    existingIdentity(path2, false);
+  for (const [path2, identity2] of Object.entries(bindings)) {
+    if (!(0, import_node_util16.isDeepStrictEqual)(identity2, existingIdentity(path2, path2 !== registryPath && path2 !== indexPath)))
       throw new Error("Recovery registry path changed during inspection");
   }
   return {
@@ -39257,7 +40289,7 @@ function inspectRecoveryQmdRegistry(options) {
   };
 }
 function assertRecoveryQmdRegistryBinding(previous, current) {
-  if (!(0, import_node_util14.isDeepStrictEqual)(previous, current))
+  if (!(0, import_node_util16.isDeepStrictEqual)(previous, current))
     throw new Error("Recovery registry binding changed");
 }
 async function verifyRecoveryQmdRegistry(options, previous) {
@@ -39270,7 +40302,7 @@ async function verifyRecoveryQmdRegistry(options, previous) {
     tenant: { id: fixed.tenantId, basePath: fixed.basePath }
   });
   const result = await executor.execute(["collection", "list"]);
-  if (result.exitCode !== 0 || result.failure !== void 0 || !(0, import_node_util14.isDeepStrictEqual)(executor.commandProvenance, before.command))
+  if (result.exitCode !== 0 || result.failure !== void 0 || !(0, import_node_util16.isDeepStrictEqual)(executor.commandProvenance, before.command))
     throw new Error("Selected recovery qmd registry probe failed");
   const after = inspectRecoveryQmdRegistry(fixed);
   assertRecoveryQmdRegistryBinding(before, after);
@@ -39280,19 +40312,19 @@ async function verifyRecoveryQmdRegistry(options, previous) {
 // src/recovery-anchor.ts
 var import_node_fs15 = require("node:fs");
 var import_node_path18 = require("node:path");
-var import_node_util15 = require("node:util");
+var import_node_util17 = require("node:util");
 
 // src/recovery-anchor-git.ts
 var import_node_child_process4 = require("node:child_process");
 var import_node_path17 = require("node:path");
 
 // src/recovery-git-profile.ts
-var import_node_crypto13 = require("node:crypto");
+var import_node_crypto15 = require("node:crypto");
 var import_node_fs14 = require("node:fs");
 var import_node_path16 = require("node:path");
-function present(path) {
+function present(path2) {
   try {
-    (0, import_node_fs14.lstatSync)(path);
+    (0, import_node_fs14.lstatSync)(path2);
     return true;
   } catch (error) {
     if (error.code === "ENOENT") return false;
@@ -39301,9 +40333,9 @@ function present(path) {
 }
 var recoveryGitPathPresent = present;
 var identity = (s) => `${s.dev}:${s.ino}`;
-function fileSnapshot(path) {
+function fileSnapshot(path2) {
   const fd = (0, import_node_fs14.openSync)(
-    path,
+    path2,
     import_node_fs14.constants.O_RDONLY | import_node_fs14.constants.O_NOFOLLOW | import_node_fs14.constants.O_NONBLOCK
   );
   try {
@@ -39318,9 +40350,9 @@ function fileSnapshot(path) {
       size += count;
     }
     const after = (0, import_node_fs14.fstatSync)(fd);
-    if (size > 65536 || size !== before.size || after.size !== before.size || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs || identity((0, import_node_fs14.lstatSync)(path)) !== identity(before))
+    if (size > 65536 || size !== before.size || after.size !== before.size || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs || identity((0, import_node_fs14.lstatSync)(path2)) !== identity(before))
       throw new Error("Recovery Git configuration or HEAD changed during read");
-    return `${identity(before)}:${before.mode}:${(0, import_node_crypto13.createHash)("sha256").update(bytes.subarray(0, size)).digest("hex")}`;
+    return `${identity(before)}:${before.mode}:${(0, import_node_crypto15.createHash)("sha256").update(bytes.subarray(0, size)).digest("hex")}`;
   } finally {
     (0, import_node_fs14.closeSync)(fd);
   }
@@ -39335,31 +40367,31 @@ function bindRecoveryGitProfile(auditDir) {
     const refFiles = [];
     let entries = 0;
     const seen = /* @__PURE__ */ new Set();
-    const walk = (path, depth) => {
+    const walk = (path2, depth) => {
       if (++entries > 1e4 || depth > 24)
         throw new Error("Recovery Git metadata exceeds supported bounds");
-      const info = (0, import_node_fs14.lstatSync)(path);
+      const info = (0, import_node_fs14.lstatSync)(path2);
       if (info.uid !== process.getuid?.() || info.isSymbolicLink())
         throw new Error("Unsafe recovery Git metadata link or owner");
       if (info.isDirectory()) {
-        if ((0, import_node_fs14.realpathSync)(path) !== path)
+        if ((0, import_node_fs14.realpathSync)(path2) !== path2)
           throw new Error("Redirected recovery Git metadata directory");
-        const prior = directories.get(path);
+        const prior = directories.get(path2);
         if (prior !== void 0 && prior !== identity(info))
           throw new Error("Recovery Git metadata directory changed");
-        directories.set(path, identity(info));
-        seen.add(path);
-        for (const name of (0, import_node_fs14.readdirSync)(path)) walk((0, import_node_path16.join)(path, name), depth + 1);
+        directories.set(path2, identity(info));
+        seen.add(path2);
+        for (const name of (0, import_node_fs14.readdirSync)(path2)) walk((0, import_node_path16.join)(path2, name), depth + 1);
       } else {
         if (!info.isFile() || info.nlink !== 1)
           throw new Error("Unsafe recovery Git metadata file");
-        if (path.startsWith((0, import_node_path16.join)(gitDir, "refs") + "/") || path === (0, import_node_path16.join)(gitDir, "packed-refs"))
-          refFiles.push([path, fileSnapshot(path)]);
+        if (path2.startsWith((0, import_node_path16.join)(gitDir, "refs") + "/") || path2 === (0, import_node_path16.join)(gitDir, "packed-refs"))
+          refFiles.push([path2, fileSnapshot(path2)]);
       }
     };
     walk(gitDir, 0);
-    for (const path of directories.keys()) {
-      if (!seen.has(path))
+    for (const path2 of directories.keys()) {
+      if (!seen.has(path2))
         throw new Error("Recovery Git metadata directory disappeared");
     }
     for (const required of ["objects", "refs"]) {
@@ -39434,10 +40466,10 @@ var ENV = {
   GIT_COMMITTER_NAME: "governed-brain",
   GIT_COMMITTER_EMAIL: "anchor@localhost"
 };
-function witnessRecoveryAnchor(auditDir, bytes, verify) {
+function witnessRecoveryAnchor(auditDir, bytes, verify2) {
   const profile = {};
   const check = (allowRefUpdate = false) => {
-    verify();
+    verify2();
     profile.verify?.(allowRefUpdate);
   };
   const git = (args, input) => {
@@ -39453,12 +40485,12 @@ function witnessRecoveryAnchor(auditDir, bytes, verify) {
     check(args[0] === "commit");
     return output;
   };
-  const text2 = (args) => git(args).toString("utf8").trim();
+  const text3 = (args) => git(args).toString("utf8").trim();
   const gitDir = (0, import_node_path17.join)(auditDir, ".git");
   if (!recoveryGitPathPresent(gitDir))
     git(["init", "-q", "--template=/dev/null", "--initial-branch=main"]);
   profile.verify = bindRecoveryGitProfile(auditDir);
-  const keys = text2([
+  const keys = text3([
     "config",
     "--local",
     "--no-includes",
@@ -39471,7 +40503,7 @@ function witnessRecoveryAnchor(auditDir, bytes, verify) {
     )
   ))
     throw new Error("Recovery Git configuration may execute or redirect");
-  if (text2(["rev-parse", "--show-toplevel"]) !== auditDir || text2(["rev-parse", "--absolute-git-dir"]) !== gitDir)
+  if (text3(["rev-parse", "--show-toplevel"]) !== auditDir || text3(["rev-parse", "--absolute-git-dir"]) !== gitDir)
     throw new Error("Recovery Git repository binding differs");
   const onlyAnchor = (value) => value.toString("utf8").split("\0").filter(Boolean).every((name) => name === "anchors.jsonl");
   if (!onlyAnchor(
@@ -39479,16 +40511,16 @@ function witnessRecoveryAnchor(auditDir, bytes, verify) {
   ) || !onlyAnchor(git(["diff", "--no-ext-diff", "--name-only", "-z"])))
     throw new Error("Unrelated recovery Git changes must be preserved");
   let previousHead;
-  if (text2(["rev-parse", "--is-inside-work-tree"]) !== "true")
+  if (text3(["rev-parse", "--is-inside-work-tree"]) !== "true")
     throw new Error("Recovery Git work tree unavailable");
   try {
-    previousHead = text2(["rev-parse", "--verify", "HEAD"]);
+    previousHead = text3(["rev-parse", "--verify", "HEAD"]);
   } catch {
-    if (text2(["for-each-ref", "--format=%(refname)"]).length > 0)
+    if (text3(["for-each-ref", "--format=%(refname)"]).length > 0)
       throw new Error("Recovery Git HEAD is invalid");
   }
   if (previousHead !== void 0) {
-    const size = Number(text2(["cat-file", "-s", "HEAD:anchors.jsonl"]));
+    const size = Number(text3(["cat-file", "-s", "HEAD:anchors.jsonl"]));
     if (!Number.isSafeInteger(size) || size < 0 || size > bytes.length)
       throw new Error("Recovery Git log prefix differs");
     const previous = git(["cat-file", "blob", "HEAD:anchors.jsonl"]);
@@ -39497,21 +40529,21 @@ function witnessRecoveryAnchor(auditDir, bytes, verify) {
   }
   git(["add", "--", "anchors.jsonl"]);
   const expected = git(["hash-object", "--no-filters", "--stdin"], bytes).toString("utf8").trim();
-  if (text2(["rev-parse", ":anchors.jsonl"]) !== expected)
+  if (text3(["rev-parse", ":anchors.jsonl"]) !== expected)
     throw new Error("Recovery Git staged bytes differ");
-  if (previousHead !== void 0 && text2(["rev-parse", "--verify", "HEAD"]) !== previousHead)
+  if (previousHead !== void 0 && text3(["rev-parse", "--verify", "HEAD"]) !== previousHead)
     throw new Error("Recovery Git HEAD changed before commit");
-  const alreadyWitnessed = previousHead !== void 0 && text2(["rev-parse", "HEAD:anchors.jsonl"]) === expected;
+  const alreadyWitnessed = previousHead !== void 0 && text3(["rev-parse", "HEAD:anchors.jsonl"]) === expected;
   if (!alreadyWitnessed)
     git(["commit", "-q", "-m", "anchor reviewed recovery"]);
-  const gitHead = text2(["rev-parse", "--verify", "HEAD"]);
-  if (text2(["rev-parse", `${gitHead}:anchors.jsonl`]) !== expected || Number(text2(["cat-file", "-s", `${gitHead}:anchors.jsonl`])) !== bytes.length)
+  const gitHead = text3(["rev-parse", "--verify", "HEAD"]);
+  if (text3(["rev-parse", `${gitHead}:anchors.jsonl`]) !== expected || Number(text3(["cat-file", "-s", `${gitHead}:anchors.jsonl`])) !== bytes.length)
     throw new Error("Recovery Git witness bytes differ");
   if (alreadyWitnessed && gitHead !== previousHead)
     throw new Error("Recovery Git witness changed unexpectedly");
-  if (!alreadyWitnessed && previousHead !== void 0 && text2(["rev-parse", `${gitHead}^`]) !== previousHead)
+  if (!alreadyWitnessed && previousHead !== void 0 && text3(["rev-parse", `${gitHead}^`]) !== previousHead)
     throw new Error("Recovery Git witness parent differs");
-  if (text2(["rev-parse", "--verify", "HEAD"]) !== gitHead)
+  if (text3(["rev-parse", "--verify", "HEAD"]) !== gitHead)
     throw new Error("Recovery Git HEAD changed after witness");
   check();
   return { commitCreated: !alreadyWitnessed, gitHead };
@@ -39552,9 +40584,9 @@ function anchorRecoveryHead(context, options = {}) {
     if (!identity2.isFile() || identity2.nlink !== 1 || identity2.uid !== process.getuid?.() || (identity2.mode & 63) !== 0 || identity2.size > 64 * 1024 * 1024)
       throw new Error("Unsafe recovery anchor log");
     const file = `/proc/self/fd/${fd}`;
-    const verify = () => {
+    const verify2 = () => {
       context.assertStillBound();
-      if (!(0, import_node_util15.isDeepStrictEqual)(baseIdentity, inspectRecoveryExportRoot(base)) || !(0, import_node_util15.isDeepStrictEqual)(
+      if (!(0, import_node_util17.isDeepStrictEqual)(baseIdentity, inspectRecoveryExportRoot(base)) || !(0, import_node_util17.isDeepStrictEqual)(
         directoryIdentity,
         inspectRecoveryExportRoot(auditDir)
       ))
@@ -39563,7 +40595,7 @@ function anchorRecoveryHead(context, options = {}) {
       if (!current.isFile() || current.dev !== identity2.dev || current.ino !== identity2.ino || current.nlink !== 1 || current.size > 64 * 1024 * 1024)
         throw new Error("Recovery anchor log binding changed");
     };
-    verify();
+    verify2();
     const audit = new AuditRepository(context.database);
     const {
       rows,
@@ -39582,19 +40614,19 @@ function anchorRecoveryHead(context, options = {}) {
     const record3 = appendAnchor(audit, file, {
       tenantId: context.targetTenantId
     });
-    verify();
+    verify2();
     const afterRecords = parseAnchorLog(
       readRecoveryAnchorSnapshot(fd).toString("utf8")
     );
     const after = verifyAnchorRecords(audit, afterRecords);
-    if (after.anchorBreaks.length > 0 || !(0, import_node_util15.isDeepStrictEqual)(before.chain, after.chain) || afterRecords.at(-1)?.anchorHash !== record3.anchorHash)
+    if (after.anchorBreaks.length > 0 || !(0, import_node_util17.isDeepStrictEqual)(before.chain, after.chain) || afterRecords.at(-1)?.anchorHash !== record3.anchorHash)
       throw new Error("Recovery anchor verification changed");
     const chained = audit.findAllChronological().filter((row) => row.entry_hash !== null);
     if (record3.chainedRows !== chained.length || record3.chainHead !== chained.at(-1)?.entry_hash)
       throw new Error("Recovery anchor does not witness the global head");
     const bytes = readRecoveryAnchorSnapshot(fd);
-    const witness = witnessRecoveryAnchor(auditDir, bytes, verify);
-    verify();
+    const witness = witnessRecoveryAnchor(auditDir, bytes, verify2);
+    verify2();
     if (!readRecoveryAnchorSnapshot(fd).equals(bytes))
       throw new Error("Recovery anchor bytes changed after witness");
     return {
@@ -39618,33 +40650,33 @@ function anchorRecoveryHead(context, options = {}) {
 
 // src/recovery-index.ts
 var import_node_path19 = require("node:path");
-var import_node_util16 = require("node:util");
+var import_node_util18 = require("node:util");
 
 // src/recovery-index-documents.ts
-var import_node_crypto14 = require("node:crypto");
+var import_node_crypto16 = require("node:crypto");
 var import_better_sqlite39 = __toESM(require("better-sqlite3"), 1);
 var UUID_MD = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.md$/i;
-function requireTenant(text2, tenantId) {
-  const end = text2.indexOf("\n---\n", 4);
+function requireTenant(text3, tenantId2) {
+  const end = text3.indexOf("\n---\n", 4);
   const tenants = [
-    ...text2.slice(0, end).matchAll(/^tenant_id: "([^"\n]*)"$/gm)
+    ...text3.slice(0, end).matchAll(/^tenant_id: "([^"\n]*)"$/gm)
   ];
-  if (!text2.startsWith("---\n") || end < 0 || tenants.length !== 1 || tenants[0][1] !== tenantId)
+  if (!text3.startsWith("---\n") || end < 0 || tenants.length !== 1 || tenants[0][1] !== tenantId2)
     throw new Error("Recovery qmd retains a foreign or unattributed payload");
 }
-function documentTitle(text2, path) {
-  const match = text2.match(/^##?\s+(.+)$/m);
+function documentTitle(text3, path2) {
+  const match = text3.match(/^##?\s+(.+)$/m);
   if (match) {
     const title = (match[1] ?? "").trim();
     if (title === "\u{1F4DD} Notes" || title === "Notes") {
-      const next = text2.match(/^##\s+(.+)$/m);
+      const next = text3.match(/^##\s+(.+)$/m);
       if (next?.[1]) return next[1].trim();
     }
     if (title) return title;
   }
-  return path.replace(/\.[^.]+$/, "").split("/").pop() || path;
+  return path2.replace(/\.[^.]+$/, "").split("/").pop() || path2;
 }
-function verifyRecoveryIndexDocuments(indexPath, tenantId, expected) {
+function verifyRecoveryIndexDocuments(indexPath, tenantId2, expected) {
   const collections = new Map(
     getExportableCollections().map((d) => [d.name, d.sourceSubdir])
   );
@@ -39653,35 +40685,35 @@ function verifyRecoveryIndexDocuments(indexPath, tenantId, expected) {
     return db.transaction(() => {
       const content = /* @__PURE__ */ new Map();
       for (const row of db.prepare("SELECT hash,doc FROM content").iterate()) {
-        if (typeof row.doc !== "string" || typeof row.hash !== "string" || (0, import_node_crypto14.createHash)("sha256").update(row.doc).digest("hex") !== row.hash)
+        if (typeof row.doc !== "string" || typeof row.hash !== "string" || (0, import_node_crypto16.createHash)("sha256").update(row.doc).digest("hex") !== row.hash)
           throw new Error("Recovery qmd content hash differs");
-        requireTenant(row.doc, tenantId);
+        requireTenant(row.doc, tenantId2);
         content.set(row.hash, row.doc);
       }
       const active = /* @__PURE__ */ new Map();
       const byId = /* @__PURE__ */ new Map();
       for (const row of db.prepare("SELECT id,collection,path,title,hash,active FROM documents").iterate()) {
         const directory = collections.get(row.collection);
-        const text2 = content.get(row.hash);
-        if (directory === void 0 || !UUID_MD.test(row.path) || text2 === void 0 || ![0, 1].includes(row.active))
+        const text3 = content.get(row.hash);
+        if (directory === void 0 || !UUID_MD.test(row.path) || text3 === void 0 || ![0, 1].includes(row.active))
           throw new Error("Recovery qmd document identity differs");
-        if (row.title !== documentTitle(text2, row.path))
+        if (row.title !== documentTitle(text3, row.path))
           throw new Error("Recovery qmd document title differs from content");
         if (row.active === 1) {
-          const path = `${directory}/${row.path}`;
-          if (active.has(path))
+          const path2 = `${directory}/${row.path}`;
+          if (active.has(path2))
             throw new Error("Duplicate recovery qmd document");
-          active.set(path, { id: row.id, text: text2, title: row.title });
+          active.set(path2, { id: row.id, text: text3, title: row.title });
           byId.set(row.id, `${row.collection}/${row.path}`);
         }
       }
       if (expected !== void 0 && (active.size !== expected.size || [...expected].some(
-        ([path, text2]) => active.get(path)?.text !== text2
+        ([path2, text3]) => active.get(path2)?.text !== text3
       )))
         throw new Error(
           "Recovery qmd active documents differ from canonical export"
         );
-      const normalize6 = (text2) => text2.replace(
+      const normalize6 = (text3) => text3.replace(
         /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu,
         (run) => ` ${Array.from(run).join(" ")} `
       );
@@ -39705,10 +40737,10 @@ function verifyRecoveryIndexDocuments(indexPath, tenantId, expected) {
 
 // src/recovery-index.ts
 function preserveSetupBindings(before, after) {
-  if (!(0, import_node_util16.isDeepStrictEqual)(before.command, after.command))
+  if (!(0, import_node_util18.isDeepStrictEqual)(before.command, after.command))
     throw new Error("Recovery qmd command binding changed");
-  for (const [path, identity2] of Object.entries(before.bindings)) {
-    if (path !== before.registryPath && !(0, import_node_util16.isDeepStrictEqual)(identity2, after.bindings[path]))
+  for (const [path2, identity2] of Object.entries(before.bindings)) {
+    if (path2 !== before.registryPath && !(0, import_node_util18.isDeepStrictEqual)(identity2, after.bindings[path2]))
       throw new Error("Recovery qmd setup path changed");
   }
 }
@@ -39727,14 +40759,14 @@ async function refreshRecoveryIndex(database, options, assertStillBound) {
     assertStillBound();
     const result = await executor.execute(args);
     assertStillBound();
-    if (result.exitCode !== 0 || result.failure !== void 0 || !(0, import_node_util16.isDeepStrictEqual)(executor.commandProvenance, registry.command))
+    if (result.exitCode !== 0 || result.failure !== void 0 || !(0, import_node_util18.isDeepStrictEqual)(executor.commandProvenance, registry.command))
       throw new Error("Selected recovery qmd maintenance failed");
   };
   for (const definition of getExportableCollections()) {
     const before = inspectRecoveryQmdRegistry({ ...fixed, allowPartial: true });
     assertRecoveryQmdRegistryBinding(registry, before);
     if (before.collections.includes(definition.name)) continue;
-    if (!(0, import_node_util16.isDeepStrictEqual)(expected, documents()))
+    if (!(0, import_node_util18.isDeepStrictEqual)(expected, documents()))
       throw new Error("Recovery export changed before indexing");
     await execute([
       "collection",
@@ -39751,7 +40783,7 @@ async function refreshRecoveryIndex(database, options, assertStillBound) {
   assertStillBound();
   registry = await verifyRecoveryQmdRegistry(fixed, registry);
   assertStillBound();
-  if (!(0, import_node_util16.isDeepStrictEqual)(expected, documents()))
+  if (!(0, import_node_util18.isDeepStrictEqual)(expected, documents()))
     throw new Error("Recovery export changed before update");
   await execute(["update"]);
   const after = await verifyRecoveryQmdRegistry(fixed, registry);
@@ -39761,7 +40793,7 @@ async function refreshRecoveryIndex(database, options, assertStillBound) {
     fixed.tenantId,
     expected
   );
-  if (!(0, import_node_util16.isDeepStrictEqual)(expected, documents()))
+  if (!(0, import_node_util18.isDeepStrictEqual)(expected, documents()))
     throw new Error("Recovery export changed after update");
   assertRecoveryQmdRegistryBinding(after, inspectRecoveryQmdRegistry(fixed));
   assertStillBound();
@@ -39794,19 +40826,19 @@ async function maintain(context, options) {
     )
   ];
   if (overlaps(roots[0].path, roots[1].path) || overlaps(roots[1].path, roots[0].path) || roots.some(
-    ({ path }) => protectedPaths.some(
-      (protectedPath) => overlaps(path, protectedPath) || overlaps(protectedPath, path)
+    ({ path: path2 }) => protectedPaths.some(
+      (protectedPath) => overlaps(path2, protectedPath) || overlaps(protectedPath, path2)
     )
   ))
     throw new Error("Recovery export and authority roots overlap");
   const indexRoots = tenants.map((tenant) => {
-    const path = getQmdTenantIndexPath(tenant.tenantId, context.store.basePath);
-    return { path, identity: inspectRecoveryExportRoot(path) };
+    const path2 = getQmdTenantIndexPath(tenant.tenantId, context.store.basePath);
+    return { path: path2, identity: inspectRecoveryExportRoot(path2) };
   });
   const bound = () => {
     context.assertStillBound();
     for (const root of [...roots, ...indexRoots]) {
-      if (!(0, import_node_util17.isDeepStrictEqual)(root.identity, inspectRecoveryExportRoot(root.path)))
+      if (!(0, import_node_util19.isDeepStrictEqual)(root.identity, inspectRecoveryExportRoot(root.path)))
         throw new Error("Recovery export authority root changed");
     }
   };
@@ -39817,7 +40849,7 @@ async function maintain(context, options) {
   }));
   bound();
   const registries = registryOptions.map(
-    (binding) => inspectRecoveryQmdRegistry({ ...binding, allowPartial: true })
+    (binding2) => inspectRecoveryQmdRegistry({ ...binding2, allowPartial: true })
   );
   const anchor = anchorRecoveryHead(
     { ...context, assertStillBound: bound },
