@@ -26517,7 +26517,20 @@ var init_export_state_repository = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/index-state-repository.js
-var import_zod17, IndexStateRowSchema;
+function rowToState2(row) {
+  const result = IndexStateRowSchema.safeParse(row);
+  if (!result.success) {
+    const issues = result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+    throw new Error(`index_state row failed validation: ${issues.join("; ")}`);
+  }
+  const flat = result.data;
+  return {
+    tenantId: flat.tenant_id,
+    lastIndexedAt: flat.last_indexed_at,
+    updatedAt: flat.updated_at
+  };
+}
+var import_zod17, IndexStateRowSchema, IndexStateRepository;
 var init_index_state_repository = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/repositories/index-state-repository.js"() {
     "use strict";
@@ -26527,6 +26540,92 @@ var init_index_state_repository = __esm({
       last_indexed_at: import_zod17.z.string(),
       updated_at: import_zod17.z.string()
     });
+    IndexStateRepository = class {
+      stmtGet;
+      stmtUpsert;
+      stmtOldestUnindexed;
+      stmtAll;
+      constructor(db) {
+        this.stmtGet = db.prepare(`
+      SELECT * FROM index_state WHERE tenant_id = ?
+    `);
+        this.stmtUpsert = db.prepare(`
+      INSERT INTO index_state (tenant_id, last_indexed_at, updated_at)
+      VALUES (@tenant_id, @last_indexed_at, datetime('now'))
+      ON CONFLICT(tenant_id) DO UPDATE SET
+        last_indexed_at = excluded.last_indexed_at,
+        updated_at = datetime('now')
+    `);
+        this.stmtOldestUnindexed = db.prepare(`
+      SELECT MIN(promoted_at) AS oldest FROM curated_memories
+      WHERE tenant_id = ? AND promoted_at > ?
+    `);
+        this.stmtAll = db.prepare(`SELECT * FROM index_state`);
+      }
+      /** Return the index state for the given tenant, or null if never indexed. */
+      get(tenantId2) {
+        const row = this.stmtGet.get(tenantId2);
+        return row !== void 0 ? rowToState2(row) : null;
+      }
+      /**
+       * Record that the tenant's export→reindex chain COMPLETED at `lastIndexedAt`
+       * (ISO-8601 UTC — see the class doc's timestamp contract). Call only after the
+       * FULL chain succeeded; a half-run (export ok, reindex failed) must not mark,
+       * or the staleness gauge would report fresh over a stale index.
+       */
+      markIndexed(tenantId2, lastIndexedAt) {
+        this.stmtUpsert.run({
+          tenant_id: tenantId2,
+          last_indexed_at: lastIndexedAt
+        });
+      }
+      /**
+       * Seconds since the OLDEST promotion not yet reflected in the tenant's index.
+       *
+       * Return contract (D2, documented for `QmdHealthStatus.stalenessSeconds`):
+       *   - `null`  — staleness is UNMEASURED: no `index_state` row exists yet for
+       *               this tenant (no export→reindex chain has ever recorded
+       *               completion). Deliberately fail-open: on first deploy of this
+       *               table every pre-existing memory predates measurement, and
+       *               treating them all as "un-indexed" would fire a false
+       *               staleness alarm across every healthy brain. Measurement
+       *               starts with the first `markIndexed`.
+       *   - `0`     — measured and fresh: every promotion is at or before
+       *               `last_indexed_at`.
+       *   - `> 0`   — measured and stale: seconds elapsed (by `nowMs`) since the
+       *               oldest promotion the index has not absorbed.
+       */
+      stalenessSeconds(tenantId2, nowMs = Date.now()) {
+        const state = this.get(tenantId2);
+        if (state === null)
+          return null;
+        const row = this.stmtOldestUnindexed.get(tenantId2, state.lastIndexedAt);
+        const oldest = row?.oldest ?? null;
+        if (oldest === null)
+          return 0;
+        const oldestMs = Date.parse(oldest);
+        if (Number.isNaN(oldestMs))
+          return 0;
+        return Math.max(0, Math.floor((nowMs - oldestMs) / 1e3));
+      }
+      /**
+       * The worst (largest) per-tenant staleness across every tenant that has begun
+       * measurement, or `null` when no tenant has an `index_state` row yet. The
+       * process-level health surface (`GET /api/health`) uses this because health is
+       * not tenant-scoped.
+       */
+      worstStalenessSeconds(nowMs = Date.now()) {
+        const rows = this.stmtAll.all();
+        let worst = null;
+        for (const raw of rows) {
+          const state = rowToState2(raw);
+          const s = this.stalenessSeconds(state.tenantId, nowMs);
+          if (s !== null && (worst === null || s > worst))
+            worst = s;
+        }
+        return worst;
+      }
+    };
   }
 });
 
@@ -42570,7 +42669,9 @@ function describeQmdError(error) {
   return tail !== void 0 && tail !== "" && error.code !== "not_available" ? `${error.message}: ${tail}` : error.message;
 }
 async function refreshDerivedState(config, deps) {
-  const { memoryRepo, exportStateRepo } = deps;
+  const { memoryRepo, exportStateRepo, indexStateRepo } = deps;
+  const now = deps.now ?? (() => (/* @__PURE__ */ new Date()).toISOString());
+  const indexedAt = now();
   let exported = 0;
   let exportSummary;
   let exportError;
@@ -42619,12 +42720,27 @@ async function refreshDerivedState(config, deps) {
   } catch (e) {
     indexError = e instanceof Error ? e.message : String(e);
   }
+  let indexRecorded;
+  if (indexStateRepo !== void 0) {
+    indexRecorded = false;
+    if (indexUpdated && exportError === void 0) {
+      try {
+        indexStateRepo.markIndexed(config.tenantId, indexedAt);
+        indexRecorded = true;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        process.stderr.write(`[govern] recording index completion failed: ${msg}
+`);
+      }
+    }
+  }
   return {
     exported,
     ...exportSummary !== void 0 ? { export: exportSummary } : {},
     ...exportError !== void 0 ? { exportError } : {},
     indexUpdated,
     indexError,
+    ...indexRecorded !== void 0 ? { indexRecorded } : {},
     ...qmdBinary !== void 0 ? { qmdBinary } : {},
     ...qmdCommand !== void 0 ? { qmdCommand } : {}
   };
@@ -43056,7 +43172,8 @@ async function reviewLocalCandidate(config, request) {
     try {
       const derived = await refreshDerivedState(config, {
         memoryRepo,
-        exportStateRepo: new ExportStateRepository(connection)
+        exportStateRepo: new ExportStateRepository(connection),
+        indexStateRepo: new IndexStateRepository(connection)
       });
       settled.derived = {
         exported: derived.exported,

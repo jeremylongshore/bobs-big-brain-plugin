@@ -33,6 +33,7 @@ import {
   AuditRepository,
   CandidateRepository,
   ExportStateRepository,
+  IndexStateRepository,
   MemoryLinksRepository,
   MemoryRepository,
   PolicyRepository,
@@ -440,6 +441,7 @@ export async function reviewLocalCandidate(
       const derived = await refreshDerivedState(config, {
         memoryRepo,
         exportStateRepo: new ExportStateRepository(connection),
+        indexStateRepo: new IndexStateRepository(connection),
       });
       settled.derived = {
         exported: derived.exported,

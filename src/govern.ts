@@ -21,6 +21,7 @@ import {
   PolicyRepository,
   AuditRepository,
   ExportStateRepository,
+  IndexStateRepository,
 } from '@qmd-team-intent-kb/store';
 import type { ResolvedQmdBinary, QmdCommandProvenance } from '@qmd-team-intent-kb/qmd-adapter';
 import type { BrainConfig } from './config.js';
@@ -176,7 +177,11 @@ async function runGovernLocked(config: BrainConfig): Promise<GovernSummary> {
 
     // 3–4. Reconcile derived files and refresh the configured index without
     // ingesting or governing unrelated inbox work.
-    const derived = await refreshDerivedState(config, { memoryRepo, exportStateRepo });
+    const derived = await refreshDerivedState(config, {
+      memoryRepo,
+      exportStateRepo,
+      indexStateRepo: new IndexStateRepository(db),
+    });
 
     // 5. Anchor the chain head externally — snapshot to an append-only, hash-chained
     //    log and commit it to git (the tamper-evidence verifyAnchors checks against).
