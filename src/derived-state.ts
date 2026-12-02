@@ -1,5 +1,9 @@
 import { runExport } from '@qmd-team-intent-kb/git-exporter';
-import type { MemoryRepository, ExportStateRepository } from '@qmd-team-intent-kb/store';
+import type {
+  MemoryRepository,
+  ExportStateRepository,
+  IndexStateRepository,
+} from '@qmd-team-intent-kb/store';
 import type {
   ResolvedQmdBinary,
   QmdCommandProvenance,
@@ -35,6 +39,11 @@ export interface DerivedSummary {
   exportError?: string;
   indexUpdated: boolean;
   indexError?: string;
+  /**
+   * True when this pass recorded index completion (`markIndexed`) for the
+   * tenant, clearing the derived staleness gauge up to the pre-chain watermark.
+   */
+  indexRecorded?: boolean;
   qmdBinary?: ResolvedQmdBinary;
   qmdCommand?: QmdCommandProvenance;
 }
@@ -45,9 +54,22 @@ export interface DerivedSummary {
  */
 export async function refreshDerivedState(
   config: BrainConfig,
-  deps: { memoryRepo: MemoryRepository; exportStateRepo: ExportStateRepository },
+  deps: {
+    memoryRepo: MemoryRepository;
+    exportStateRepo: ExportStateRepository;
+    /** When given, a fully successful export + reindex records index completion. */
+    indexStateRepo?: IndexStateRepository;
+    now?: () => string;
+  },
 ): Promise<DerivedSummary> {
-  const { memoryRepo, exportStateRepo } = deps;
+  const { memoryRepo, exportStateRepo, indexStateRepo } = deps;
+  const now = deps.now ?? ((): string => new Date().toISOString());
+  // Watermark BEFORE the chain runs, as the Registrar API index refresher does:
+  // marking with the pre-chain instant can only under-claim freshness. Without
+  // this record the tenant's staleness gauge (index_state.last_indexed_at vs
+  // curated_memories.promoted_at) grows forever in local mode, and the nightly
+  // compile's reindex gate can never pass.
+  const indexedAt = now();
   // 3. RECONCILE the markdown tree with the DB (file generation only). Not an
   //    incremental "export what was just promoted": lifecycle changes made
   //    outside a promotion (curator batch-transition, brain_transition) never
@@ -107,12 +129,29 @@ export async function refreshDerivedState(
     indexError = e instanceof Error ? e.message : String(e);
   }
 
+  // Record completion only when BOTH halves of the chain succeeded: a failed
+  // export leaves the markdown tree (and so the index) behind the DB.
+  let indexRecorded: boolean | undefined;
+  if (indexStateRepo !== undefined) {
+    indexRecorded = false;
+    if (indexUpdated && exportError === undefined) {
+      try {
+        indexStateRepo.markIndexed(config.tenantId, indexedAt);
+        indexRecorded = true;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        process.stderr.write(`[govern] recording index completion failed: ${msg}\n`);
+      }
+    }
+  }
+
   return {
     exported,
     ...(exportSummary !== undefined ? { export: exportSummary } : {}),
     ...(exportError !== undefined ? { exportError } : {}),
     indexUpdated,
     indexError,
+    ...(indexRecorded !== undefined ? { indexRecorded } : {}),
     ...(qmdBinary !== undefined ? { qmdBinary } : {}),
     ...(qmdCommand !== undefined ? { qmdCommand } : {}),
   };
