@@ -369,6 +369,27 @@ baselines, not proof of the exact compiler or qmd version installed on a user's 
 
 **Cowork status:** unsupported by this distribution layout; no compatible package or host installation is established here.
 
+### Other agent hosts
+
+The repository root also carries [Agent Plugins 1.0](https://agent-plugins.org/specification)
+manifests (`plugin.json` + `mcp.json`), a Codex overlay (`.codex-plugin/plugin.json`) and a Codex repo
+marketplace (`.agents/plugins/marketplace.json`). Every host launches the same server,
+`node plugin-runtime/bootstrap.cjs`, in local mode unless `~/.teamkb/team.json` configures team mode
+(Agent Plugins hosts do not pass your shell's `TEAMKB_*` variables through the manifest).
+
+| Host | Install | Status (2026-12-06) |
+|---|---|---|
+| Claude Code | `claude plugin marketplace add jeremylongshore/bobs-big-brain-plugin` then `claude plugin install governed-second-brain` | Supported |
+| Codex CLI | `codex plugin marketplace add jeremylongshore/bobs-big-brain-plugin` then `codex plugin add governed-second-brain@governed-second-brain` | Install, `brain_status`, `brain_search` and the capture hook exercised live from a local checkout; capture into a real team inbox not yet smoke-tested |
+| Grok Build | `grok plugin install jeremylongshore/bobs-big-brain-plugin --trust` | Installs and loads both skills and the server; live tool call not yet run |
+| GitHub Copilot CLI | `copilot plugin install jeremylongshore/bobs-big-brain-plugin` | MCP-compatible (untested) |
+| Cursor, VS Code, Factory Droid | Host plugin install from this repository | MCP-compatible (untested) |
+
+Codex asks before each MCP tool call by default; approve the `governed-brain` tools there. Opt-in
+auto-capture is registered per host by consent, never by installing the plugin:
+`node hooks/enable-autocapture.mjs --host <claude|codex|grok>` (source checkout; see
+[`hooks/README.md`](hooks/README.md)).
+
 ## License
 
 Apache-2.0. The umbrella and both engine repos are Apache-2.0; qmd (upstream) is MIT by its author,

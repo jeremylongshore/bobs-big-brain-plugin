@@ -24,11 +24,26 @@ first. (Design and rollout records live in the [umbrella documentation](https://
 ## Enable / pause
 
 ```bash
-node hooks/enable-autocapture.mjs            # disclosure → consent → enable
-node hooks/enable-autocapture.mjs --status   # is it on? where are the logs?
-node hooks/enable-autocapture.mjs --off      # pause (remove the hook + marker)
+node hooks/enable-autocapture.mjs            # disclosure → consent → enable (Claude Code)
+node hooks/enable-autocapture.mjs --host codex   # same, registered for Codex instead
+node hooks/enable-autocapture.mjs --host grok    # same, registered for Grok Build
+node hooks/enable-autocapture.mjs --status   # is it on, for which hosts? where are the logs?
+node hooks/enable-autocapture.mjs --off --host codex  # remove one host's hook, keep the rest
+node hooks/enable-autocapture.mjs --off      # pause everywhere (every host hook + the marker)
 node hooks/enable-autocapture.mjs --off --purge   # pause AND delete local logs
 ```
+
+| Host | Hook file written | Event |
+|---|---|---|
+| `claude` (default) | `~/.claude/settings.json` | `Stop` |
+| `codex` | `$CODEX_HOME/hooks.json` (default `~/.codex`) | `SessionEnd`, timeout 3 s (Codex's maximum) |
+| `grok` | `$GROK_HOME/hooks/governed-brain-autocapture.json` (default `~/.grok`) | `Stop` |
+
+No plugin manifest declares this hook, on any host: installing the plugin must never enable
+capture, and Codex's public directory excludes plugins with lifecycle hooks. Codex also skips a
+hook until you review and trust it in Codex. For a host the script does not cover, add a
+session-end (or turn-end) command hook by hand that runs
+`node <plugin-root>/plugin-runtime/bootstrap.cjs capture --host <name>`; it is untested there.
 
 Requires **team mode** (`TEAMKB_API_URL` + your `TEAMKB_API_TOKEN`) to actually run —
 it no-ops otherwise.

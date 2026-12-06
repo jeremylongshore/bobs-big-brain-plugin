@@ -15,6 +15,14 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
   hook payloads and launches the existing opt-in, team-only distiller detached. The Claude hook
   file is now a shim with unchanged session keys. Other hosts are fixture-tested, not yet
   live-tested. Refs bead `compile-then-govern-e7j.1`, #104.
+- Add Codex packaging: a `.codex-plugin/plugin.json` overlay (interface + skills, no hooks) and a
+  repo marketplace at `.agents/plugins/marketplace.json`. Installed live from a local checkout into an
+  isolated Codex home; `brain_status`, `brain_search` and a real Codex `SessionEnd` capture payload
+  were exercised. Refs bead `compile-then-govern-e7j.2`, #104.
+- `hooks/enable-autocapture.mjs --host <claude|codex|grok>` registers opt-in capture per host in that
+  host's own user-level hook file; `--off --host X` removes one host, `--off` removes all. No plugin
+  manifest declares the hook (Codex's public directory excludes plugins with lifecycle hooks).
+- README "Other agent hosts" table with per-host install commands and honest test status.
 - Add Agent Plugins 1.0 root manifests (`plugin.json`, `mcp.json`) beside the unchanged
   `.claude-plugin/`, and a manifest-drift test that validates them against the vendored published
   schemas.

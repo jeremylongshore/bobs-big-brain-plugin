@@ -13,8 +13,22 @@
  *   node hooks/enable-autocapture.mjs --off --purge  # pause AND delete local autocapture logs
  *   node hooks/enable-autocapture.mjs --status   # is it on? where are the logs?
  *
- * It edits ONLY your own ~/.claude/settings.json (a timestamped backup is written
- * first) and a marker at ~/.teamkb/autocapture.enabled. It never touches the brain.
+ * Add `--host codex` or `--host grok` to register the hook for that agent host
+ * instead of Claude Code (default `--host claude`). Each host gets its own
+ * user-level hook entry calling `node plugin-runtime/bootstrap.cjs capture --host <name>`:
+ *
+ *   claude  ~/.claude/settings.json          Stop        (unchanged from earlier releases)
+ *   codex   $CODEX_HOME/hooks.json            SessionEnd  (timeout 3 s, Codex's maximum)
+ *   grok    $GROK_HOME/hooks/governed-brain-autocapture.json  Stop (Grok's SessionEnd
+ *           payload carries no transcript or message)
+ *
+ * The hook is never declared inside a plugin manifest: installing the plugin must
+ * not enable it, and Codex's public directory excludes plugins with lifecycle hooks.
+ * `--off` without `--host` removes every host's entry and the shared marker;
+ * `--off --host X` removes only that host's entry.
+ *
+ * It edits ONLY your own per-host hook file (a backup is written first) and a
+ * marker at ~/.teamkb/autocapture.enabled. It never touches the brain.
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, copyFileSync, chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -27,18 +41,54 @@ const TEAMKB_HOME = process.env['TEAMKB_HOME']?.trim() || join(HOME, '.teamkb');
 const MARKER = join(TEAMKB_HOME, 'autocapture.enabled');
 const LOG_DIR = join(TEAMKB_HOME, 'autocapture-logs');
 const SETTINGS = join(HOME, '.claude', 'settings.json');
-const HOOK_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'session-end-capture.mjs');
+const HOOKS_DIR = dirname(fileURLToPath(import.meta.url));
+const HOOK_SCRIPT = join(HOOKS_DIR, 'session-end-capture.mjs');
 const HOOK_COMMAND = `node ${HOOK_SCRIPT}`;
+const BOOTSTRAP = join(HOOKS_DIR, '..', 'plugin-runtime', 'bootstrap.cjs');
 
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
+const hostIndex = argv.indexOf('--host');
+const HOST_ARG = hostIndex === -1 ? '' : (argv[hostIndex + 1] ?? '').trim().toLowerCase();
+
+/**
+ * Per-host registration. `file` is the user-level hook file; `event` the hook
+ * event; `entry` the handler object. Codex and Grok share the Claude hooks.json
+ * shape (`hooks.<Event>[] = { matcher?, hooks: [handler] }`).
+ */
+const CODEX_HOME = process.env['CODEX_HOME']?.trim() || join(HOME, '.codex');
+const GROK_HOME = process.env['GROK_HOME']?.trim() || join(HOME, '.grok');
+const captureCommand = (host) => `node ${JSON.stringify(BOOTSTRAP)} capture --host ${host}`;
+const HOSTS = {
+  claude: { file: SETTINGS, event: 'Stop', entry: { type: 'command', command: HOOK_COMMAND }, ownsFile: false },
+  codex: {
+    file: join(CODEX_HOME, 'hooks.json'),
+    event: 'SessionEnd',
+    entry: { type: 'command', command: captureCommand('codex'), timeout: 3 },
+    ownsFile: false,
+  },
+  grok: {
+    file: join(GROK_HOME, 'hooks', 'governed-brain-autocapture.json'),
+    event: 'Stop',
+    entry: { type: 'command', command: captureCommand('grok'), timeout: 5 },
+    ownsFile: true,
+  },
+};
+if (HOST_ARG && !(HOST_ARG in HOSTS)) {
+  console.error(`Unknown --host "${HOST_ARG}". Supported: ${Object.keys(HOSTS).join(', ')}.`);
+  console.error('Other hosts: see hooks/README.md for a hook snippet to add by hand.');
+  process.exit(2);
+}
+const HOST = HOST_ARG || 'claude';
 
 const DISCLOSURE = `
 ────────────────────────────────────────────────────────────────────────────
   Auto-capture for the governed team brain — what you are turning on
 ────────────────────────────────────────────────────────────────────────────
 WHAT IT DOES
-  When a Claude Code session ends on THIS machine, a background job reads that
-  session's transcript, distills AT MOST 5 durable, transferable learnings
+  When an agent session (Claude Code, Codex or Grok Build) ends on THIS machine,
+  a background job reads that session's transcript (or, where the host provides
+  no transcript, its final assistant message), distills AT MOST 5 durable, transferable learnings
   (decisions, patterns, gotchas, conventions), and PROPOSES them to the team
   brain's inbox. That's the same thing you'd do by hand with /brain-save — just
   automatic.
@@ -72,57 +122,85 @@ WHY
 ────────────────────────────────────────────────────────────────────────────
 `;
 
-function readSettings() {
-  if (!existsSync(SETTINGS)) return {};
+function readSettings(file = SETTINGS) {
+  if (!existsSync(file)) return {};
   try {
-    return JSON.parse(readFileSync(SETTINGS, 'utf8'));
+    return JSON.parse(readFileSync(file, 'utf8'));
   } catch (e) {
-    console.error(`Refusing to edit ${SETTINGS} — it is not valid JSON. Fix it first.\n  ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`Refusing to edit ${file} — it is not valid JSON. Fix it first.\n  ${e instanceof Error ? e.message : String(e)}`);
     process.exit(1);
   }
 }
 
-function writeSettings(obj) {
-  mkdirSync(dirname(SETTINGS), { recursive: true });
-  if (existsSync(SETTINGS)) {
-    copyFileSync(SETTINGS, `${SETTINGS}.autocapture-bak`);
+function writeSettings(obj, file = SETTINGS) {
+  mkdirSync(dirname(file), { recursive: true });
+  if (existsSync(file)) {
+    copyFileSync(file, `${file}.autocapture-bak`);
   }
-  writeFileSync(SETTINGS, JSON.stringify(obj, null, 2) + '\n');
+  writeFileSync(file, JSON.stringify(obj, null, 2) + '\n');
 }
 
-/** Is our Stop hook already registered? */
-function hookPresent(settings) {
-  const stop = settings?.hooks?.Stop;
-  if (!Array.isArray(stop)) return false;
-  return stop.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => h?.command === HOOK_COMMAND));
+/** Is our hook already registered for this host? */
+function hookPresent(settings, host = HOSTS.claude) {
+  const groups = settings?.hooks?.[host.event];
+  if (!Array.isArray(groups)) return false;
+  return groups.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => h?.command === host.entry.command));
 }
 
-function addHook(settings) {
+function addHook(settings, host = HOSTS.claude) {
   if (typeof settings.hooks !== 'object' || settings.hooks === null) settings.hooks = {};
-  // `??=` won't repair a Stop that exists but isn't an array (corruption / a
+  // `??=` won't repair an event list that exists but isn't an array (corruption / a
   // different shape) — a later .push() would then throw. Coerce to an array first.
-  if (!Array.isArray(settings.hooks.Stop)) settings.hooks.Stop = [];
-  if (!hookPresent(settings)) {
-    settings.hooks.Stop.push({ matcher: '', hooks: [{ type: 'command', command: HOOK_COMMAND }] });
+  if (!Array.isArray(settings.hooks[host.event])) settings.hooks[host.event] = [];
+  if (!hookPresent(settings, host)) {
+    settings.hooks[host.event].push({ matcher: '', hooks: [{ ...host.entry }] });
   }
   return settings;
 }
 
-function removeHook(settings) {
-  const stop = settings?.hooks?.Stop;
-  if (!Array.isArray(stop)) return settings;
-  settings.hooks.Stop = stop
-    .map((g) => (Array.isArray(g?.hooks) ? { ...g, hooks: g.hooks.filter((h) => h?.command !== HOOK_COMMAND) } : g))
+function removeHook(settings, host = HOSTS.claude) {
+  const groups = settings?.hooks?.[host.event];
+  if (!Array.isArray(groups)) return settings;
+  settings.hooks[host.event] = groups
+    .map((g) =>
+      Array.isArray(g?.hooks) ? { ...g, hooks: g.hooks.filter((h) => h?.command !== host.entry.command) } : g,
+    )
     .filter((g) => !Array.isArray(g?.hooks) || g.hooks.length > 0);
-  if (settings.hooks.Stop.length === 0) delete settings.hooks.Stop;
+  if (settings.hooks[host.event].length === 0) delete settings.hooks[host.event];
   return settings;
+}
+
+/** Remove one host's registration; a file this script owns outright is deleted. */
+function unregister(name) {
+  const host = HOSTS[name];
+  if (!existsSync(host.file)) return;
+  if (host.ownsFile) {
+    rmSync(host.file, { force: true });
+    return;
+  }
+  const settings = readSettings(host.file);
+  if (hookPresent(settings, host)) writeSettings(removeHook(settings, host), host.file);
+}
+
+/** Is a distiller binary on PATH? Capture spawns it (default `claude`). */
+function distillerAvailable() {
+  const bin = process.env['TEAMKB_AUTOCAPTURE_DISTILLER']?.trim() || 'claude';
+  if (bin.includes('/')) return existsSync(bin);
+  const exts = process.platform === 'win32' ? ['.cmd', '.exe', ''] : [''];
+  return (process.env['PATH'] ?? '')
+    .split(process.platform === 'win32' ? ';' : ':')
+    .some((dir) => dir && exts.some((ext) => existsSync(join(dir, bin + ext))));
 }
 
 function status() {
-  const on = existsSync(MARKER) && hookPresent(readSettings());
-  console.log(`auto-capture: ${on ? 'ON' : 'OFF'}`);
-  console.log(`  marker:   ${existsSync(MARKER) ? MARKER : '(none)'}`);
-  console.log(`  hook:     ${hookPresent(readSettings()) ? 'registered in ' + SETTINGS : '(not registered)'}`);
+  const marker = existsSync(MARKER);
+  const registered = Object.entries(HOSTS).filter(([, h]) => existsSync(h.file) && hookPresent(readSettings(h.file), h));
+  console.log(`auto-capture: ${marker && registered.length > 0 ? 'ON' : 'OFF'}`);
+  console.log(`  marker:   ${marker ? MARKER : '(none)'}`);
+  for (const [name, h] of Object.entries(HOSTS)) {
+    const on = registered.some(([n]) => n === name);
+    console.log(`  ${name.padEnd(7)} ${on ? `registered in ${h.file} (${h.event})` : '(not registered)'}`);
+  }
   console.log(`  logs:     ${LOG_DIR}`);
 }
 
@@ -143,15 +221,19 @@ if (args.has('--status')) {
 }
 
 if (args.has('--off')) {
-  const settings = readSettings();
-  writeSettings(removeHook(settings));
+  if (HOST_ARG) {
+    unregister(HOST_ARG);
+    console.log(`auto-capture hook removed for ${HOST_ARG}. Other hosts and the opt-in marker are unchanged.`);
+    process.exit(0);
+  }
+  for (const name of Object.keys(HOSTS)) unregister(name);
   if (existsSync(MARKER)) rmSync(MARKER, { force: true });
   if (args.has('--purge') && existsSync(LOG_DIR)) {
     // Remove the whole logs dir in one call (handles any nested files/dirs safely).
     rmSync(LOG_DIR, { recursive: true, force: true });
     console.log(`Purged local autocapture logs in ${LOG_DIR}.`);
   }
-  console.log('auto-capture DISABLED — the Stop hook + opt-in marker are removed.');
+  console.log('auto-capture DISABLED — every host hook + the opt-in marker are removed.');
   console.log('(Any already-proposed items are in the team inbox; ask an admin to reject any you regret.)');
   process.exit(0);
 }
@@ -165,9 +247,26 @@ if (!consented) {
 mkdirSync(TEAMKB_HOME, { recursive: true });
 writeFileSync(MARKER, `enabled ${new Date().toISOString()}\n`, { mode: 0o600 });
 chmodSync(MARKER, 0o600); // writeFileSync's mode only applies on CREATE; enforce 600 even if it pre-existed looser.
-writeSettings(addHook(readSettings()));
-console.log(`\nauto-capture ENABLED.`);
-console.log(`  • Stop hook registered in ${SETTINGS} (backup: ${SETTINGS}.autocapture-bak)`);
+const host = HOSTS[HOST];
+if (host.ownsFile) {
+  mkdirSync(dirname(host.file), { recursive: true });
+  writeFileSync(host.file, JSON.stringify(addHook({}, host), null, 2) + '\n');
+} else {
+  writeSettings(addHook(readSettings(host.file), host), host.file);
+}
+console.log(`\nauto-capture ENABLED for ${HOST}.`);
+console.log(`  • ${host.event} hook registered in ${host.file}${host.ownsFile ? '' : ` (backup: ${host.file}.autocapture-bak)`}`);
+if (HOST === 'grok' && hookPresent(readSettings(SETTINGS), HOSTS.claude)) {
+  console.log('  ! Grok Build also runs the Claude Code hook in ~/.claude/settings.json, so Grok turns now');
+  console.log('    fire twice. Keep one: `--off --host grok` or `--off --host claude`.');
+}
+if (HOST === 'codex') {
+  console.log('  • Codex skips hooks it has not trusted yet: review and trust it in Codex before relying on it.');
+}
+if (!distillerAvailable()) {
+  console.log('  ! No distiller on PATH: capture launches `claude -p` (or $TEAMKB_AUTOCAPTURE_DISTILLER), so it');
+  console.log('    will skip until Claude Code is installed or that variable names a compatible binary.');
+}
 console.log(`  • opt-in marker: ${MARKER}`);
 console.log(`  • pause anytime: node ${HOOK_SCRIPT.replace(/session-end-capture\.mjs$/, 'enable-autocapture.mjs')} --off`);
 console.log(`  Requires team mode (TEAMKB_API_URL + TEAMKB_API_TOKEN) to actually run — it no-ops otherwise.`);
