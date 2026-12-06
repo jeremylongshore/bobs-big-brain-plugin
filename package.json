@@ -27,6 +27,7 @@
     "bin",
     "onboarding",
     "plugin-runtime/bootstrap.cjs",
+    "plugin-runtime/capture.cjs",
     "plugin-runtime/governed-brain.cjs",
     "plugin-runtime/qmd-command.cjs",
     "plugin-runtime/local-review.cjs",

@@ -50,6 +50,26 @@ Do not describe this tree as a supported Cowork plugin or infer host compatibili
 from native Claude Code validation. A compatible packaging change and actual host
 validation would be separate work; preserve the existing executable layout here.
 
+### Other agent hosts (multi-host packaging, umbrella epic `compile-then-govern-e7j`)
+
+Host-neutral pieces live beside the Claude packaging, never instead of it:
+
+- Root `plugin.json` + `mcp.json` are the [Agent Plugins 1.0](https://agent-plugins.org/specification)
+  manifests. `mcp.json` deliberately has no `env` block: that format expands only `${PLUGIN_ROOT}` /
+  `${PLUGIN_DATA}`, so team mode on those hosts is configured through `~/.teamkb/team.json`.
+- `node plugin-runtime/bootstrap.cjs capture [--host <name>]` is the one session-end capture entry
+  for every host (`plugin-runtime/capture.cjs`, zero dependencies, exits 0 in about 0.1 s). It does
+  not load the MCP bundle. See [`hooks/README.md`](hooks/README.md).
+- `test/manifest-drift.test.ts` fails when any host manifest drifts from `package.json` name/version
+  or stops launching `plugin-runtime/bootstrap.cjs`, and validates the Agent Plugins manifests
+  against the vendored schemas in `schemas/agent-plugins/1.0.0/`. Add a row there for every new
+  host manifest.
+- Skill bodies name tools by bare name (`brain_search`); hosts prefix MCP tools differently
+  (Claude `mcp__governed-brain__*`, Grok `governed-brain__*`). The Claude-only `allowed-tools`
+  frontmatter stays; other hosts ignore unknown keys.
+- A host is "supported" only after a live install + tool call + capture smoke on it. Everything
+  else is "MCP-compatible (untested)".
+
 ### ⚠️ CRITICAL constraint — team mode is dependency-free
 
 The team path uses Node built-ins, dependency-free local contract helpers, `fetch` (global), `zod`, and the MCP SDK —

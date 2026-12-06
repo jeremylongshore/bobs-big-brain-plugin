@@ -10,6 +10,15 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Added
 
+- Add one host-neutral session-end capture entry, `node plugin-runtime/bootstrap.cjs capture
+  [--host <name>]`, that normalises Claude Code, Codex, Grok Build, Cursor, Copilot CLI and Cline
+  hook payloads and launches the existing opt-in, team-only distiller detached. The Claude hook
+  file is now a shim with unchanged session keys. Other hosts are fixture-tested, not yet
+  live-tested. Refs bead `compile-then-govern-e7j.1`, #104.
+- Add Agent Plugins 1.0 root manifests (`plugin.json`, `mcp.json`) beside the unchanged
+  `.claude-plugin/`, and a manifest-drift test that validates them against the vendored published
+  schemas.
+
 - Add separate hand-authored skill eval profiles for synthetic response-policy and
   sibling-trigger cases; no real brain writes, provider run or schedule activation.
   Refs bead `bd_000-projects-qkhp`.

@@ -1,0 +1,213 @@
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const root = fileURLToPath(new URL('..', import.meta.url));
+const capture = require('../plugin-runtime/capture.cjs') as {
+  normalizeHookPayload: (payload: unknown, host?: string) => {
+    host: string;
+    sessionId: string;
+    transcriptPath: string;
+    excerpt: string;
+  };
+  runCapture: (options: {
+    argv?: string[];
+    env?: Record<string, string | undefined>;
+    raw?: string;
+    spawnImpl?: (...args: unknown[]) => unknown;
+  }) => Promise<string>;
+};
+
+/** One fixture per host, shaped after each host's documented session-end payload. */
+const fixtures: Record<string, { host?: string; payload: Record<string, unknown> }> = {
+  claude: {
+    payload: {
+      hook_event_name: 'Stop',
+      session_id: 'S-1',
+      transcript_path: '/tmp/t.jsonl',
+      cwd: '/w',
+    },
+  },
+  codex: {
+    host: 'codex',
+    payload: { hook_event_name: 'SessionEnd', session_id: 'S-1', transcript_path: '/tmp/t.jsonl', cwd: '/w' },
+  },
+  grok: {
+    payload: {
+      hookEventName: 'stop',
+      sessionId: 'S-1',
+      cwd: '/w',
+      workspaceRoot: '/w',
+      lastAssistantMessage: 'We chose SOPS over pass because pass fails without a TTY.',
+    },
+  },
+  cursor: {
+    host: 'cursor',
+    payload: { hook_event_name: 'sessionEnd', conversation_id: 'S-1', transcript_path: '/tmp/t.jsonl' },
+  },
+  copilot: {
+    host: 'copilot',
+    payload: { sessionId: 'S-1', timestamp: 1, cwd: '/w', transcriptPath: '/tmp/t.jsonl' },
+  },
+  cline: {
+    payload: { clineVersion: '4', hookName: 'TaskComplete', taskId: 'S-1', transcriptPath: '/tmp/t.jsonl' },
+  },
+};
+
+describe('normalizeHookPayload', () => {
+  test.each(Object.entries(fixtures))('%s payload yields a session key and a source', (name, fixture) => {
+    const session = capture.normalizeHookPayload(fixture.payload, fixture.host);
+    expect(session.host).toBe(name);
+    expect(session.sessionId).toMatch(/S-1/);
+    expect(session.transcriptPath || session.excerpt).not.toBe('');
+  });
+
+  test('Claude keys stay byte-identical to the pre-1.3 hook', () => {
+    expect(capture.normalizeHookPayload(fixtures.claude.payload).sessionId).toBe('S-1');
+    const noId = capture.normalizeHookPayload({ hook_event_name: 'Stop', transcript_path: '/a/b c.jsonl' });
+    // Same 31-multiplier hash the original hooks/session-end-capture.mjs used.
+    let h = 0;
+    for (const ch of '/a/b c.jsonl') h = (Math.imul(31, h) + ch.charCodeAt(0)) | 0;
+    expect(noId.sessionId).toBe(`transcript:${(h >>> 0).toString(16)}:_a_b_c.jsonl`);
+  });
+
+  test('other hosts are namespaced so hosts never share capture slots', () => {
+    const a = capture.normalizeHookPayload(fixtures.codex.payload, 'codex').sessionId;
+    const b = capture.normalizeHookPayload(fixtures.cursor.payload, 'cursor').sessionId;
+    expect(a).toBe('codex:S-1');
+    expect(b).toBe('cursor:S-1');
+  });
+
+  test('excerpt-only turns get distinct keys per message', () => {
+    const one = capture.normalizeHookPayload({ sessionId: 'S', lastAssistantMessage: 'first' });
+    const two = capture.normalizeHookPayload({ sessionId: 'S', lastAssistantMessage: 'second' });
+    expect(one.sessionId).not.toBe(two.sessionId);
+    expect(one.sessionId.startsWith('grok:S:turn:')).toBe(true);
+  });
+
+  test('an unknown --host value falls back to inference', () => {
+    expect(capture.normalizeHookPayload(fixtures.claude.payload, 'nonsense').host).toBe('claude');
+  });
+
+  test('garbage payloads normalise to an empty session', () => {
+    expect(capture.normalizeHookPayload(null).sessionId).toBe('');
+    expect(capture.normalizeHookPayload({ sessionId: 42 }).sessionId).toBe('');
+  });
+});
+
+describe('runCapture guards and launch', () => {
+  let home: string;
+  let env: Record<string, string>;
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), 'bbb-capture-'));
+    env = { HOME: home, TEAMKB_HOME: home, TEAMKB_API_URL: 'http://brain.test', TEAMKB_API_TOKEN: 't' };
+    writeFileSync(join(home, 'autocapture.enabled'), '');
+  });
+  afterEach(() => rmSync(home, { recursive: true, force: true }));
+
+  test('no marker → skipped, nothing spawned', async () => {
+    rmSync(join(home, 'autocapture.enabled'));
+    let spawned = false;
+    const reason = await capture.runCapture({ env, raw: '{}', spawnImpl: () => (spawned = true) });
+    expect(reason).toMatch(/not enabled/);
+    expect(spawned).toBe(false);
+  });
+
+  test('local mode → skipped (autocapture is a team feature)', async () => {
+    delete (env as Record<string, string | undefined>).TEAMKB_API_URL;
+    expect(await capture.runCapture({ env, raw: '{}' })).toMatch(/team mode not configured/);
+  });
+
+  test('recursive child → skipped', async () => {
+    expect(await capture.runCapture({ env: { ...env, TEAMKB_AUTOCAPTURE_CHILD: '1' }, raw: '{}' })).toBe(
+      'recursive child',
+    );
+  });
+
+  test('non-JSON payload → skipped', async () => {
+    expect(await capture.runCapture({ env, raw: 'not json' })).toMatch(/not JSON/);
+  });
+
+  test('excerpt payload → owner-only excerpt file and a detached distiller', async () => {
+    const calls: unknown[][] = [];
+    const reason = await capture.runCapture({
+      env,
+      raw: JSON.stringify(fixtures.grok.payload),
+      spawnImpl: (...args: unknown[]) => {
+        calls.push(args);
+        return { unref() {}, on() {} };
+      },
+    });
+    expect(reason).toBe('');
+    expect(calls).toHaveLength(1);
+    const [bin, args, opts] = calls[0] as [string, string[], { detached: boolean; env: Record<string, string> }];
+    expect(bin).toBe('claude');
+    expect(opts.detached).toBe(true);
+    expect(opts.env.TEAMKB_AUTOCAPTURE_CHILD).toBe('1');
+    const prompt = args[1];
+    const excerptPath = /at: (\S+\.excerpt\.txt)/.exec(prompt)?.[1] ?? '';
+    expect(readFileSync(excerptPath, 'utf8')).toBe(fixtures.grok.payload.lastAssistantMessage);
+    expect(statSync(excerptPath).mode & 0o777).toBe(0o600);
+    expect(prompt).toContain('grok:S-1:turn:');
+  });
+
+  test('payload with neither transcript nor excerpt → skipped', async () => {
+    const reason = await capture.runCapture({ env, raw: JSON.stringify({ sessionId: 'S' }) });
+    expect(reason).toMatch(/no readable transcript/);
+  });
+});
+
+describe('bootstrap.cjs capture (CLI)', () => {
+  test('returns without waiting for a distiller that runs for ten seconds', () => {
+    const home = mkdtempSync(join(tmpdir(), 'bbb-capture-cli-'));
+    try {
+      writeFileSync(join(home, 'autocapture.enabled'), '');
+      const slow = join(home, 'slow-distiller');
+      writeFileSync(slow, '#!/bin/sh\nsleep 10\n');
+      chmodSync(slow, 0o755);
+      const started = Date.now();
+      const result = spawnSync(process.execPath, [join(root, 'plugin-runtime/bootstrap.cjs'), 'capture', '--host', 'codex'], {
+        input: JSON.stringify({ hook_event_name: 'SessionEnd', session_id: 'S', last_assistant_message: 'x' }),
+        env: {
+          PATH: process.env.PATH,
+          HOME: home,
+          TEAMKB_HOME: home,
+          TEAMKB_API_URL: 'http://brain.test',
+          TEAMKB_API_TOKEN: 't',
+          TEAMKB_AUTOCAPTURE_DISTILLER: slow,
+          TEAMKB_AUTOCAPTURE_DEBUG: '1',
+        },
+        encoding: 'utf8',
+      });
+      const elapsed = Date.now() - started;
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      // Unloaded this is ~100 ms (node startup). The bound only has to prove the
+      // hook never waits for the detached distiller, and must survive a loaded CI
+      // runner; Codex's SessionEnd budget is checked by the live host smoke.
+      expect(elapsed).toBeLessThan(5000);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  test('exits 0 with a debug reason when not enabled', () => {
+    const home = mkdtempSync(join(tmpdir(), 'bbb-capture-cli-'));
+    try {
+      const result = spawnSync(process.execPath, [join(root, 'plugin-runtime/bootstrap.cjs'), 'capture'], {
+        input: '{}',
+        env: { PATH: process.env.PATH, HOME: home, TEAMKB_HOME: home, TEAMKB_AUTOCAPTURE_DEBUG: '1' },
+        encoding: 'utf8',
+      });
+      expect(result.status).toBe(0);
+      expect(result.stderr).toMatch(/not enabled/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});

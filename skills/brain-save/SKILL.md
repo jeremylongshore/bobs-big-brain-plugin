@@ -6,10 +6,10 @@ description: |
   auto-fires. Use when preserving a durable fact without a full recompile or changing
   a memory's lifecycle. Trigger with "/brain-save".
 allowed-tools: "mcp__governed-brain__brain_search, mcp__governed-brain__brain_capture, mcp__governed-brain__brain_govern, mcp__governed-brain__brain_transition, mcp__governed-brain__brain_status, mcp__governed-brain__brain_audit_verify"
-version: 1.0.1
+version: 1.0.2
 author: Jeremy Longshore <jeremy@intentsolutions.io>
 license: Apache-2.0
-compatibility: "Designed for Claude Code; ships with the governed-second-brain plugin. Local mode governs in-process and requires qmd 2.x on PATH for search refresh. Team mode proxies to an authenticated team brain when TEAMKB_API_URL, TEAMKB_API_TOKEN, and TEAMKB_TENANT_ID are configured."
+compatibility: "Tested in Claude Code. Other agent hosts that load SKILL.md and the governed-brain MCP server are MCP-compatible but untested; the body names tools by their bare name because hosts prefix MCP tools differently. Ships with the governed-second-brain plugin. Local mode governs in-process and requires qmd 2.x on PATH for search refresh. Team mode proxies to an authenticated team brain when TEAMKB_API_URL, TEAMKB_API_TOKEN, and TEAMKB_TENANT_ID are configured."
 tags: [brain, governance, save, capture, local-first, team]
 argument-hint: "[save <fact> | retire <memory-id>]"
 disable-model-invocation: true
@@ -32,7 +32,7 @@ are proposing an item for the brain to keep; the deterministic curator owns whet
 
 ## Why this never auto-fires
 
-`disable-model-invocation: true` means Claude will not trigger this from conversation — it runs only
+`disable-model-invocation: true` means the agent will not trigger this from conversation — and on hosts that ignore that Claude Code key, this paragraph is the rule: it runs only
 when you explicitly type it. Writing to **your durable brain** is a deliberate act, not a chat side
 effect. In **local mode** you own the brain outright — no server, token, or role; the only gate is
 that you asked. In **team mode** the same deliberate-act rule holds, and the server _additionally_
