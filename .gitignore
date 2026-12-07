@@ -9,3 +9,6 @@ node_modules/
 coverage/
 # transient esbuild output from scripts/anchor-on-transition.test.mjs (cleaned in after())
 scripts/.anchor-helper-*/
+
+# MCPB bundles + registry entries built by scripts/build-mcpb.mjs
+dist/
