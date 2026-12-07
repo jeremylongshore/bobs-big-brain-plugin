@@ -15,7 +15,7 @@ const SCRIPT = fileURLToPath(new URL('../hooks/enable-autocapture.mjs', import.m
 const STALE = 'node "/old/checkout/plugin-runtime/bootstrap.cjs" capture --host codex';
 const OTHER = 'echo unrelated';
 
-function scratch() {
+function scratch(codexHooks?: string) {
   const dir = mkdtempSync(join(tmpdir(), 'gsb-enable-'));
   const home = join(dir, 'home');
   const codexHome = join(home, '.codex');
@@ -30,6 +30,7 @@ function scratch() {
   const hooksFile = join(codexHome, 'hooks.json');
   writeFileSync(
     hooksFile,
+    codexHooks ??
     JSON.stringify({
       hooks: {
         SessionEnd: [
@@ -45,7 +46,7 @@ function scratch() {
     (JSON.parse(readFileSync(hooksFile, 'utf8')).hooks?.SessionEnd ?? []).flatMap((g: { hooks: { command: string }[] }) =>
       g.hooks.map((h) => h.command),
     );
-  return { run, commands, env };
+  return { run, commands, env, home };
 }
 
 describe('enable-autocapture per-host ownership', () => {
@@ -72,5 +73,45 @@ describe('enable-autocapture per-host ownership', () => {
     expect(ours[0]).toContain(fileURLToPath(new URL('../plugin-runtime/bootstrap.cjs', import.meta.url)));
     expect(commands()).toContain(OTHER);
     expect(existsSync(join(env.TEAMKB_HOME, 'autocapture.enabled'))).toBe(true);
+  });
+
+  test('a malformed host file does not stop --off: marker and other hooks still go, exit 1', () => {
+    const { run, env, home } = scratch('{ not json');
+    const claudeSettings = join(home, '.claude', 'settings.json');
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    writeFileSync(claudeSettings, '{}');
+    expect(run(['--i-consent']).status).toBe(0); // claude hook + marker
+    expect(existsSync(join(env.TEAMKB_HOME, 'autocapture.enabled'))).toBe(true);
+    const status = run(['--status']);
+    expect(status.status).toBe(0);
+    expect(status.stdout).toMatch(/codex\s+unknown: .* not valid JSON/);
+    const off = run(['--off']);
+    expect(off.status).toBe(1);
+    expect(off.stderr).toMatch(/codex hook: .* not valid JSON/);
+    expect(existsSync(join(env.TEAMKB_HOME, 'autocapture.enabled'))).toBe(false);
+    expect(readFileSync(claudeSettings, 'utf8')).not.toContain('session-end-capture');
+    expect(readFileSync(join(env.CODEX_HOME, 'hooks.json'), 'utf8')).toBe('{ not json');
+  });
+
+  test('--off --host grok leaves a file in its slot that holds no hook of ours', () => {
+    const { run, env } = scratch();
+    const grokFile = join(env.GROK_HOME, 'hooks', 'governed-brain-autocapture.json');
+    mkdirSync(join(env.GROK_HOME, 'hooks'), { recursive: true });
+    writeFileSync(grokFile, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: OTHER }] }] } }));
+    expect(run(['--off', '--host', 'grok']).status).toBe(0);
+    expect(existsSync(grokFile)).toBe(true);
+  });
+
+  test('a hand-added bootstrap capture entry counts as the Claude hook', () => {
+    const { run, home } = scratch();
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    const manual = 'node "/somewhere/plugin-runtime/bootstrap.cjs" capture --host claude';
+    writeFileSync(
+      join(home, '.claude', 'settings.json'),
+      JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: manual }] }] } }),
+    );
+    expect(run(['--status']).stdout).toMatch(/claude\s+registered/);
+    expect(run(['--off', '--host', 'claude']).status).toBe(0);
+    expect(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).not.toContain(manual);
   });
 });

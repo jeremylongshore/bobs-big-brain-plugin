@@ -41,7 +41,9 @@ node hooks/enable-autocapture.mjs --off --purge   # pause AND delete local logs
 
 The script recognises its own entries by the command's stable tail (`bootstrap.cjs capture --host
 <name>`, or `hooks/session-end-capture.mjs` for Claude), so `--status` and `--off` still find a
-registration written from a checkout that has since moved, and re-enabling replaces it.
+registration written from a checkout that has since moved, and re-enabling replaces it. `--off`
+removes the opt-in marker first; a host hook file that is not valid JSON is left untouched and
+reported, the other hosts are still cleaned up, and the command exits 1.
 
 No plugin manifest declares this hook, on any host: installing the plugin must never enable
 capture, and Codex's public directory excludes plugins with lifecycle hooks. Codex also skips a

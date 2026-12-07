@@ -71,7 +71,10 @@ const HOSTS = {
     file: SETTINGS,
     event: 'Stop',
     entry: { type: 'command', command: HOOK_COMMAND },
-    owns: (cmd) => cmd === HOOK_COMMAND || (typeof cmd === 'string' && /hooks[\\/]session-end-capture\.mjs"?$/.test(cmd)),
+    owns: (cmd) =>
+      cmd === HOOK_COMMAND ||
+      ownsCapture('claude')(cmd) ||
+      (typeof cmd === 'string' && /hooks[\\/]session-end-capture\.mjs"?$/.test(cmd)),
     ownsFile: false,
   },
   codex: {
@@ -137,6 +140,16 @@ WHY
 ────────────────────────────────────────────────────────────────────────────
 `;
 
+/** Like readSettings, but a host-owned file that is not valid JSON yields null instead of exiting. */
+function tryReadSettings(file) {
+  if (!existsSync(file)) return {};
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 function readSettings(file = SETTINGS) {
   if (!existsSync(file)) return {};
   try {
@@ -188,15 +201,29 @@ function removeHook(settings, host = HOSTS.claude) {
 }
 
 /** Remove one host's registration; a file this script owns outright is deleted. */
+/**
+ * Returns true when the host is left without our hook. A file that is not valid JSON
+ * is left untouched and reported (false), so one broken host file never stops the rest.
+ */
 function unregister(name) {
   const host = HOSTS[name];
-  if (!existsSync(host.file)) return;
-  if (host.ownsFile) {
-    rmSync(host.file, { force: true });
-    return;
+  if (!existsSync(host.file)) return true;
+  const settings = tryReadSettings(host.file);
+  if (settings === null) {
+    console.error(`Could not remove the ${name} hook: ${host.file} is not valid JSON. Fix or edit it by hand.`);
+    return false;
   }
-  const settings = readSettings(host.file);
-  if (hookPresent(settings, host)) writeSettings(removeHook(settings, host), host.file);
+  if (!hookPresent(settings, host)) return true;
+  if (host.ownsFile) rmSync(host.file, { force: true });
+  else writeSettings(removeHook(settings, host), host.file);
+  return true;
+}
+
+function purgeLogs() {
+  if (!args.has('--purge') || !existsSync(LOG_DIR)) return;
+  // Remove the whole logs dir in one call (handles any nested files/dirs safely).
+  rmSync(LOG_DIR, { recursive: true, force: true });
+  console.log(`Purged local autocapture logs in ${LOG_DIR}.`);
 }
 
 /** Is a distiller binary on PATH? Capture spawns it (default `claude`). */
@@ -211,12 +238,23 @@ function distillerAvailable() {
 
 function status() {
   const marker = existsSync(MARKER);
-  const registered = Object.entries(HOSTS).filter(([, h]) => existsSync(h.file) && hookPresent(readSettings(h.file), h));
-  console.log(`auto-capture: ${marker && registered.length > 0 ? 'ON' : 'OFF'}`);
+  const state = Object.fromEntries(
+    Object.entries(HOSTS).map(([name, h]) => {
+      const settings = tryReadSettings(h.file);
+      return [name, settings === null ? 'unreadable' : hookPresent(settings, h) ? 'on' : 'off'];
+    }),
+  );
+  const anyOn = Object.values(state).includes('on');
+  console.log(`auto-capture: ${marker && anyOn ? 'ON' : 'OFF'}`);
   console.log(`  marker:   ${marker ? MARKER : '(none)'}`);
   for (const [name, h] of Object.entries(HOSTS)) {
-    const on = registered.some(([n]) => n === name);
-    console.log(`  ${name.padEnd(7)} ${on ? `registered in ${h.file} (${h.event})` : '(not registered)'}`);
+    const line =
+      state[name] === 'on'
+        ? `registered in ${h.file} (${h.event})`
+        : state[name] === 'unreadable'
+          ? `unknown: ${h.file} is not valid JSON`
+          : '(not registered)';
+    console.log(`  ${name.padEnd(7)} ${line}`);
   }
   console.log(`  logs:     ${LOG_DIR}`);
 }
@@ -239,16 +277,19 @@ if (args.has('--status')) {
 
 if (args.has('--off')) {
   if (HOST_ARG) {
-    unregister(HOST_ARG);
+    const removed = unregister(HOST_ARG);
+    purgeLogs();
+    if (!removed) process.exit(1);
     console.log(`auto-capture hook removed for ${HOST_ARG}. Other hosts and the opt-in marker are unchanged.`);
     process.exit(0);
   }
-  for (const name of Object.keys(HOSTS)) unregister(name);
+  // The marker goes first: without it no host's hook captures anything, whatever happens below.
   if (existsSync(MARKER)) rmSync(MARKER, { force: true });
-  if (args.has('--purge') && existsSync(LOG_DIR)) {
-    // Remove the whole logs dir in one call (handles any nested files/dirs safely).
-    rmSync(LOG_DIR, { recursive: true, force: true });
-    console.log(`Purged local autocapture logs in ${LOG_DIR}.`);
+  const failed = Object.keys(HOSTS).filter((name) => !unregister(name));
+  purgeLogs();
+  if (failed.length > 0) {
+    console.log(`auto-capture DISABLED (opt-in marker removed). Hook not removed for: ${failed.join(', ')} — see above.`);
+    process.exit(1);
   }
   console.log('auto-capture DISABLED — every host hook + the opt-in marker are removed.');
   console.log('(Any already-proposed items are in the team inbox; ask an admin to reject any you regret.)');

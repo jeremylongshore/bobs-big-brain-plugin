@@ -25,7 +25,8 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
   host's own user-level hook file; `--off --host X` removes one host, `--off` removes all. No plugin
   manifest declares the hook (Codex's public directory excludes plugins with lifecycle hooks).
   Registrations are recognised by the command's stable tail, so `--status` and `--off` still find
-  one written from a checkout that has since moved, and re-enabling replaces it.
+  one written from a checkout that has since moved, and re-enabling replaces it. `--off` removes the
+  opt-in marker first and keeps going past a host hook file that is not valid JSON (exit 1).
 - README "Other agent hosts" table with per-host install commands and honest test status.
 - Add Agent Plugins 1.0 root manifests (`plugin.json`, `mcp.json`) beside the unchanged
   `.claude-plugin/`, and a manifest-drift test that validates them against the vendored published
