@@ -1,0 +1,64 @@
+/**
+ * MCPB bundle + MCP Registry entry. The bundle itself is built by
+ * scripts/build-mcpb.mjs (it needs npx + network for the mcpb CLI, so CI does
+ * not pack it); these tests pin what the script emits.
+ */
+import { describe, expect, test } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+// @ts-expect-error — plain ESM build script without type declarations.
+import { bundleFileName, REGISTRY_NAME, RUNTIME_FILES, serverJson } from '../scripts/build-mcpb.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const read = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
+const schemaDir = 'schemas/mcp-registry/2025-12-11';
+
+describe('MCP Registry server.json', () => {
+  const sdkRequire = createRequire(createRequire(import.meta.url).resolve('@modelcontextprotocol/sdk/package.json'));
+  const Ajv = sdkRequire('ajv').default;
+  const ajv = new Ajv({ strict: false, allErrors: true });
+
+  test('the vendored registry schema matches its recorded hash', () => {
+    const source = read(`${schemaDir}/SOURCE.json`);
+    const meta = source.files['server.schema.json'];
+    const bytes = readFileSync(join(root, schemaDir, 'server.schema.json'));
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(meta.sha256);
+  });
+
+  test('the emitted entry validates and points at a hashed release asset', () => {
+    const version = read('package.json').version;
+    const fileName = bundleFileName(version, '');
+    const entry = serverJson({ version, fileName, sha256: 'a'.repeat(64) });
+    const validate = ajv.compile(read(`${schemaDir}/server.schema.json`));
+    expect(validate(entry), JSON.stringify(validate.errors)).toBe(true);
+    expect(entry.name).toBe(REGISTRY_NAME);
+    expect(entry.packages[0].identifier).toBe(
+      `https://github.com/jeremylongshore/bobs-big-brain-plugin/releases/download/v${version}/${fileName}`,
+    );
+    expect(entry.packages[0].fileSha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test('native builds are named per platform', () => {
+    expect(bundleFileName('1.2.0', 'linux-x64')).toBe('governed-second-brain-1.2.0-linux-x64.mcpb');
+  });
+});
+
+describe('MCPB manifest', () => {
+  test('ships every runtime file the bootstrap needs, lockfile included', () => {
+    expect(RUNTIME_FILES).toContain('plugin-runtime/package-lock.json');
+    expect(RUNTIME_FILES).toContain('plugin-runtime/capture.cjs');
+    expect(RUNTIME_FILES).toContain('plugin-runtime/governed-brain.cjs');
+  });
+
+  test('team credentials come from user_config and the token is marked sensitive', () => {
+    const manifest = read('mcpb/manifest.json');
+    expect(manifest.server.mcp_config.env.TEAMKB_API_TOKEN).toBe('${user_config.team_api_token}');
+    expect(manifest.user_config.team_api_token.sensitive).toBe(true);
+    for (const field of Object.values(manifest.user_config) as { required?: boolean }[]) {
+      expect(field.required).toBe(false); // empty = local mode
+    }
+  });
+});

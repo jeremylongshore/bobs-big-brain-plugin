@@ -77,6 +77,12 @@ const HOST_MANIFESTS: HostManifest[] = [
       return { name: d.plugins[0].name, version: pkg.version };
     },
   },
+  {
+    // MCPB bundle manifest (Claude Desktop and other MCPB hosts).
+    path: 'mcpb/manifest.json',
+    identity: (d) => ({ name: d.name, version: d.version }),
+    launch: (d) => d.server?.mcp_config,
+  },
 ];
 
 /** No manifest may declare the capture hook: autocapture is enabled per host by consent only. */
@@ -136,6 +142,9 @@ describe('manifest drift', () => {
       '.github/plugin/plugin.json',
       '.github/plugin/marketplace.json',
       'marketplace.json',
+      'mcpb/manifest.json',
+      'manifest.json',
+      'server.json',
     ];
     const registered = new Set([...HOST_MANIFESTS.map((m) => m.path), ...SERVER_CONFIGS.map((c) => c.path)]);
     const unregistered = known.filter((path) => existsSync(join(root, path)) && !registered.has(path));

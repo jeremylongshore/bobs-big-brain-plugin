@@ -15,6 +15,11 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
   hook payloads and launches the existing opt-in, team-only distiller detached. The Claude hook
   file is now a shim with unchanged session keys. Other hosts are fixture-tested, not yet
   live-tested. Refs bead `compile-then-govern-e7j.1`, #104.
+- Add an MCPB bundle manifest (`mcpb/manifest.json`, optional team settings, token marked
+  sensitive) and `scripts/build-mcpb.mjs`, which packs the bundle and emits an MCP Registry
+  `server.json` with the bundle's SHA-256. The registry schema is vendored and hash-pinned; nothing
+  is published. README documents MCP-only hosts with a generic stdio snippet. Refs bead
+  `compile-then-govern-e7j.4`, #104.
 - Add Codex packaging: a `.codex-plugin/plugin.json` overlay (interface + skills, no hooks) and a
   repo marketplace at `.agents/plugins/marketplace.json`. Installed live from a local checkout into an
   isolated Codex home; `brain_status` and `brain_search` answered, and a real Codex `SessionEnd`
