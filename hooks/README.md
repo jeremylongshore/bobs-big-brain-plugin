@@ -17,7 +17,8 @@ first. (Design and rollout records live in the [umbrella documentation](https://
 
 | File | What it is |
 |---|---|
-| [`session-end-capture.mjs`](session-end-capture.mjs) | The Stop/SessionEnd hook. Three hard guards (opt-in marker · team mode configured · not a recursive child); any unmet → silent no-op. Never blocks or fails your session — the distiller runs **detached** in the background, errors to a log. |
+| [`session-end-capture.mjs`](session-end-capture.mjs) | Compatibility shim for existing Claude Code installs. It forwards to the host-neutral entry below. |
+| [`../plugin-runtime/capture.cjs`](../plugin-runtime/capture.cjs) | The capture logic, run as `node plugin-runtime/bootstrap.cjs capture [--host <name>]`. Hard guards (opt-in marker · team mode configured · not a recursive child · a session id plus a transcript or assistant-message excerpt); any unmet → silent no-op, exit 0. The distiller runs **detached**; the hook returns in about 0.1 s. |
 | [`enable-autocapture.mjs`](enable-autocapture.mjs) | The **consent-gated** enable/disable flow. Prints the full disclosure, requires `I CONSENT`, then registers the hook in *your* `~/.claude/settings.json` (with a backup) + a marker. `--off` pauses, `--off --purge` also deletes local logs, `--status` shows state. |
 
 ## Enable / pause
@@ -32,10 +33,42 @@ node hooks/enable-autocapture.mjs --off --purge   # pause AND delete local logs
 Requires **team mode** (`TEAMKB_API_URL` + your `TEAMKB_API_TOKEN`) to actually run —
 it no-ops otherwise.
 
+## One entry for every agent host
+
+Any host that can run a command when a session or turn ends calls the same entry with its hook
+JSON on stdin:
+
+```bash
+node <plugin-root>/plugin-runtime/bootstrap.cjs capture --host <claude|codex|grok|cursor|copilot|vscode|cline|droid>
+```
+
+The entry normalises the payload: snake_case keys (Claude Code, Codex, Cursor) and camelCase keys
+(Grok Build, Copilot CLI), `transcript_path`/`transcriptPath`, and the session id under
+`session_id`, `sessionId`, `conversation_id` or Cline's `taskId`. When a host sends no transcript
+path but does send the final assistant message (`last_assistant_message`/`lastAssistantMessage`),
+the distiller reads that excerpt from an owner-only file in `~/.teamkb/autocapture-logs/`. Turns
+with different final messages get distinct capture slots, so their learnings do not collide.
+Claude Code session keys are unchanged from earlier releases, so re-distilling a session after an
+upgrade still collapses onto the same proposals.
+
+Current limits, stated plainly:
+
+- Only the Claude Code path has been exercised end to end. Other hosts' payload shapes are covered
+  by synthetic fixtures in `test/capture.test.ts`; a host counts as supported only after a live
+  install, tool call and capture smoke on that host.
+- The distiller is still a headless `claude -p` run, so capture needs Claude Code on `PATH`.
+  `TEAMKB_AUTOCAPTURE_DISTILLER` names a different binary that accepts the same flags.
+- Grok Build's `SessionEnd` payload carries neither a transcript path nor a message, so on Grok
+  capture works from `Stop` (per-turn excerpts) or not at all.
+- Grok Build also reads hooks from `~/.claude/settings.json`. If autocapture is enabled there, Grok
+  turns fire it too, labelled by the payload shape.
+
 ## What it does NOT do
 
-- It does **not** send your raw transcript anywhere — only the distilled, durable
-  learnings the model judges worth keeping.
+- It does **not** send your raw transcript to the team brain — only the distilled proposals. The
+  distiller is a headless Claude Code run, so the transcript (or excerpt) it reads goes to the model
+  provider like any other session. Its tools are restricted by flags: `Read` plus the
+  `brain_capture` MCP tool, everything else denied.
 - The distiller and deterministic server filters reduce secret/PII disclosure risk; they cannot guarantee detection of arbitrary sensitive content. Review the disclosure before enabling it.
 - It proposes to the team inbox; intake and local logs/outbox can be durable before promotion. Member-authored proposals follow server quarantine/governance rules. A proposal is not an approved memory.
 

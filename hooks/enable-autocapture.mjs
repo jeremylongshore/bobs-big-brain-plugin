@@ -44,10 +44,12 @@ WHAT IT DOES
   automatic.
 
 WHAT IT DOES **NOT** DO
-  • It does NOT send your raw transcript anywhere. Only the distilled learnings
-    the model judges durable leave this machine.
-  • It NEVER captures secrets, tokens, credentials, or PII (the distiller strips
-    them, and the server's deterministic gate blocks them as a backstop).
+  • It does NOT send your raw transcript to the team brain. The distiller is a
+    headless Claude Code run, so — like any session — it sends what it reads to
+    the model provider. Only the distilled proposals go to the brain.
+  • It is told never to capture secrets, tokens, credentials, or PII, and the
+    server's deterministic gate screens proposals as a backstop. Neither can
+    guarantee detection of arbitrary sensitive content.
   • It writes NOTHING durable. Every proposal lands QUARANTINED and is governed
     by deterministic code + reviewed by an agent before anything is remembered.
     You are proposing; the brain disposes — with a hash-chained receipt.

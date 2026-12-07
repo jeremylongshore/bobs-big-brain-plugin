@@ -116,6 +116,13 @@ function main() {
 }
 
 if (require.main === module) {
+  // `bootstrap.cjs capture [--host <name>]`: the host-neutral session-end capture
+  // entry. It never loads the MCP bundle or provisions native modules, so it stays
+  // fast enough for synchronous host hooks, and it always exits 0.
+  if (process.argv[2] === 'capture') {
+    require('./capture.cjs').main({ argv: process.argv.slice(3) });
+    return;
+  }
   try {
     main();
   } catch (error) {

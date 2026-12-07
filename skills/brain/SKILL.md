@@ -6,10 +6,10 @@ description: |
   captured about architecture, infrastructure, decisions, or operating practices.
   Trigger with "/brain", "ask the brain", or "check my knowledge base".
 allowed-tools: "mcp__governed-brain__brain_search"
-version: 1.2.1
+version: 1.2.2
 author: Jeremy Longshore <jeremy@intentsolutions.io>
 license: Apache-2.0
-compatibility: "Designed for Claude Code; ships with the governed-second-brain plugin (governed-brain MCP server), which auto-wires the governed-brain MCP server. Works in both modes: local (in-process, needs qmd on PATH) and team (proxies to your team brain when TEAMKB_API_URL is set). Same brain_search either way."
+compatibility: "Tested in Claude Code. Other agent hosts that load SKILL.md and the governed-brain MCP server are MCP-compatible but untested; the body names tools by their bare name (brain_search) because hosts prefix MCP tools differently. Ships with the governed-second-brain plugin. Works in both modes: local (in-process, needs qmd on PATH) and team (proxies to your team brain when TEAMKB_API_URL is set). Same brain_search either way."
 tags: [brain, knowledge, search, citations, governance, local-first, team]
 argument-hint: "[question]"
 model: inherit

@@ -1,0 +1,15 @@
+{
+  "source": "https://agent-plugins.org/schemas/1.0.0/",
+  "fetched": "2026-12-06",
+  "note": "Verbatim copies of the published Agent Plugins 1.0.0 JSON Schemas, used offline by test/manifest-drift.test.ts. Re-fetch and update the hashes deliberately; the spec defines further semantic requirements these schemas do not encode.",
+  "files": {
+    "plugin.schema.json": {
+      "url": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+      "sha256": "0a4aad95ce337878ad38802ebf0daa3fde76abe3f65400c86bcbb1ec0b3ab883"
+    },
+    "mcp.schema.json": {
+      "url": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+      "sha256": "6539175bfcdf43085855183e86da40ea94b166547a72b47ae9a0a390516d3acb"
+    }
+  }
+}
