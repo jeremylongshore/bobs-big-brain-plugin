@@ -123,6 +123,12 @@ if (require.main === module) {
     require('./capture.cjs').main({ argv: process.argv.slice(3) });
     return;
   }
+  // `bootstrap.cjs http [--port <n>] [--host <loopback>]`: serve this same server over
+  // loopback MCP Streamable HTTP with a bearer token (see http.cjs).
+  if (process.argv[2] === 'http') {
+    require('./http.cjs').main({ argv: process.argv.slice(3) });
+    return;
+  }
   try {
     main();
   } catch (error) {

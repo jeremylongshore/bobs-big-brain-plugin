@@ -21,6 +21,7 @@ const cleanupFiles = ['bin/installer-cleanup.mjs', 'bin/installer-cleanup.py'];
 const runtimeFiles = [
   'plugin-runtime/bootstrap.cjs',
   'plugin-runtime/capture.cjs',
+  'plugin-runtime/http.cjs',
   'plugin-runtime/governed-brain.cjs',
   'plugin-runtime/qmd-command.cjs',
   'plugin-runtime/local-review.cjs',

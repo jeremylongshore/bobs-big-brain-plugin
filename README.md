@@ -424,6 +424,30 @@ local tools listed, `brain_status` answered); it has not been installed in Claud
 registry entry is valid to publish only after the bundle is attached to the matching GitHub
 release.
 
+#### Remote MCP over HTTP (for clients that only take a URL)
+
+```bash
+node plugin-runtime/bootstrap.cjs http            # http://127.0.0.1:8765/mcp
+node plugin-runtime/bootstrap.cjs http --port 9000
+```
+
+This serves the same server (same mode, same tools) over MCP Streamable HTTP, as a bridge to the stdio
+server it starts. It binds loopback only and refuses any other address. Every request needs
+`Authorization: Bearer <token>`. The token is read from `TEAMKB_HTTP_TOKEN` (32+ characters) or from
+`~/.teamkb/http-token`, which is created owner-only on first start; it is never printed. A request
+with a browser `Origin` header is refused unless the origin is loopback or listed in
+`TEAMKB_HTTP_ALLOWED_ORIGINS`; allowed origins get CORS headers and a preflight answer. A request the
+bridge times out (120 s) is also cancelled in the server. Responses are plain JSON; there is no server-sent event stream.
+
+Reaching it from a web app means running your own HTTPS tunnel to that port. Treat the token as a
+password: whoever holds it can call every tool the server exposes, including writes. The bridge
+offers bearer-token auth only, so web connectors that support only OAuth cannot use it.
+
+Tested on Linux with `curl` and the official MCP TypeScript SDK client (`StreamableHTTPClientTransport`):
+initialize, `tools/list` and `brain_status` in local mode; 401 without the token, 403 for a foreign
+origin. Not yet tested with ChatGPT, claude.ai, grok.com or any other hosted connector, or through a
+tunnel.
+
 Codex asks before each MCP tool call by default; approve the `governed-brain` tools there. Opt-in
 auto-capture is registered per host by consent, never by installing the plugin:
 `node hooks/enable-autocapture.mjs --host <claude|codex|grok>` (source checkout; see
