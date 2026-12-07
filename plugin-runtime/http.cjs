@@ -146,17 +146,28 @@ function createBridge(child, { timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
     child.stdin.write(`${JSON.stringify(message)}\n`);
   }
 
-  function call(method, params) {
+  function cancelInternal(id, reason) {
+    if (!closed) send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: id, reason } });
+  }
+
+  function call(method, params, clientId) {
     if (closed) return Promise.resolve({ error: { code: -32603, message: 'governed-brain server exited' } });
     const id = ++nextId;
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         pending.delete(id);
+        cancelInternal(id, 'timed out at the HTTP bridge'); // stop the child's work, not just the wait
         resolve({ error: { code: -32603, message: `${method} timed out` } });
       }, timeoutMs);
-      pending.set(id, { resolve, timer });
+      pending.set(id, { resolve, timer, clientId });
       send({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) });
     });
+  }
+
+  /** The internal id for a client's request id, only when exactly one pending request has it. */
+  function internalIdFor(clientId) {
+    const matches = [...pending].filter(([, w]) => w.clientId === clientId).map(([id]) => id);
+    return matches.length === 1 ? matches[0] : undefined;
   }
 
   /** Handle one client JSON-RPC message; resolves to the response, or null for none. */
@@ -168,19 +179,26 @@ function createBridge(child, { timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
         if (initializedNotified) return null;
         initializedNotified = true;
       }
+      if (message.method === 'notifications/cancelled') {
+        // Rewrite to the internal id; if the client id is unknown or ambiguous across
+        // clients, drop it rather than risk cancelling someone else's request.
+        const internal = internalIdFor(message.params?.requestId);
+        if (internal !== undefined) cancelInternal(internal, message.params?.reason);
+        return null;
+      }
       if (!closed) send({ jsonrpc: '2.0', method: message.method, ...(message.params ? { params: message.params } : {}) });
       return null;
     }
     if (!isRequest) return null; // a response to a server request: none are ever made
     let reply;
     if (message.method === 'initialize') {
-      initialized ??= call('initialize', message.params).then((result) => {
+      initialized ??= call('initialize', message.params, message.id).then((result) => {
         if (result.error) initialized = null; // let a later initialize retry
         return result;
       });
       reply = await initialized;
     } else {
-      reply = await call(message.method, message.params);
+      reply = await call(message.method, message.params, message.id);
     }
     const { id: _internal, ...rest } = reply;
     return { ...rest, jsonrpc: '2.0', id: message.id };
@@ -217,11 +235,26 @@ function createHttpHandler({ bridge, token, env = process.env }) {
   return async (req, res) => {
     const path = (req.url ?? '').split('?')[0];
     if (path !== '/mcp') return json(res, 404, rpcError(-32601, 'not found; the endpoint is /mcp'));
-    if (!originAllowed(req.headers.origin, env)) return json(res, 403, rpcError(-32600, 'origin not allowed'));
+    const origin = req.headers.origin;
+    if (!originAllowed(origin, env)) return json(res, 403, rpcError(-32600, 'origin not allowed'));
+    if (origin) {
+      // Browser clients on an allowed origin: answer CORS so they can send and read.
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    if (req.method === 'OPTIONS') {
+      // Preflight carries no credentials; it reveals nothing beyond what the origin check allowed.
+      res.writeHead(204, {
+        'Access-Control-Allow-Methods': 'POST',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id',
+        'Access-Control-Max-Age': '600',
+      });
+      return res.end();
+    }
     if (!authorized(req.headers.authorization, token)) {
       return json(res, 401, rpcError(-32600, 'missing or invalid bearer token'), { 'WWW-Authenticate': 'Bearer' });
     }
-    if (req.method !== 'POST') return json(res, 405, rpcError(-32600, 'only POST is supported'), { Allow: 'POST' });
+    if (req.method !== 'POST') return json(res, 405, rpcError(-32600, 'only POST is supported'), { Allow: 'POST, OPTIONS' });
     if (bridge.closed) return json(res, 503, rpcError(-32603, 'governed-brain server exited'));
     let message;
     try {

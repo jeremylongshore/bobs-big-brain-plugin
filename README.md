@@ -436,7 +436,8 @@ server it starts. It binds loopback only and refuses any other address. Every re
 `Authorization: Bearer <token>`. The token is read from `TEAMKB_HTTP_TOKEN` (32+ characters) or from
 `~/.teamkb/http-token`, which is created owner-only on first start; it is never printed. A request
 with a browser `Origin` header is refused unless the origin is loopback or listed in
-`TEAMKB_HTTP_ALLOWED_ORIGINS`. Responses are plain JSON; there is no server-sent event stream.
+`TEAMKB_HTTP_ALLOWED_ORIGINS`; allowed origins get CORS headers and a preflight answer. A request the
+bridge times out (120 s) is also cancelled in the server. Responses are plain JSON; there is no server-sent event stream.
 
 Reaching it from a web app means running your own HTTPS tunnel to that port. Treat the token as a
 password: whoever holds it can call every tool the server exposes, including writes. The bridge

@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
@@ -22,7 +23,7 @@ const bridgeModule = require('../plugin-runtime/http.cjs') as {
   originAllowed: (origin: string | undefined, env?: Record<string, string>) => boolean;
 };
 
-const TOKEN = 'a'.repeat(64);
+const TOKEN = randomBytes(32).toString('hex'); // ephemeral, generated per run
 const dir = mkdtempSync(join(tmpdir(), 'gsb-http-'));
 const FAKE = join(dir, 'fake-mcp.cjs');
 const LOG = join(dir, 'received.jsonl');
@@ -45,6 +46,20 @@ process.stdin.on('data', (c) => {
   }
 });`,
 );
+
+
+/** Poll a JSONL file until `done(lines)` holds (or 5 s pass): child start-up is slow under load. */
+async function waitForLines(file: string, done: (lines: { method?: string; id?: unknown; params?: any }[]) => boolean) {
+  const read = () => {
+    try {
+      return readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    } catch {
+      return [];
+    }
+  };
+  for (let i = 0; i < 100 && !done(read()); i++) await new Promise((r) => setTimeout(r, 50));
+  return read();
+}
 
 let child: ChildProcess;
 let server: Server;
@@ -99,7 +114,19 @@ describe('http bridge: access control', () => {
     expect((await fetch(`${base}/other`)).status).toBe(404);
     const get = await fetch(`${base}/mcp`, { headers: { Authorization: `Bearer ${TOKEN}` } });
     expect(get.status).toBe(405);
-    expect(get.headers.get('allow')).toBe('POST');
+    expect(get.headers.get('allow')).toBe('POST, OPTIONS');
+  });
+
+  test('an allowed origin gets a CORS preflight and CORS headers; a foreign one does not', async () => {
+    const pre = await fetch(`${base}/mcp`, { method: 'OPTIONS', headers: { Origin: 'https://chat.example' } });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('access-control-allow-origin')).toBe('https://chat.example');
+    expect(pre.headers.get('access-control-allow-headers')).toMatch(/Authorization/);
+    const call = await post({ jsonrpc: '2.0', id: 9, method: 'ping' }, { Origin: 'https://chat.example' });
+    expect(call.headers.get('access-control-allow-origin')).toBe('https://chat.example');
+    const evil = await fetch(`${base}/mcp`, { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } });
+    expect(evil.status).toBe(403);
+    expect(evil.headers.get('access-control-allow-origin')).toBeNull();
   });
 
   test('batches and malformed bodies -> 400', async () => {
@@ -176,4 +203,45 @@ describe('http bridge: startup guards', () => {
     expect((await call(2)).status).toBe(503);
     local.close();
   });
+
+  test('a timed-out request is cancelled in the child with its internal id', async () => {
+    const quietLog = join(dir, 'quiet.jsonl');
+    const quiet = spawn(
+      process.execPath,
+      ['-e', `process.stdin.on('data', (c) => require('node:fs').appendFileSync(${JSON.stringify(quietLog)}, c))`],
+      { stdio: ['pipe', 'pipe', 'inherit'] },
+    );
+    const bridge = bridgeModule.createBridge(quiet, { timeoutMs: 100 });
+    const reply = (await bridge.handle({ jsonrpc: '2.0', id: 'c1', method: 'tools/call', params: {} })) as {
+      id: string;
+      error: { message: string };
+    };
+    expect(reply.id).toBe('c1');
+    expect(reply.error.message).toMatch(/timed out/);
+    const lines = await waitForLines(quietLog, (ls) => ls.some((m) => m.method === 'notifications/cancelled'));
+    const internal = lines.find((m) => m.method === 'tools/call').id;
+    expect(lines.find((m) => m.method === 'notifications/cancelled')?.params.requestId).toBe(internal);
+    quiet.kill();
+  });
+
+  test('a client cancellation is rewritten to the internal id, and an ambiguous one is dropped', async () => {
+    const log2 = join(dir, 'cancel.jsonl');
+    const sink = spawn(
+      process.execPath,
+      ['-e', `process.stdin.on('data', (c) => require('node:fs').appendFileSync(${JSON.stringify(log2)}, c))`],
+      { stdio: ['pipe', 'pipe', 'inherit'] },
+    );
+    const bridge = bridgeModule.createBridge(sink, { timeoutMs: 60_000 }); // no timeout cancels in this test
+    void bridge.handle({ jsonrpc: '2.0', id: 'solo', method: 'tools/call', params: {} });
+    void bridge.handle({ jsonrpc: '2.0', id: 'dup', method: 'tools/call', params: {} });
+    void bridge.handle({ jsonrpc: '2.0', id: 'dup', method: 'tools/call', params: {} });
+    await bridge.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 'solo' } });
+    await bridge.handle({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 'dup' } });
+    const lines = await waitForLines(log2, (ls) => ls.length >= 4);
+    const calls = lines.filter((m) => m.method === 'tools/call').map((m) => m.id);
+    const cancels = lines.filter((m) => m.method === 'notifications/cancelled').map((m) => m.params.requestId);
+    expect(cancels).toEqual([calls[0]]); // only "solo", by its internal id; never the raw client id
+    sink.kill();
+  });
 });
+
