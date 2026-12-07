@@ -10,6 +10,7 @@
  * only need to add a row to HOST_MANIFESTS.
  */
 import { describe, expect, test } from 'vitest';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -19,7 +20,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path: string): Record<string, any> => JSON.parse(readFileSync(join(root, path), 'utf8'));
 
 const pkg = read('package.json');
-const NAME = 'governed-second-brain';
+const NAME: string = pkg.name;
 const SERVER = 'governed-brain';
 const ENTRY = 'plugin-runtime/bootstrap.cjs';
 
@@ -86,6 +87,30 @@ describe('manifest drift', () => {
     expect(server.args).toEqual([`${prefix}${ENTRY}`]);
   });
 
+  test('every known host-manifest location present in the repo is registered here', () => {
+    // Locations hosts read plugin or marketplace manifests from. A file at one of
+    // these paths that is not in HOST_MANIFESTS / SERVER_CONFIGS escapes the drift gate.
+    const known = [
+      'plugin.json',
+      'mcp.json',
+      '.mcp.json',
+      '.claude-plugin/plugin.json',
+      '.claude-plugin/marketplace.json',
+      '.codex-plugin/plugin.json',
+      '.agents/plugins/marketplace.json',
+      '.cursor-plugin/plugin.json',
+      '.grok-plugin/marketplace.json',
+      '.grok-plugin/plugin.json',
+      '.plugin/plugin.json',
+      '.github/plugin/plugin.json',
+      '.github/plugin/marketplace.json',
+      'marketplace.json',
+    ];
+    const registered = new Set([...HOST_MANIFESTS.map((m) => m.path), ...SERVER_CONFIGS.map((c) => c.path)]);
+    const unregistered = known.filter((path) => existsSync(join(root, path)) && !registered.has(path));
+    expect(unregistered).toEqual([]);
+  });
+
   test('the bootstrap entry exists', () => {
     expect(existsSync(join(root, ENTRY))).toBe(true);
   });
@@ -107,7 +132,13 @@ describe('Agent Plugins 1.0 schema conformance', () => {
     expect(ok).toBe(true);
   });
 
-  test('the vendored schemas are the 1.0.0 documents they claim to be', () => {
+  test('the vendored schemas match their recorded upstream hashes and ids', () => {
+    const source = read(`${schemaDir}/SOURCE.json`);
+    for (const [file, meta] of Object.entries(source.files as Record<string, { url: string; sha256: string }>)) {
+      const bytes = readFileSync(join(root, schemaDir, file));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(meta.sha256);
+      expect(read(`${schemaDir}/${file}`).$id).toBe(meta.url);
+    }
     expect(read(`${schemaDir}/plugin.schema.json`).$id).toBe(read('plugin.json').$schema);
     expect(read(`${schemaDir}/mcp.schema.json`).$id).toBe(read('mcp.json').$schema);
   });

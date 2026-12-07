@@ -10,9 +10,12 @@
  * DETACHED and this process exits immediately (Codex gives SessionEnd hooks 1 s
  * by default, 3 s at most, and runs them synchronously).
  *
- * It writes NOTHING durable itself. The distiller can only call brain_capture in
- * team mode, so every learning is a governed proposal (014-AT-DECR). No new write
- * path exists here.
+ * It writes no brain state itself; it creates owner-only local logs (and, for
+ * hosts without a transcript, an excerpt file). The distiller is a headless
+ * Claude Code run whose tools are restricted at the client (`--tools Read`,
+ * `--allowedTools Read,mcp__governed-brain__brain_capture`, `--permission-mode
+ * dontAsk`), so every learning reaches the brain as a governed brain_capture
+ * proposal (014-AT-DECR). Server-side role checks still apply to its token.
  *
  * Hard guards, ALL required (any unmet → exit 0, silent no-op):
  *   1. Opt-in marker `$TEAMKB_HOME/autocapture.enabled` exists (or TEAMKB_AUTOCAPTURE=1).
@@ -31,6 +34,9 @@ const { join } = require('node:path');
 
 /** Hosts we know the hook payload shape of. Anything else is normalised generically. */
 const KNOWN_HOSTS = ['claude', 'codex', 'grok', 'cursor', 'copilot', 'vscode', 'cline', 'droid', 'generic'];
+
+/** The only tools the distiller may use without a prompt (dontAsk denies everything else). */
+const DISTILLER_ALLOWED_TOOLS = 'Read,mcp__governed-brain__brain_capture';
 
 /** Longest excerpt handed to the distiller. Keeps the 0600 temp file bounded. */
 const EXCERPT_LIMIT = 64 * 1024;
@@ -85,16 +91,18 @@ function normalizeHookPayload(payload, hostHint) {
     'task_id',
   ]);
   if (!sessionId && transcriptPath) sessionId = legacyTranscriptKey(transcriptPath);
-  // An excerpt is one turn, not a whole session. Key it by its own content so
-  // learnings from different turns of one session get distinct capture slots
-  // instead of colliding on sessionId + learningIndex.
-  if (sessionId && !transcriptPath && excerpt) {
-    sessionId = `${sessionId}:turn:${createHash('sha256').update(excerpt).digest('hex').slice(0, 12)}`;
-  }
+  if (!sessionId) return { host, sessionId, transcriptPath, excerpt };
   // Claude keys stay byte-identical to the pre-1.3 hook so re-distilling a
   // session after an upgrade collapses onto the same capture slots. Other hosts
-  // are namespaced so two hosts can never share a slot by accident.
-  if (sessionId && host !== 'claude') sessionId = `${host}:${sessionId}`.slice(0, 200);
+  // are namespaced so two hosts can never share a slot by accident. The base id
+  // is bounded BEFORE the turn suffix is appended, so truncation never drops it.
+  if (host !== 'claude') sessionId = `${host}:${sessionId}`.slice(0, 160);
+  // An excerpt is one turn, not a whole session. Key it by its own content so
+  // learnings from turns with different final messages get distinct capture
+  // slots instead of colliding on sessionId + learningIndex.
+  if (!transcriptPath && excerpt) {
+    sessionId = `${sessionId}:turn:${createHash('sha256').update(excerpt).digest('hex').slice(0, 12)}`;
+  }
   return { host, sessionId, transcriptPath, excerpt };
 }
 
@@ -220,12 +228,18 @@ async function runCapture({ argv = process.argv.slice(2), env = process.env, raw
   }
 
   const team = resolveTeamConfig(env);
+  // Placeholders, not values: Claude Code expands ${VAR} from the child's
+  // environment (set below), so the bearer token never appears in argv / ps.
   const mcpConfig = JSON.stringify({
     mcpServers: {
       'governed-brain': {
         command: 'node',
         args: [runtime],
-        env: { TEAMKB_API_URL: team.apiUrl, TEAMKB_API_TOKEN: team.apiToken, TEAMKB_TENANT_ID: team.tenantId },
+        env: {
+          TEAMKB_API_URL: '${TEAMKB_API_URL}',
+          TEAMKB_API_TOKEN: '${TEAMKB_API_TOKEN}',
+          TEAMKB_TENANT_ID: '${TEAMKB_TENANT_ID}',
+        },
       },
     },
   });
@@ -242,7 +256,21 @@ async function runCapture({ argv = process.argv.slice(2), env = process.env, raw
   try {
     const child = spawnImpl(
       distiller,
-      ['-p', buildPrompt(session, sourceLine), '--mcp-config', mcpConfig, '--strict-mcp-config', '--dangerously-skip-permissions'],
+      [
+        '-p',
+        buildPrompt(session, sourceLine),
+        '--mcp-config',
+        mcpConfig,
+        '--strict-mcp-config',
+        // Enforced, not just requested: Read is the only built-in tool, and the
+        // only pre-approved MCP tool is brain_capture; dontAsk denies the rest.
+        '--tools',
+        'Read',
+        '--allowedTools',
+        DISTILLER_ALLOWED_TOOLS,
+        '--permission-mode',
+        'dontAsk',
+      ],
       {
         detached: true,
         stdio: ['ignore', logFd, logFd],
@@ -278,4 +306,4 @@ async function main(options) {
   process.exit(0);
 }
 
-module.exports = { KNOWN_HOSTS, guardFailure, main, normalizeHookPayload, resolveTeamConfig, runCapture };
+module.exports = { DISTILLER_ALLOWED_TOOLS, KNOWN_HOSTS, guardFailure, main, normalizeHookPayload, resolveTeamConfig, runCapture };

@@ -36,6 +36,8 @@
     "plugin-runtime/package-lock.json",
     "gsb.lock.json",
     ".claude-plugin",
+    "plugin.json",
+    "mcp.json",
     "skills",
     ".mcp.json",
     "README.md",

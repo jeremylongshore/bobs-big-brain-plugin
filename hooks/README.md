@@ -46,8 +46,8 @@ The entry normalises the payload: snake_case keys (Claude Code, Codex, Cursor) a
 (Grok Build, Copilot CLI), `transcript_path`/`transcriptPath`, and the session id under
 `session_id`, `sessionId`, `conversation_id` or Cline's `taskId`. When a host sends no transcript
 path but does send the final assistant message (`last_assistant_message`/`lastAssistantMessage`),
-the distiller reads that excerpt from an owner-only file in `~/.teamkb/autocapture-logs/`. Each
-excerpt gets its own capture slots, so learnings from different turns cannot overwrite each other.
+the distiller reads that excerpt from an owner-only file in `~/.teamkb/autocapture-logs/`. Turns
+with different final messages get distinct capture slots, so their learnings do not collide.
 Claude Code session keys are unchanged from earlier releases, so re-distilling a session after an
 upgrade still collapses onto the same proposals.
 
@@ -65,8 +65,10 @@ Current limits, stated plainly:
 
 ## What it does NOT do
 
-- It does **not** send your raw transcript anywhere — only the distilled, durable
-  learnings the model judges worth keeping.
+- It does **not** send your raw transcript to the team brain — only the distilled proposals. The
+  distiller is a headless Claude Code run, so the transcript (or excerpt) it reads goes to the model
+  provider like any other session. Its tools are restricted by flags: `Read` plus the
+  `brain_capture` MCP tool, everything else denied.
 - The distiller and deterministic server filters reduce secret/PII disclosure risk; they cannot guarantee detection of arbitrary sensitive content. Review the disclosure before enabling it.
 - It proposes to the team inbox; intake and local logs/outbox can be durable before promotion. Member-authored proposals follow server quarantine/governance rules. A proposal is not an approved memory.
 

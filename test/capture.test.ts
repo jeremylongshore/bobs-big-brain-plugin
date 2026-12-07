@@ -90,6 +90,13 @@ describe('normalizeHookPayload', () => {
     expect(one.sessionId.startsWith('grok:S:turn:')).toBe(true);
   });
 
+  test('a very long session id keeps its turn suffix', () => {
+    const one = capture.normalizeHookPayload({ sessionId: 'x'.repeat(500), lastAssistantMessage: 'a' });
+    const two = capture.normalizeHookPayload({ sessionId: 'x'.repeat(500), lastAssistantMessage: 'b' });
+    expect(one.sessionId).toMatch(/:turn:[0-9a-f]{12}$/);
+    expect(one.sessionId).not.toBe(two.sessionId);
+  });
+
   test('an unknown --host value falls back to inference', () => {
     expect(capture.normalizeHookPayload(fixtures.claude.payload, 'nonsense').host).toBe('claude');
   });
@@ -154,6 +161,15 @@ describe('runCapture guards and launch', () => {
     expect(readFileSync(excerptPath, 'utf8')).toBe(fixtures.grok.payload.lastAssistantMessage);
     expect(statSync(excerptPath).mode & 0o777).toBe(0o600);
     expect(prompt).toContain('grok:S-1:turn:');
+    // The token never appears in argv; tools are restricted by flags, not by the prompt.
+    expect(args.join(' ')).not.toContain('"t"');
+    expect(args).not.toContain('--dangerously-skip-permissions');
+    expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2)).toEqual(['--tools', 'Read']);
+    expect(args[args.indexOf('--allowedTools') + 1]).toBe('Read,mcp__governed-brain__brain_capture');
+    expect(args[args.indexOf('--permission-mode') + 1]).toBe('dontAsk');
+    const config = JSON.parse(args[args.indexOf('--mcp-config') + 1]);
+    expect(config.mcpServers['governed-brain'].env.TEAMKB_API_TOKEN).toBe('${TEAMKB_API_TOKEN}');
+    expect(opts.env.TEAMKB_API_TOKEN).toBe('t');
   });
 
   test('payload with neither transcript nor excerpt → skipped', async () => {
@@ -187,9 +203,9 @@ describe('bootstrap.cjs capture (CLI)', () => {
       const elapsed = Date.now() - started;
       expect(result.status).toBe(0);
       expect(result.stderr).toBe('');
-      // Unloaded this is ~100 ms (node startup). The bound only has to prove the
-      // hook never waits for the detached distiller, and must survive a loaded CI
-      // runner; Codex's SessionEnd budget is checked by the live host smoke.
+      // With closed stdin this measured ~100 ms locally. The bound only proves the
+      // entry never waits for the detached distiller and survives a loaded CI
+      // runner; Codex's SessionEnd budget needs a live host smoke.
       expect(elapsed).toBeLessThan(5000);
     } finally {
       rmSync(home, { recursive: true, force: true });
