@@ -48,8 +48,8 @@
     },
     "team_tenant_id": {
       "type": "string",
-      "title": "Team tenant (optional)",
-      "description": "Your team's tenant id for team mode.",
+      "title": "Team tenant (required for team mode)",
+      "description": "Your team's tenant id. Set it whenever you set the team URL and token: without it the server uses its built-in default tenant, and the team API refuses any tenant your token is not allowed (HTTP 403).",
       "required": false,
       "default": ""
     }

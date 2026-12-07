@@ -5,12 +5,13 @@
  */
 import { describe, expect, test } from 'vitest';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // @ts-expect-error — plain ESM build script without type declarations.
-import { bundleFileName, REGISTRY_NAME, RUNTIME_FILES, serverJson } from '../scripts/build-mcpb.mjs';
+import { bundleFileName, npxCommand, REGISTRY_NAME, RUNTIME_FILES, serverJson } from '../scripts/build-mcpb.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
@@ -62,3 +63,27 @@ describe('MCPB manifest', () => {
     }
   });
 });
+
+describe('npxCommand', () => {
+  test('POSIX runs npx directly', () => {
+    expect(npxCommand('linux', '/usr/bin/node')).toEqual(['npx']);
+  });
+
+  test('Windows runs npm\'s npx-cli.js with node instead of the .cmd shim', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gsb-npx-'));
+    const cli = join(dir, 'node_modules', 'npm', 'bin', 'npx-cli.js');
+    mkdirSync(join(dir, 'node_modules', 'npm', 'bin'), { recursive: true });
+    writeFileSync(cli, '');
+    const node = join(dir, 'node.exe');
+    expect(npxCommand('win32', node)).toEqual([node, cli]);
+    expect(() => npxCommand('win32', join(dir, 'missing', 'node.exe'))).toThrow(/npx-cli\.js not found/);
+  });
+});
+
+describe('team tenant', () => {
+  test('the bundle names the tenant as required for team mode', () => {
+    const tenant = JSON.parse(readFileSync(join(root, 'mcpb/manifest.json'), 'utf8')).user_config.team_tenant_id;
+    expect(tenant.title).toMatch(/required for team mode/i);
+  });
+});
+

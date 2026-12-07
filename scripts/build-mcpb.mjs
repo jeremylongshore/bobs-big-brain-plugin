@@ -21,7 +21,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -41,6 +41,17 @@ export const RUNTIME_FILES = [
 ];
 
 const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+
+/**
+ * How to run npx without a shell. On Windows `npx` is a .cmd shim that Node refuses
+ * to execute without one, so run npm's own npx-cli.js with this Node instead.
+ */
+export function npxCommand(platform = process.platform, execPath = process.execPath) {
+  if (platform !== 'win32') return ['npx'];
+  const cli = join(dirname(execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js');
+  if (!existsSync(cli)) throw new Error(`npx-cli.js not found next to ${execPath}; run from a standard Node install`);
+  return [execPath, cli];
+}
 
 export function bundleFileName(version, nativePlatform) {
   const suffix = nativePlatform ? `-${nativePlatform}` : '';
@@ -102,8 +113,8 @@ function main(argv) {
     mkdirSync(outDir, { recursive: true });
     const fileName = bundleFileName(pkg.version, nativePlatform);
     const bundle = join(outDir, fileName);
-    const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-    execFileSync(npx, ['-y', MCPB_CLI, 'pack', stage, bundle], { stdio: 'inherit' });
+    const [cmd, ...pre] = npxCommand();
+    execFileSync(cmd, [...pre, '-y', MCPB_CLI, 'pack', stage, bundle], { stdio: 'inherit' });
 
     const sha256 = createHash('sha256').update(readFileSync(bundle)).digest('hex');
     const server = serverJson({ version: pkg.version, fileName, sha256 });

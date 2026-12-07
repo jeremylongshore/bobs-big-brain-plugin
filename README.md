@@ -403,8 +403,9 @@ below), then register one server:
 ```
 
 That runs local mode over `~/.teamkb`. For team mode add an `env` block with `TEAMKB_API_URL`,
-`TEAMKB_API_TOKEN` and **`TEAMKB_TENANT_ID`** (always set the tenant: a client that drops it writes into a
-stray tenant), or put them in `~/.teamkb/team.json`. Where each client keeps this block differs
+`TEAMKB_API_TOKEN` and **`TEAMKB_TENANT_ID`** (always set the tenant: without it team mode falls back to
+the server's built-in default tenant, and the team API refuses a tenant your token is not allowed with
+HTTP 403), or put them in `~/.teamkb/team.json`. Where each client keeps this block differs
 (Zed, Continue, Cline, Devin Desktop, Junie, Warp, Kilo, Amp and others); use that client's MCP
 settings. None of these clients has been tested with this server. Skills and auto-capture are
 not available on them; `/brain-save` behaviour is reached by asking the model to call `brain_capture`.
@@ -413,8 +414,8 @@ not available on them; `/brain-save` behaviour is reached by asking the model to
 
 `node scripts/build-mcpb.mjs` packs `dist/governed-second-brain-<version>.mcpb` plus a matching MCP
 Registry `dist/server.json` (`io.github.jeremylongshore/governed-second-brain`) carrying the
-bundle's SHA-256. The bundle asks for the three team fields as optional settings; leave them empty
-for local mode. Local mode provisions its native modules with `npm ci` on first start, so it needs
+bundle's SHA-256. The bundle asks for the three team fields as optional settings; leave all three empty
+for local mode, and set all three (tenant included) for team mode. Local mode provisions its native modules with `npm ci` on first start, so it needs
 npm on PATH; `--with-native` instead ships this machine's provisioned modules in a
 platform-specific bundle. A fresh bundle was unpacked and driven over raw MCP on Linux (all six
 local tools listed, `brain_status` answered); it has not been installed in Claude Desktop. The
