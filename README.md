@@ -388,8 +388,8 @@ marketplace (`.agents/plugins/marketplace.json`). Every host launches the same s
 #### MCP-only hosts (no plugin package)
 
 Any MCP client that can launch a stdio server can run the brain. Get the files once
-(`git clone https://github.com/jeremylongshore/bobs-big-brain-plugin`, or unpack the `.mcpb` bundle
-below), then register one server:
+(`git clone https://github.com/jeremylongshore/bobs-big-brain-plugin`, or build and unpack the `.mcpb`
+bundle below), then register one server:
 
 ```json
 {
@@ -414,8 +414,9 @@ not available on them; `/brain-save` behaviour is reached by asking the model to
 
 `node scripts/build-mcpb.mjs` packs `dist/governed-second-brain-<version>.mcpb` plus a matching MCP
 Registry `dist/server.json` (`io.github.jeremylongshore/governed-second-brain`) carrying the
-bundle's SHA-256. The bundle asks for the three team fields as optional settings; leave all three empty
-for local mode, and set all three (tenant included) for team mode. Local mode provisions its native modules with `npm ci` on first start, so it needs
+bundle's SHA-256. No bundle is published yet: build one locally with the script. The bundle asks for the three team
+fields as optional settings; leave all three empty for local mode (the server, run with all three set
+to empty strings, starts in local mode), and set all three (tenant included) for team mode. Local mode provisions its native modules with `npm ci` on first start, so it needs
 npm on PATH; `--with-native` instead ships this machine's provisioned modules in a
 platform-specific bundle. A fresh bundle was unpacked and driven over raw MCP on Linux (all six
 local tools listed, `brain_status` answered); it has not been installed in Claude Desktop. The

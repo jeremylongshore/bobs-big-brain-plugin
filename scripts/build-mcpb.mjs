@@ -64,19 +64,24 @@ export function bundleFileName(version, nativePlatform) {
 }
 
 /** The MCP Registry entry for one built bundle. Pure, so tests can validate it. */
-export function serverJson({ version, fileName, sha256 }) {
+/**
+ * The MCP Registry entry for a built bundle. Description, homepage, repository and
+ * display name come from mcpb/manifest.json, so the two cannot drift apart.
+ */
+export function serverJson({ version, fileName, sha256, manifest = readJson('mcpb/manifest.json') }) {
+  const repo = manifest.repository.url;
   return {
     $schema: REGISTRY_SCHEMA,
     name: REGISTRY_NAME,
-    title: "Bob's Big Brain",
-    description: 'Cited (qmd://) recall and governed capture with a SHA-256 hash-chained audit trail.',
+    title: manifest.display_name,
+    description: manifest.description,
     version,
-    websiteUrl: 'https://intentsolutions.io/bbb/',
-    repository: { url: 'https://github.com/jeremylongshore/bobs-big-brain-plugin', source: 'github' },
+    websiteUrl: manifest.homepage,
+    repository: { url: repo, source: 'github' },
     packages: [
       {
         registryType: 'mcpb',
-        identifier: `https://github.com/jeremylongshore/bobs-big-brain-plugin/releases/download/v${version}/${fileName}`,
+        identifier: `${repo}/releases/download/v${version}/${fileName}`,
         version,
         fileSha256: sha256,
         transport: { type: 'stdio' },

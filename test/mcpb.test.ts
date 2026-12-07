@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // @ts-expect-error — plain ESM build script without type declarations.
-import { bundleFileName, npxCommand, packerEnv, REGISTRY_NAME, RUNTIME_FILES, serverJson } from '../scripts/build-mcpb.mjs';
+import { bundleFileName, npxCommand, packerEnv, REGISTRY_NAME, REGISTRY_SCHEMA, RUNTIME_FILES, serverJson } from '../scripts/build-mcpb.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
@@ -91,6 +91,20 @@ describe('packerEnv', () => {
   test('drops every TEAMKB_* variable and keeps the rest', () => {
     const env = packerEnv({ PATH: '/bin', HOME: '/h', TEAMKB_API_TOKEN: 'x', TEAMKB_API_URL: 'y', teamkb_home: 'z' });
     expect(env).toEqual({ PATH: '/bin', HOME: '/h' });
+  });
+});
+
+describe('registry entry single source', () => {
+  test('metadata comes from mcpb/manifest.json and the schema URL from SOURCE.json', () => {
+    const manifest = JSON.parse(readFileSync(join(root, 'mcpb/manifest.json'), 'utf8'));
+    const entry = serverJson({ version: '9.9.9', fileName: 'x.mcpb', sha256: 'b'.repeat(64) });
+    expect(entry.title).toBe(manifest.display_name);
+    expect(entry.description).toBe(manifest.description);
+    expect(entry.websiteUrl).toBe(manifest.homepage);
+    expect(entry.repository.url).toBe(manifest.repository.url);
+    expect(entry.packages[0].identifier.startsWith(`${manifest.repository.url}/releases/download/v9.9.9/`)).toBe(true);
+    const source = JSON.parse(readFileSync(join(root, 'schemas/mcp-registry/2025-12-11/SOURCE.json'), 'utf8'));
+    expect(REGISTRY_SCHEMA).toBe(source.files['server.schema.json'].url);
   });
 });
 
