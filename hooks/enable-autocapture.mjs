@@ -183,8 +183,11 @@ function addHook(settings, host = HOSTS.claude) {
   // `??=` won't repair an event list that exists but isn't an array (corruption / a
   // different shape) — a later .push() would then throw. Coerce to an array first.
   if (!Array.isArray(settings.hooks[host.event])) settings.hooks[host.event] = [];
-  if (hookPresent(settings, host, (cmd) => cmd === host.entry.command)) return settings;
-  // A registration from an older checkout path is replaced, not duplicated.
+  const owned = settings.hooks[host.event].flatMap((g) =>
+    Array.isArray(g?.hooks) ? g.hooks.filter((h) => host.owns(h?.command)) : [],
+  );
+  if (owned.length === 1 && owned[0].command === host.entry.command) return settings;
+  // Any other registration of ours (older checkout path, duplicates) is replaced by exactly one.
   removeHook(settings, host);
   if (!Array.isArray(settings.hooks[host.event])) settings.hooks[host.event] = [];
   settings.hooks[host.event].push({ matcher: '', hooks: [{ ...host.entry }] });
@@ -321,7 +324,7 @@ if (host.ownsFile) {
 }
 console.log(`\nauto-capture ENABLED for ${HOST}.`);
 console.log(`  • ${host.event} hook registered in ${host.file}${host.ownsFile ? '' : ` (backup: ${host.file}.autocapture-bak)`}`);
-if (HOST === 'grok' && hookPresent(readSettings(SETTINGS), HOSTS.claude)) {
+if (HOST === 'grok' && hookPresent(tryReadSettings(SETTINGS) ?? {}, HOSTS.claude)) {
   console.log('  ! Grok Build also runs the Claude Code hook in ~/.claude/settings.json, so Grok turns now');
   console.log('    fire twice. Keep one: `--off --host grok` or `--off --host claude`.');
 }

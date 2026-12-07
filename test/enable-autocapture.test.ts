@@ -164,4 +164,21 @@ describe('enable-autocapture per-host ownership', () => {
       expect(existsSync(join(odd, 'PWNED'))).toBe(false);
     },
   );
+
+  test('re-enabling with both a current and a stale entry leaves exactly one', () => {
+    const { run, commands } = scratch();
+    expect(run(['--host', 'codex', '--i-consent']).status).toBe(0); // replaces the stale one
+    const current = commands().find((c) => c.endsWith('capture --host codex'))!;
+    const both = { hooks: { SessionEnd: [{ hooks: [{ type: 'command', command: current }, { type: 'command', command: STALE }] }] } };
+    const { run: run2, commands: commands2 } = scratch(JSON.stringify(both));
+    expect(run2(['--host', 'codex', '--i-consent']).status).toBe(0);
+    expect(commands2().filter((c) => c.endsWith('capture --host codex'))).toEqual([current]);
+  });
+
+  test('enabling Grok succeeds when ~/.claude/settings.json is not valid JSON', () => {
+    const { run, home } = scratch();
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    writeFileSync(join(home, '.claude', 'settings.json'), '{ broken');
+    expect(run(['--host', 'grok', '--i-consent']).status).toBe(0);
+  });
 });
