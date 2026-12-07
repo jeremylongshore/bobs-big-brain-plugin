@@ -9,7 +9,7 @@ standard library, so it adds no Python dependencies.
 |---|---|
 | tools | Passes the server's tool schemas through (`brain_search`, `brain_capture`, `brain_status` and the rest of the mode's tools). Tool calls go to the server unchanged. |
 | `prefetch` | Runs `brain_search` (scope `curated`, 8 s limit) on the turn's query and returns the hits as a recall block, each with its `qmd://` citation. A failed or slow search returns nothing; it never blocks the turn. |
-| `on_session_end` | Primary agent only. Writes the session to an owner-only (0600) JSONL file under `$HERMES_HOME/governed-brain/`, then hands it to the plugin's capture entry (`bootstrap.cjs capture --host hermes`). |
+| `on_session_end` | Primary agent only. Asks the capture entry whether capture is on (`bootstrap.cjs capture --host hermes --check`: consent marker + team mode). If it is off, nothing is written. If it is on, writes the session to an owner-only (0600) JSONL file under `$HERMES_HOME/governed-brain/`, named by a hash of the session id and never written through a symlink, and hands it to the capture entry. |
 | `shutdown` | Stops the server. |
 
 Capture follows the same rules as every other host: it does nothing unless you have opted in
@@ -52,9 +52,10 @@ source `b5086a04`:
 
 - `test_governed_brain.py` loads the provider through Hermes's own `discover_memory_providers` and
   `load_memory_provider`, in throwaway `HERMES_HOME`, `HOME`, `TEAMKB_HOME` and outbox directories.
-  It checks tool passthrough, `brain_status` and `brain_search` in local mode, `prefetch`, the 0600
-  session file, that capture stays off without the consent marker, and that an opted-in session end
-  launches a stub distiller with the Hermes transcript and a `hermes:` session key.
+  It checks tool passthrough, `brain_status` and `brain_search` in local mode, `prefetch`, that a
+  session end with capture off writes no transcript copy, that a planted symlink is not followed,
+  the 0600 session file, and that an opted-in session end launches a stub distiller with the Hermes
+  transcript and a `hermes:` session key (14 checks).
 - Hermes's catalog validator (`hermes_cli.plugin_validate.validate_plugin_dir`) passes all 15 checks
   with no warnings.
 

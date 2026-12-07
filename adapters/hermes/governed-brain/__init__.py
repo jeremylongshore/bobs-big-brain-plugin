@@ -19,6 +19,7 @@ Local mode (default) runs over ``~/.teamkb``. Team mode needs
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -282,17 +283,25 @@ class GovernedBrainMemoryProvider(MemoryProvider):
         bootstrap = resolve_bootstrap()
         if not self._primary or bootstrap is None or not messages or not self._session_id:
             return
+        command = ["node", str(bootstrap), "capture", "--host", "hermes"]
         base = Path(self._hermes_home or Path.home() / ".hermes") / "governed-brain"
         try:
-            base.mkdir(parents=True, exist_ok=True, mode=0o700)
-            transcript = base / f"{self._session_id}.jsonl"
-            fd = os.open(transcript, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                for message in messages:
-                    handle.write(json.dumps(message, default=str) + "\n")
+            # Same guards as the capture entry (consent marker + team mode), asked of it
+            # directly: when capture is off, no copy of the conversation is written.
+            check = subprocess.run(
+                [*command, "--check"],
+                env=self._child_env(),
+                timeout=10,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            if check.returncode != 0:
+                return
+            transcript = self._write_transcript(base, messages)
             payload = json.dumps({"session_id": self._session_id, "transcript_path": str(transcript)})
             subprocess.run(
-                ["node", str(bootstrap), "capture", "--host", "hermes"],
+                command,
                 input=payload,
                 text=True,
                 env=self._child_env(),
@@ -302,6 +311,24 @@ class GovernedBrainMemoryProvider(MemoryProvider):
             )
         except Exception as exc:
             logger.debug("governed-brain capture skipped: %s", exc)
+
+    def _write_transcript(self, base: Path, messages: list[dict[str, Any]]) -> Path:
+        """Owner-only file named by a hash of the session id; never follows a symlink."""
+        base.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(base, 0o700)
+        digest = hashlib.sha256(self._session_id.encode("utf-8")).hexdigest()[:32]
+        transcript = base / f"{digest}.jsonl"
+        try:
+            os.unlink(transcript)  # removes a stale file or symlink itself, never its target
+        except FileNotFoundError:
+            pass
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(transcript, flags, 0o600)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            for message in messages:
+                handle.write(json.dumps(message, default=str) + "\n")
+        return transcript
 
     def shutdown(self) -> None:
         if self._client:

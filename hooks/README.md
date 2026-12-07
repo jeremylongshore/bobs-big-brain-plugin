@@ -63,6 +63,10 @@ JSON on stdin:
 node <plugin-root>/plugin-runtime/bootstrap.cjs capture --host <claude|codex|grok|cursor|copilot|vscode|cline|droid>
 ```
 
+`capture --check` exits 0 when the consent marker and team mode would let a capture run and 1
+otherwise, without reading stdin or writing anything. Adapters that must write a transcript file
+before handing it over (Hermes) call it first, so no copy is written while capture is off.
+
 The entry normalises the payload: snake_case keys (Claude Code, Codex, Cursor) and camelCase keys
 (Grok Build, Copilot CLI), `transcript_path`/`transcriptPath`, and the session id under
 `session_id`, `sessionId`, `conversation_id` or Cline's `taskId`. When a host sends no transcript

@@ -69,11 +69,10 @@ def main() -> None:
     check(isinstance(provider.prefetch("how do we deploy"), str), "prefetch returns a string without raising")
     check(provider.system_prompt_block().startswith("You have a governed knowledge brain"), "system prompt block")
 
-    # Session end: without the opt-in marker the shared capture entry must not launch anything.
+    # Session end with capture off (no marker, no team mode): nothing is written or launched.
     provider.on_session_end([{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}])
-    transcript = hermes_home / "governed-brain" / "hermes-test-session.jsonl"
-    check(transcript.is_file() and stat.S_IMODE(transcript.stat().st_mode) == 0o600,
-          "session transcript written owner-only for the capture entry")
+    out_dir = hermes_home / "governed-brain"
+    check(not out_dir.exists() or not any(out_dir.iterdir()), "capture off: no transcript copy is written")
     check(not (scratch / "teamkb" / "autocapture-logs").exists(), "capture stays off without the consent marker")
 
     # With consent + team mode + a stub distiller, the capture entry launches it with the Hermes transcript.
@@ -82,9 +81,21 @@ def main() -> None:
     stub = scratch / "stub-distiller"
     stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{args_file}"\n')
     stub.chmod(0o755)
-    os.environ.update({"TEAMKB_API_URL": "http://127.0.0.1:9/never", "TEAMKB_API_TOKEN": "dummy",
+    # Placeholder team config: a closed local port and a non-secret placeholder token. The stub
+    # distiller never contacts it; this only satisfies the capture entry's team-mode guard.
+    os.environ.update({"TEAMKB_API_URL": "http://127.0.0.1:9/never", "TEAMKB_API_TOKEN": "placeholder-not-a-token",
                        "TEAMKB_AUTOCAPTURE_DISTILLER": str(stub)})
+    # A symlink planted where the transcript goes must be replaced, not written through.
+    import hashlib
+    victim = scratch / "victim.txt"
+    victim.write_text("untouched\n")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    transcript = out_dir / (hashlib.sha256(b"hermes-test-session").hexdigest()[:32] + ".jsonl")
+    transcript.symlink_to(victim)
     provider.on_session_end([{"role": "assistant", "content": "We pin pnpm 9.15.4 in CI."}])
+    check(victim.read_text() == "untouched\n" and not transcript.is_symlink(), "a planted symlink is not followed")
+    check(transcript.is_file() and stat.S_IMODE(transcript.stat().st_mode) == 0o600,
+          "opted-in session transcript written owner-only")
     for _ in range(50):
         if args_file.exists():
             break
