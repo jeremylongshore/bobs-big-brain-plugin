@@ -46,6 +46,11 @@ const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
  * How to run npx without a shell. On Windows `npx` is a .cmd shim that Node refuses
  * to execute without one, so run npm's own npx-cli.js with this Node instead.
  */
+/** The downloaded packer needs no brain settings: strip every TEAMKB_* variable (token included). */
+export function packerEnv(env = process.env) {
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !key.toUpperCase().startsWith('TEAMKB_')));
+}
+
 export function npxCommand(platform = process.platform, execPath = process.execPath) {
   if (platform !== 'win32') return ['npx'];
   const cli = join(dirname(execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js');
@@ -114,7 +119,7 @@ function main(argv) {
     const fileName = bundleFileName(pkg.version, nativePlatform);
     const bundle = join(outDir, fileName);
     const [cmd, ...pre] = npxCommand();
-    execFileSync(cmd, [...pre, '-y', MCPB_CLI, 'pack', stage, bundle], { stdio: 'inherit' });
+    execFileSync(cmd, [...pre, '-y', MCPB_CLI, 'pack', stage, bundle], { stdio: 'inherit', env: packerEnv() });
 
     const sha256 = createHash('sha256').update(readFileSync(bundle)).digest('hex');
     const server = serverJson({ version: pkg.version, fileName, sha256 });

@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // @ts-expect-error — plain ESM build script without type declarations.
-import { bundleFileName, npxCommand, REGISTRY_NAME, RUNTIME_FILES, serverJson } from '../scripts/build-mcpb.mjs';
+import { bundleFileName, npxCommand, packerEnv, REGISTRY_NAME, RUNTIME_FILES, serverJson } from '../scripts/build-mcpb.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
@@ -84,6 +84,13 @@ describe('team tenant', () => {
   test('the bundle names the tenant as required for team mode', () => {
     const tenant = JSON.parse(readFileSync(join(root, 'mcpb/manifest.json'), 'utf8')).user_config.team_tenant_id;
     expect(tenant.title).toMatch(/required for team mode/i);
+  });
+});
+
+describe('packerEnv', () => {
+  test('drops every TEAMKB_* variable and keeps the rest', () => {
+    const env = packerEnv({ PATH: '/bin', HOME: '/h', TEAMKB_API_TOKEN: 'x', TEAMKB_API_URL: 'y', teamkb_home: 'z' });
+    expect(env).toEqual({ PATH: '/bin', HOME: '/h' });
   });
 });
 
