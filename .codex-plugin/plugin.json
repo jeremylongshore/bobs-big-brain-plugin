@@ -1,7 +1,7 @@
 {
   "name": "governed-second-brain",
   "version": "1.2.0",
-  "description": "Bob's Big Brain: cited (qmd://) recall and governed capture with a SHA-256 hash-chained audit trail. Local mode runs in-process over ~/.teamkb; team mode proxies to a shared governed brain configured in ~/.teamkb/team.json.",
+  "description": "Bob's Big Brain: cited (qmd://) recall and governed capture with a SHA-256 hash-chained audit trail. One MCP server, two modes. Local (default) runs in-process over your own files in ~/.teamkb after one-time native dependency provisioning. Team mode proxies to a shared governed brain configured in ~/.teamkb/team.json.",
   "author": {
     "name": "Jeremy Longshore",
     "email": "jeremy@intentsolutions.io",
@@ -10,7 +10,7 @@
   "homepage": "https://github.com/jeremylongshore/bobs-big-brain-plugin",
   "repository": "https://github.com/jeremylongshore/bobs-big-brain-plugin",
   "license": "Apache-2.0",
-  "keywords": ["memory", "knowledge", "governance", "qmd", "citations", "local-first", "second-brain"],
+  "keywords": ["memory", "knowledge", "governance", "qmd", "citations", "local-first", "second-brain", "mcp"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Bob's Big Brain",
@@ -20,10 +20,6 @@
     "category": "Productivity",
     "capabilities": ["Interactive", "Write"],
     "websiteURL": "https://intentsolutions.io/bbb/",
-    "defaultPrompt": [
-      "Ask the brain what we decided about secrets handling, with citations.",
-      "Save this decision to the brain: we deploy only through CI.",
-      "Check the brain's status and audit chain."
-    ]
+    "defaultPrompt": ["Ask the brain what we decided about secrets handling, with citations.", "Save this decision to the brain: we deploy only through CI.", "Check the brain's status and audit chain."]
   }
 }

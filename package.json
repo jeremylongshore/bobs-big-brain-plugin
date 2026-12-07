@@ -38,6 +38,8 @@
     ".claude-plugin",
     "plugin.json",
     "mcp.json",
+    ".codex-plugin",
+    ".agents/plugins/marketplace.json",
     "skills",
     ".mcp.json",
     "README.md",

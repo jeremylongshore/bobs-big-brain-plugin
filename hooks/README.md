@@ -36,8 +36,12 @@ node hooks/enable-autocapture.mjs --off --purge   # pause AND delete local logs
 | Host | Hook file written | Event |
 |---|---|---|
 | `claude` (default) | `~/.claude/settings.json` | `Stop` |
-| `codex` | `$CODEX_HOME/hooks.json` (default `~/.codex`) | `SessionEnd`, timeout 3 s (Codex's maximum) |
-| `grok` | `$GROK_HOME/hooks/governed-brain-autocapture.json` (default `~/.grok`) | `Stop` |
+| `codex` | `$CODEX_HOME/hooks.json` (default `~/.codex`) | `SessionEnd`, timeout 3 s (the maximum in Codex's hook docs, read 2026-12-06) |
+| `grok` | `$GROK_HOME/hooks/governed-brain-autocapture.json` (default `~/.grok`) | `Stop`, timeout 5 s; capture not yet smoke-tested on Grok |
+
+The script recognises its own entries by the command's stable tail (`bootstrap.cjs capture --host
+<name>`, or `hooks/session-end-capture.mjs` for Claude), so `--status` and `--off` still find a
+registration written from a checkout that has since moved, and re-enabling replaces it.
 
 No plugin manifest declares this hook, on any host: installing the plugin must never enable
 capture, and Codex's public directory excludes plugins with lifecycle hooks. Codex also skips a
@@ -73,8 +77,10 @@ Current limits, stated plainly:
   install, tool call and capture smoke on that host.
 - The distiller is still a headless `claude -p` run, so capture needs Claude Code on `PATH`.
   `TEAMKB_AUTOCAPTURE_DISTILLER` names a different binary that accepts the same flags.
-- Grok Build's `SessionEnd` payload carries neither a transcript path nor a message, so on Grok
-  capture works from `Stop` (per-turn excerpts) or not at all.
+- Grok Build's `SessionEnd` payload carries neither a transcript path nor a message. Its `Stop`
+  payload carries `sessionId` and `lastAssistantMessage` but no transcript path, so on Grok each turn
+  sends only its final assistant message as an excerpt (per Grok's hook docs; not yet observed live
+  here because the Grok CLI on the test box is not signed in).
 - Grok Build also reads hooks from `~/.claude/settings.json`. If autocapture is enabled there, Grok
   turns fire it too, labelled by the payload shape.
 

@@ -59,18 +59,33 @@ const HOST_ARG = hostIndex === -1 ? '' : (argv[hostIndex + 1] ?? '').trim().toLo
 const CODEX_HOME = process.env['CODEX_HOME']?.trim() || join(HOME, '.codex');
 const GROK_HOME = process.env['GROK_HOME']?.trim() || join(HOME, '.grok');
 const captureCommand = (host) => `node ${JSON.stringify(BOOTSTRAP)} capture --host ${host}`;
+/**
+ * Ownership is recognised by the command's stable tail, not its absolute path, so
+ * `--off` and `--status` still find a registration written from a checkout that has
+ * since moved or been upgraded (and re-enabling replaces that stale entry).
+ */
+const ownsCapture = (host) => (cmd) =>
+  typeof cmd === 'string' && new RegExp(`plugin-runtime[\\\\/]bootstrap\\.cjs"? capture --host ${host}$`).test(cmd);
 const HOSTS = {
-  claude: { file: SETTINGS, event: 'Stop', entry: { type: 'command', command: HOOK_COMMAND }, ownsFile: false },
+  claude: {
+    file: SETTINGS,
+    event: 'Stop',
+    entry: { type: 'command', command: HOOK_COMMAND },
+    owns: (cmd) => cmd === HOOK_COMMAND || (typeof cmd === 'string' && /hooks[\\/]session-end-capture\.mjs"?$/.test(cmd)),
+    ownsFile: false,
+  },
   codex: {
     file: join(CODEX_HOME, 'hooks.json'),
     event: 'SessionEnd',
     entry: { type: 'command', command: captureCommand('codex'), timeout: 3 },
+    owns: ownsCapture('codex'),
     ownsFile: false,
   },
   grok: {
     file: join(GROK_HOME, 'hooks', 'governed-brain-autocapture.json'),
     event: 'Stop',
     entry: { type: 'command', command: captureCommand('grok'), timeout: 5 },
+    owns: ownsCapture('grok'),
     ownsFile: true,
   },
 };
@@ -140,11 +155,11 @@ function writeSettings(obj, file = SETTINGS) {
   writeFileSync(file, JSON.stringify(obj, null, 2) + '\n');
 }
 
-/** Is our hook already registered for this host? */
-function hookPresent(settings, host = HOSTS.claude) {
+/** Is a registration of ours (current or from an older checkout path) present? */
+function hookPresent(settings, host = HOSTS.claude, match = (cmd) => host.owns(cmd)) {
   const groups = settings?.hooks?.[host.event];
   if (!Array.isArray(groups)) return false;
-  return groups.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => h?.command === host.entry.command));
+  return groups.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => match(h?.command)));
 }
 
 function addHook(settings, host = HOSTS.claude) {
@@ -152,9 +167,11 @@ function addHook(settings, host = HOSTS.claude) {
   // `??=` won't repair an event list that exists but isn't an array (corruption / a
   // different shape) — a later .push() would then throw. Coerce to an array first.
   if (!Array.isArray(settings.hooks[host.event])) settings.hooks[host.event] = [];
-  if (!hookPresent(settings, host)) {
-    settings.hooks[host.event].push({ matcher: '', hooks: [{ ...host.entry }] });
-  }
+  if (hookPresent(settings, host, (cmd) => cmd === host.entry.command)) return settings;
+  // A registration from an older checkout path is replaced, not duplicated.
+  removeHook(settings, host);
+  if (!Array.isArray(settings.hooks[host.event])) settings.hooks[host.event] = [];
+  settings.hooks[host.event].push({ matcher: '', hooks: [{ ...host.entry }] });
   return settings;
 }
 
@@ -163,7 +180,7 @@ function removeHook(settings, host = HOSTS.claude) {
   if (!Array.isArray(groups)) return settings;
   settings.hooks[host.event] = groups
     .map((g) =>
-      Array.isArray(g?.hooks) ? { ...g, hooks: g.hooks.filter((h) => h?.command !== host.entry.command) } : g,
+      Array.isArray(g?.hooks) ? { ...g, hooks: g.hooks.filter((h) => !host.owns(h?.command)) } : g,
     )
     .filter((g) => !Array.isArray(g?.hooks) || g.hooks.length > 0);
   if (settings.hooks[host.event].length === 0) delete settings.hooks[host.event];

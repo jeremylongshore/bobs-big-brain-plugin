@@ -380,9 +380,9 @@ marketplace (`.agents/plugins/marketplace.json`). Every host launches the same s
 | Host | Install | Status (2026-12-06) |
 |---|---|---|
 | Claude Code | `claude plugin marketplace add jeremylongshore/bobs-big-brain-plugin` then `claude plugin install governed-second-brain` | Supported |
-| Codex CLI | `codex plugin marketplace add jeremylongshore/bobs-big-brain-plugin` then `codex plugin add governed-second-brain@governed-second-brain` | Install, `brain_status`, `brain_search` and the capture hook exercised live from a local checkout; capture into a real team inbox not yet smoke-tested |
-| Grok Build | `grok plugin install jeremylongshore/bobs-big-brain-plugin --trust` | Installs and loads both skills and the server; live tool call not yet run |
-| GitHub Copilot CLI | `copilot plugin install jeremylongshore/bobs-big-brain-plugin` | MCP-compatible (untested) |
+| Codex CLI | `codex plugin marketplace add jeremylongshore/bobs-big-brain-plugin` then `codex plugin add governed-second-brain@governed-second-brain` | Install, `brain_status`, `brain_search` and the capture hook (stub distiller) exercised live from a local checkout; install from GitHub and capture into a real team inbox not yet smoke-tested |
+| Grok Build | `grok plugin install jeremylongshore/bobs-big-brain-plugin --trust` | Installs from a local checkout and loads both skills and the server; live tool call not yet run |
+| GitHub Copilot CLI | `copilot plugin install jeremylongshore/bobs-big-brain-plugin` (from Copilot's plugin docs; not run here) | MCP-compatible (untested) |
 | Cursor, VS Code, Factory Droid | Host plugin install from this repository | MCP-compatible (untested) |
 
 Codex asks before each MCP tool call by default; approve the `governed-brain` tools there. Opt-in
