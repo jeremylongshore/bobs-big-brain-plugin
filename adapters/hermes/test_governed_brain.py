@@ -104,6 +104,18 @@ def main() -> None:
     check("hermes agent session" in prompt and str(transcript) in prompt and "hermes:hermes-test-session" in prompt,
           "opted-in session end launches the distiller with the Hermes transcript and a hermes: session key")
 
+    # Hermes asks providers to skip writes outside the primary context (subagent, cron, flush).
+    args_file.unlink()
+    for context in ("subagent", "cron", "flush"):
+        other = load_memory_provider("governed-brain")
+        other.initialize(f"hermes-{context}-session", hermes_home=str(hermes_home), platform="cli", agent_context=context)
+        other.on_session_end([{"role": "assistant", "content": f"{context} turn"}])
+        other.shutdown()
+    time.sleep(1)
+    written = {p.name for p in out_dir.iterdir()}
+    check(written == {transcript.name} and not args_file.exists(),
+          "non-primary contexts (subagent, cron, flush) write nothing and launch nothing")
+
     provider.shutdown()
     check(True, "shutdown")
     print(f"scratch: {scratch}")
