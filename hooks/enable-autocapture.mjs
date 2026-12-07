@@ -58,14 +58,17 @@ const HOST_ARG = hostIndex === -1 ? '' : (argv[hostIndex + 1] ?? '').trim().toLo
  */
 const CODEX_HOME = process.env['CODEX_HOME']?.trim() || join(HOME, '.codex');
 const GROK_HOME = process.env['GROK_HOME']?.trim() || join(HOME, '.grok');
-const captureCommand = (host) => `node ${JSON.stringify(BOOTSTRAP)} capture --host ${host}`;
+/** Quote a path so the host's shell passes it literally ($, backticks and quotes included). */
+const shellQuote = (path) =>
+  process.platform === 'win32' ? `"${path}"` : `'${path.replace(/'/g, `'\\''`)}'`;
+const captureCommand = (host) => `node ${shellQuote(BOOTSTRAP)} capture --host ${host}`;
 /**
  * Ownership is recognised by the command's stable tail, not its absolute path, so
  * `--off` and `--status` still find a registration written from a checkout that has
  * since moved or been upgraded (and re-enabling replaces that stale entry).
  */
 const ownsCapture = (host) => (cmd) =>
-  typeof cmd === 'string' && new RegExp(`plugin-runtime[\\\\/]bootstrap\\.cjs"? capture --host ${host}$`).test(cmd);
+  typeof cmd === 'string' && new RegExp(`plugin-runtime[\\\\/]+bootstrap\\.cjs["']? capture --host ${host}$`).test(cmd);
 const HOSTS = {
   claude: {
     file: SETTINGS,
@@ -74,7 +77,7 @@ const HOSTS = {
     owns: (cmd) =>
       cmd === HOOK_COMMAND ||
       ownsCapture('claude')(cmd) ||
-      (typeof cmd === 'string' && /hooks[\\/]session-end-capture\.mjs"?$/.test(cmd)),
+      (typeof cmd === 'string' && /hooks[\\/]+session-end-capture\.mjs["']?$/.test(cmd)),
     ownsFile: false,
   },
   codex: {
@@ -214,8 +217,11 @@ function unregister(name) {
     return false;
   }
   if (!hookPresent(settings, host)) return true;
-  if (host.ownsFile) rmSync(host.file, { force: true });
-  else writeSettings(removeHook(settings, host), host.file);
+  const rest = removeHook(settings, host);
+  // A file this script created is deleted only when nothing else is left in it.
+  const empty = Object.keys(rest).every((k) => k === 'hooks') && Object.keys(rest.hooks ?? {}).length === 0;
+  if (host.ownsFile && empty) rmSync(host.file, { force: true });
+  else writeFileSync(host.file, JSON.stringify(rest, null, 2) + '\n');
   return true;
 }
 
@@ -307,8 +313,9 @@ writeFileSync(MARKER, `enabled ${new Date().toISOString()}\n`, { mode: 0o600 });
 chmodSync(MARKER, 0o600); // writeFileSync's mode only applies on CREATE; enforce 600 even if it pre-existed looser.
 const host = HOSTS[HOST];
 if (host.ownsFile) {
+  // Our own file, but merge anyway: anything else someone put in it is kept.
   mkdirSync(dirname(host.file), { recursive: true });
-  writeFileSync(host.file, JSON.stringify(addHook({}, host), null, 2) + '\n');
+  writeFileSync(host.file, JSON.stringify(addHook(readSettings(host.file), host), null, 2) + '\n');
 } else {
   writeSettings(addHook(readSettings(host.file), host), host.file);
 }

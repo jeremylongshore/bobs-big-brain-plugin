@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { copyFileSync } from 'node:fs';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -114,4 +115,53 @@ describe('enable-autocapture per-host ownership', () => {
     expect(run(['--off', '--host', 'claude']).status).toBe(0);
     expect(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).not.toContain(manual);
   });
+
+  test.each([
+    'node "C:\\x\\plugin-runtime\\bootstrap.cjs" capture --host codex',
+    'node "C:\\\\x\\\\plugin-runtime\\\\bootstrap.cjs" capture --host codex',
+  ])('a Windows-path registration is recognised and removed: %s', (command) => {
+    const { run, commands } = scratch(
+      JSON.stringify({ hooks: { SessionEnd: [{ hooks: [{ type: 'command', command }] }] } }),
+    );
+    expect(run(['--status']).stdout).toMatch(/codex\s+registered/);
+    expect(run(['--off', '--host', 'codex']).status).toBe(0);
+    expect(commands()).toEqual([]);
+  });
+
+  test('Grok enable and disable keep other hooks in the same file', () => {
+    const { run, env } = scratch();
+    const grokFile = join(env.GROK_HOME, 'hooks', 'governed-brain-autocapture.json');
+    mkdirSync(join(env.GROK_HOME, 'hooks'), { recursive: true });
+    writeFileSync(grokFile, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: OTHER }] }] } }));
+    expect(run(['--host', 'grok', '--i-consent']).status).toBe(0);
+    expect(readFileSync(grokFile, 'utf8')).toContain(OTHER);
+    expect(readFileSync(grokFile, 'utf8')).toContain('capture --host grok');
+    expect(run(['--off', '--host', 'grok']).status).toBe(0);
+    expect(existsSync(grokFile)).toBe(true);
+    expect(readFileSync(grokFile, 'utf8')).toContain(OTHER);
+    expect(readFileSync(grokFile, 'utf8')).not.toContain('capture --host grok');
+  });
+
+  test.skipIf(process.platform === 'win32')(
+    'the registered command passes a checkout path with shell metacharacters literally',
+    () => {
+      const { env } = scratch();
+      const odd = join(mkdtempSync(join(tmpdir(), 'gsb-quote-')), "we$(touch PWNED)`x`'d");
+      mkdirSync(join(odd, 'hooks'), { recursive: true });
+      copyFileSync(SCRIPT, join(odd, 'hooks', 'enable-autocapture.mjs'));
+      const out = spawnSync(process.execPath, [join(odd, 'hooks', 'enable-autocapture.mjs'), '--host', 'codex', '--i-consent'], {
+        env,
+        encoding: 'utf8',
+        cwd: odd,
+      });
+      expect(out.status).toBe(0);
+      const command: string = JSON.parse(readFileSync(join(env.CODEX_HOME, 'hooks.json'), 'utf8')).hooks.SessionEnd
+        .flatMap((g: { hooks: { command: string }[] }) => g.hooks.map((h) => h.command))
+        .find((c: string) => c.endsWith('capture --host codex'));
+      // Swap `node` for printf: the shell must hand the path through byte for byte.
+      const echoed = spawnSync('sh', ['-c', command.replace(/^node /, "printf '%s\\n' ")], { cwd: odd, encoding: 'utf8' });
+      expect(echoed.stdout.split('\n')[0]).toBe(join(odd, 'plugin-runtime', 'bootstrap.cjs'));
+      expect(existsSync(join(odd, 'PWNED'))).toBe(false);
+    },
+  );
 });
