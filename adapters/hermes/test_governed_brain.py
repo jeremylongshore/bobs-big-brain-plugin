@@ -67,6 +67,27 @@ def main() -> None:
     search = json.loads(provider.handle_tool_call("brain_search", {"query": "deploy"}))
     check(not search["isError"], "brain_search answers through handle_tool_call")
     check(isinstance(provider.prefetch("how do we deploy"), str), "prefetch returns a string without raising")
+
+    # Seed one governed fact, then prefetch must return it with its qmd:// citation.
+    captured = json.loads(provider.handle_tool_call("brain_capture", {
+        "title": "Release builds pin the zebrafish toolchain",
+        "content": "Release builds pin the zebrafish toolchain at version 4.2 so CI stays reproducible.",
+        "category": "convention",
+    }))
+    governed = json.loads(provider.handle_tool_call("brain_govern", {}))
+    recall = provider.prefetch("zebrafish toolchain release builds")
+    check(not captured["isError"] and not governed["isError"] and "qmd://" in recall and "zebrafish" in recall,
+          "prefetch returns a seeded governed fact with its qmd:// citation")
+
+    module = sys.modules[type(provider).__module__]
+    fake = {"content": [{"type": "text", "text": json.dumps({"results": [
+        {"snippet": "no citation here", "citation": ""},
+        {"snippet": "wrong scheme", "citation": "https://example.invalid/x"},
+        {"snippet": "kept", "citation": "qmd://kb/kept.md"},
+    ]})}]}
+    block = module.format_recall(fake)
+    check(block.count("\n- ") == 1 and "qmd://kb/kept.md" in block and "no citation" not in block,
+          "recall drops hits without a qmd:// citation")
     check(provider.system_prompt_block().startswith("You have a governed knowledge brain"), "system prompt block")
 
     # Session end with capture off (no marker, no team mode): nothing is written or launched.
@@ -92,10 +113,14 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     transcript = out_dir / (hashlib.sha256(b"hermes-test-session").hexdigest()[:32] + ".jsonl")
     transcript.symlink_to(victim)
+    stale = out_dir / "stale-session.jsonl"
+    stale.write_text("{}\n")
+    os.utime(stale, (time.time() - 2 * 86400, time.time() - 2 * 86400))
     provider.on_session_end([{"role": "assistant", "content": "We pin pnpm 9.15.4 in CI."}])
     check(victim.read_text() == "untouched\n" and not transcript.is_symlink(), "a planted symlink is not followed")
     check(transcript.is_file() and stat.S_IMODE(transcript.stat().st_mode) == 0o600,
           "opted-in session transcript written owner-only")
+    check(not stale.exists(), "transcript copies older than a day are removed")
     for _ in range(50):
         if args_file.exists():
             break
@@ -106,7 +131,7 @@ def main() -> None:
 
     # Hermes asks providers to skip writes outside the primary context (subagent, cron, flush).
     args_file.unlink()
-    for context in ("subagent", "cron", "flush"):
+    for context in ("subagent", "cron", "flush", "some-future-label"):
         other = load_memory_provider("governed-brain")
         other.initialize(f"hermes-{context}-session", hermes_home=str(hermes_home), platform="cli", agent_context=context)
         other.on_session_end([{"role": "assistant", "content": f"{context} turn"}])
@@ -114,7 +139,7 @@ def main() -> None:
     time.sleep(1)
     written = {p.name for p in out_dir.iterdir()}
     check(written == {transcript.name} and not args_file.exists(),
-          "non-primary contexts (subagent, cron, flush) write nothing and launch nothing")
+          "non-primary contexts (subagent, cron, flush, unknown) write nothing and launch nothing")
 
     provider.shutdown()
     check(True, "shutdown")

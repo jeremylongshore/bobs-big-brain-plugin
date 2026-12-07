@@ -26,6 +26,7 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -42,6 +43,7 @@ logger = logging.getLogger(__name__)
 PROVIDER_NAME = "governed-brain"
 ENV_KEYS = ("TEAMKB_API_URL", "TEAMKB_API_TOKEN", "TEAMKB_TENANT_ID")
 PREFETCH_TIMEOUT_S = 8.0
+TRANSCRIPT_RETENTION_S = 24 * 60 * 60
 CALL_TIMEOUT_S = 60.0
 STARTUP_TIMEOUT_S = 180.0  # first local start may provision native modules
 PREFETCH_HITS = 3
@@ -136,6 +138,10 @@ class StdioMcpClient:
             self._proc.wait(timeout=5)
         except Exception:
             self._proc.kill()
+            try:
+                self._proc.wait(timeout=5)
+            except Exception:
+                pass
 
 
 def _text_of(result: dict[str, Any]) -> str:
@@ -152,10 +158,15 @@ def format_recall(search_result: dict[str, Any], limit: int = PREFETCH_HITS) -> 
     if not hits:
         return ""
     lines = ["Governed brain recall (cite the qmd:// source when you use a fact):"]
-    for hit in hits[:limit]:
-        snippet = " ".join(str(hit.get("snippet", "")).split())[:400]
-        lines.append(f"- {snippet} [{hit.get('citation', '')}]")
-    return "\n".join(lines)
+    for hit in hits:
+        citation = str(hit.get("citation") or "")
+        snippet = " ".join(str(hit.get("snippet") or "").split())[:400]
+        if not citation.startswith("qmd://") or not snippet:
+            continue  # never hand the model a fact it cannot cite
+        lines.append(f"- {snippet} [{citation}]")
+        if len(lines) > limit:
+            break
+    return "\n".join(lines) if len(lines) > 1 else ""
 
 
 class GovernedBrainMemoryProvider(MemoryProvider):
@@ -210,11 +221,15 @@ class GovernedBrainMemoryProvider(MemoryProvider):
     def initialize(self, session_id: str, **kwargs: Any) -> None:
         self._session_id = session_id
         self._hermes_home = str(kwargs.get("hermes_home") or "")
-        self._primary = kwargs.get("agent_context", "primary") == "primary"
+        # Hermes treats a missing context as primary; any other label (subagent, cron, flush,
+        # or one added later) skips capture.
+        context = kwargs.get("agent_context")
+        self._primary = not (isinstance(context, str) and context.strip()) or context.strip() == "primary"
         bootstrap = resolve_bootstrap()
         if bootstrap is None:
             logger.warning("governed-brain: %s", self.unavailable_reason())
             return
+        client: Optional[StdioMcpClient] = None
         try:
             client = StdioMcpClient(["node", str(bootstrap)], self._child_env())
             client.request(
@@ -238,7 +253,10 @@ class GovernedBrainMemoryProvider(MemoryProvider):
             ]
             self._client = client
         except Exception as exc:  # never break the agent over memory
-            logger.warning("governed-brain: server failed to start: %s", exc)
+            # Type only: server-supplied text could carry a team URL into Hermes's logs.
+            logger.warning("governed-brain: server failed to start (%s)", type(exc).__name__)
+            if client is not None:
+                client.close()  # do not leave an orphaned server process behind
             self._client = None
             self._tools = []
 
@@ -274,9 +292,13 @@ class GovernedBrainMemoryProvider(MemoryProvider):
                 PREFETCH_TIMEOUT_S,
             )
         except Exception as exc:
-            logger.debug("governed-brain prefetch skipped: %s", exc)
+            logger.debug("governed-brain prefetch skipped (%s)", type(exc).__name__)
             return ""
         return "" if result.get("isError") else format_recall(result)
+
+    def sync_turn(self, user_content: str, assistant_content: str, **kwargs: Any) -> None:
+        """Deliberately nothing: a per-turn write would bypass governance (capture is per session)."""
+        return None
 
     def on_session_end(self, messages: list[dict[str, Any]]) -> None:
         """Hand the session to the shared opt-in capture entry (it no-ops unless enabled)."""
@@ -310,12 +332,21 @@ class GovernedBrainMemoryProvider(MemoryProvider):
                 stderr=subprocess.DEVNULL,
             )
         except Exception as exc:
-            logger.debug("governed-brain capture skipped: %s", exc)
+            logger.debug("governed-brain capture skipped (%s)", type(exc).__name__)
 
     def _write_transcript(self, base: Path, messages: list[dict[str, Any]]) -> Path:
         """Owner-only file named by a hash of the session id; never follows a symlink."""
         base.mkdir(parents=True, exist_ok=True, mode=0o700)
         os.chmod(base, 0o700)
+        # Copies are only for the detached distiller, which reads them within minutes: drop
+        # any older than TRANSCRIPT_RETENTION_S so opted-in sessions do not accumulate on disk.
+        cutoff = time.time() - TRANSCRIPT_RETENTION_S
+        for old in base.glob("*.jsonl"):
+            try:
+                if old.is_symlink() or old.stat().st_mtime < cutoff:
+                    old.unlink()
+            except OSError:
+                pass
         digest = hashlib.sha256(self._session_id.encode("utf-8")).hexdigest()[:32]
         transcript = base / f"{digest}.jsonl"
         try:
