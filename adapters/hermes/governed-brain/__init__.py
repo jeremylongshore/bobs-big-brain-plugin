@@ -201,7 +201,7 @@ class GovernedBrainMemoryProvider(MemoryProvider):
                 "env_var": "GOVERNED_BRAIN_BOOTSTRAP",
                 "required": False,
             },
-            {"key": "api_url", "description": "Team brain URL (empty = local mode)", "env_var": "TEAMKB_API_URL"},
+            {"key": "api_url", "description": "Team brain URL (empty = local mode)", "env_var": "TEAMKB_API_URL", "secret": True},
             {"key": "api_token", "description": "Team bearer token", "env_var": "TEAMKB_API_TOKEN", "secret": True},
             {"key": "tenant_id", "description": "Team tenant id", "env_var": "TEAMKB_TENANT_ID"},
         ]
@@ -278,8 +278,11 @@ class GovernedBrainMemoryProvider(MemoryProvider):
             return json.dumps({"error": "governed-brain server is not running"})
         try:
             result = self._client.request("tools/call", {"name": tool_name, "arguments": args or {}}, CALL_TIMEOUT_S)
+        except TimeoutError:
+            return json.dumps({"error": f"{tool_name} timed out"})
         except Exception as exc:
-            return json.dumps({"error": str(exc)})
+            # Fixed text: a transport-level message is not shown to the model or logged verbatim.
+            return json.dumps({"error": f"{tool_name} failed ({type(exc).__name__})"})
         return json.dumps({"isError": bool(result.get("isError")), "text": _text_of(result)})
 
     def prefetch(self, query: str, *, session_id: str = "") -> str:
@@ -319,6 +322,7 @@ class GovernedBrainMemoryProvider(MemoryProvider):
                 stderr=subprocess.DEVNULL,
             )
             if check.returncode != 0:
+                self._prune(base)  # retention applies even after opting out
                 return
             transcript = self._write_transcript(base, messages)
             payload = json.dumps({"session_id": self._session_id, "transcript_path": str(transcript)})
@@ -334,12 +338,12 @@ class GovernedBrainMemoryProvider(MemoryProvider):
         except Exception as exc:
             logger.debug("governed-brain capture skipped (%s)", type(exc).__name__)
 
-    def _write_transcript(self, base: Path, messages: list[dict[str, Any]]) -> Path:
-        """Owner-only file named by a hash of the session id; never follows a symlink."""
-        base.mkdir(parents=True, exist_ok=True, mode=0o700)
-        os.chmod(base, 0o700)
-        # Copies are only for the detached distiller, which reads them within minutes: drop
-        # any older than TRANSCRIPT_RETENTION_S so opted-in sessions do not accumulate on disk.
+    @staticmethod
+    def _prune(base: Path) -> None:
+        """Copies are only for the detached distiller, which reads them within minutes: drop
+        any older than TRANSCRIPT_RETENTION_S. A symlinked directory is never walked."""
+        if base.is_symlink() or not base.is_dir():
+            return
         cutoff = time.time() - TRANSCRIPT_RETENTION_S
         for old in base.glob("*.jsonl"):
             try:
@@ -347,6 +351,16 @@ class GovernedBrainMemoryProvider(MemoryProvider):
                     old.unlink()
             except OSError:
                 pass
+
+    def _write_transcript(self, base: Path, messages: list[dict[str, Any]]) -> Path:
+        """Owner-only file named by a hash of the session id; never follows a symlink."""
+        if base.is_symlink():
+            raise OSError(f"{base} is a symlink; refusing to write a transcript through it")
+        base.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if base.is_symlink() or not base.is_dir():
+            raise OSError(f"{base} is not a plain directory")
+        os.chmod(base, 0o700)
+        self._prune(base)
         digest = hashlib.sha256(self._session_id.encode("utf-8")).hexdigest()[:32]
         transcript = base / f"{digest}.jsonl"
         try:

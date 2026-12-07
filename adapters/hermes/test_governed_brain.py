@@ -141,6 +141,27 @@ def main() -> None:
     check(written == {transcript.name} and not args_file.exists(),
           "non-primary contexts (subagent, cron, flush, unknown) write nothing and launch nothing")
 
+    # Opting out still applies retention to earlier copies.
+    old_copy = out_dir / "left-over.jsonl"
+    old_copy.write_text("{}\n")
+    os.utime(old_copy, (time.time() - 2 * 86400, time.time() - 2 * 86400))
+    (scratch / "teamkb" / "autocapture.enabled").unlink()
+    provider.on_session_end([{"role": "assistant", "content": "after opt-out"}])
+    check(not old_copy.exists(), "retention still runs after opting out")
+
+    # A symlinked transcript directory is refused, not written through.
+    (scratch / "teamkb" / "autocapture.enabled").write_text("enabled\n")
+    elsewhere = scratch / "elsewhere"
+    elsewhere.mkdir()
+    linked_home = scratch / "linked-hermes-home"
+    linked_home.mkdir()
+    (linked_home / "governed-brain").symlink_to(elsewhere)
+    redirected = load_memory_provider("governed-brain")
+    redirected.initialize("hermes-link-session", hermes_home=str(linked_home), platform="cli", agent_context="primary")
+    redirected.on_session_end([{"role": "assistant", "content": "through a link?"}])
+    redirected.shutdown()
+    check(not any(elsewhere.iterdir()), "a symlinked transcript directory is refused")
+
     provider.shutdown()
     check(True, "shutdown")
     print(f"scratch: {scratch}")

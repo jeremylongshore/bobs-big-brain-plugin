@@ -10,7 +10,7 @@ standard library, so it adds no Python dependencies.
 | tools | Passes the server's tool schemas through (`brain_search`, `brain_capture`, `brain_status` and the rest of the mode's tools). Tool calls go to the server unchanged. |
 | `prefetch` | Runs `brain_search` (scope `curated`) on the turn's query and returns up to three hits as a recall block; a hit without a `qmd://` citation is dropped. A failed search returns nothing; a hung one delays the turn by at most 8 s, then returns nothing. |
 | `sync_turn` | Deliberately nothing: a per-turn write would bypass governance. |
-| `on_session_end` | Runs only for the primary agent: skipped for any `agent_context` other than `primary` (a missing context counts as primary, as in Hermes). Asks the capture entry whether capture is on (`bootstrap.cjs capture --host hermes --check`: consent marker + team mode). If it is off, nothing is written. If it is on, writes the session to an owner-only (0600) JSONL file under `$HERMES_HOME/governed-brain/`, named by a hash of the session id and never written through a symlink, and hands it to the capture entry. Copies older than 24 hours are deleted at the next session end. |
+| `on_session_end` | Runs only for the primary agent: skipped for any `agent_context` other than `primary` (a missing context counts as primary, as in Hermes). Asks the capture entry whether capture is on (`bootstrap.cjs capture --host hermes --check`: consent marker + team mode). If it is off, nothing is written. If it is on, writes the session to an owner-only (0600) JSONL file under `$HERMES_HOME/governed-brain/`, named by a hash of the session id and never written through a symlink, and hands it to the capture entry. Copies older than 24 hours are deleted at the next session end, whether or not capture is still on. A symlinked transcript directory is refused. |
 | `shutdown` | Stops the server. |
 
 Capture follows the same rules as every other host: it does nothing unless you have opted in
@@ -59,7 +59,8 @@ source `b5086a04`:
   transcript and a `hermes:` session key, that `subagent`, `cron`, `flush` and unknown contexts write
   and launch nothing, that a fact seeded with `brain_capture` + `brain_govern` comes back through
   `prefetch` with its `qmd://` citation, and that transcript copies older than a day are removed
-  (18 checks).
+  (18 checks), that retention still runs after opting out, and that a symlinked transcript directory
+  is refused (20 checks in all).
 - Hermes's catalog validator (`hermes_cli.plugin_validate.validate_plugin_dir`) passes all 15 checks
   with no warnings.
 
