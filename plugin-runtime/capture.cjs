@@ -33,7 +33,7 @@ const { homedir } = require('node:os');
 const { join } = require('node:path');
 
 /** Hosts we know the hook payload shape of. Anything else is normalised generically. */
-const KNOWN_HOSTS = ['claude', 'codex', 'grok', 'cursor', 'copilot', 'vscode', 'cline', 'droid', 'generic'];
+const KNOWN_HOSTS = ['claude', 'codex', 'grok', 'cursor', 'copilot', 'vscode', 'cline', 'droid', 'hermes', 'generic'];
 
 /** The only tools the distiller may use without a prompt (dontAsk denies everything else). */
 const DISTILLER_ALLOWED_TOOLS = 'Read,mcp__governed-brain__brain_capture';
@@ -294,6 +294,13 @@ async function runCapture({ argv = process.argv.slice(2), env = process.env, raw
 
 /** CLI entry: always exits 0 so a host session is never disturbed. */
 async function main(options) {
+  // `capture --check`: exit 0 when consent + team mode would let a capture run, 1 otherwise.
+  // Lets a host adapter skip writing a transcript at all when capture is off.
+  if ((options?.argv ?? process.argv.slice(2)).includes('--check')) {
+    const reason = guardFailure(options?.env ?? process.env);
+    if (reason && process.env.TEAMKB_AUTOCAPTURE_DEBUG === '1') process.stderr.write(`[autocapture] off: ${reason}\n`);
+    process.exit(reason ? 1 : 0);
+  }
   let reason = '';
   try {
     reason = await runCapture(options);

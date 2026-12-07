@@ -1,0 +1,9 @@
+name: governed-brain
+version: 1.2.0
+description: "Bob's Big Brain: cited (qmd://) recall and governed capture through the governed-brain MCP server. Local mode over ~/.teamkb by default; team mode with TEAMKB_API_URL, TEAMKB_API_TOKEN and TEAMKB_TENANT_ID."
+kind: exclusive
+hooks:
+  - prefetch
+  - on_session_end
+  - shutdown
+requires_env: []

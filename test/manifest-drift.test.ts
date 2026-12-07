@@ -170,6 +170,12 @@ describe('manifest drift', () => {
     expect(files.some((entry) => path === entry || path.startsWith(`${entry}/`))).toBe(true);
   });
 
+  test('the Hermes adapter plugin.yaml carries the package version', () => {
+    const yaml = readFileSync(join(root, 'adapters/hermes/governed-brain/plugin.yaml'), 'utf8');
+    expect(yaml.match(/^version:\s*(\S+)\s*$/m)?.[1]).toBe(pkg.version);
+    expect(yaml.match(/^name:\s*(\S+)\s*$/m)?.[1]).toBe(SERVER); // Hermes provider name = directory name
+  });
+
   test('the bootstrap entry exists', () => {
     expect(existsSync(join(root, ENTRY))).toBe(true);
   });

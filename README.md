@@ -384,6 +384,7 @@ marketplace (`.agents/plugins/marketplace.json`). Every host launches the same s
 | Grok Build | `grok plugin install jeremylongshore/bobs-big-brain-plugin --trust` | Installs from a local checkout and loads both skills and the server; live tool call not yet run |
 | GitHub Copilot CLI | `copilot plugin install jeremylongshore/bobs-big-brain-plugin` (from Copilot's plugin docs; not run here) | MCP-compatible (untested) |
 | Cursor, VS Code, Factory Droid | Host plugin install from this repository | MCP-compatible (untested) |
+| Hermes Agent | Symlink `adapters/hermes/governed-brain` into `$HERMES_HOME/plugins/`, set `memory.provider: governed-brain` ([guide](adapters/hermes/README.md)) | Memory provider loaded and exercised through Hermes's own loader with local-mode tool calls and a capture smoke (stub distiller); live Hermes chat not yet run |
 
 #### MCP-only hosts (no plugin package)
 
