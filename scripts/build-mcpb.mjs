@@ -31,6 +31,7 @@ export const REGISTRY_SCHEMA = 'https://static.modelcontextprotocol.io/schemas/2
 export const RUNTIME_FILES = [
   'plugin-runtime/bootstrap.cjs',
   'plugin-runtime/capture.cjs',
+  'plugin-runtime/http.cjs',
   'plugin-runtime/governed-brain.cjs',
   'plugin-runtime/qmd-command.cjs',
   'plugin-runtime/local-review.cjs',

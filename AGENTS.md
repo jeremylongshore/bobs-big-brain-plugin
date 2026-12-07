@@ -69,6 +69,9 @@ Host-neutral pieces live beside the Claude packaging, never instead of it:
   frontmatter stays; other hosts ignore unknown keys.
 - A host is "supported" only after a live install + tool call + capture smoke on it. Everything
   else is "MCP-compatible (untested)".
+- `plugin-runtime/http.cjs` (`bootstrap.cjs http`) serves the server over loopback Streamable HTTP
+  by relaying to a stdio child. It is not bundled and needs no rebuild; keep it dependency-free.
+  Its contract is pinned in `test/http-bridge.test.ts` (auth, origin, id remapping, one `initialize`).
 - `adapters/hermes/governed-brain/` is a Hermes Agent memory provider (Python, standard library
   only). It spawns the same `bootstrap.cjs` server over stdio and routes session end through
   `bootstrap.cjs capture --host hermes`. It is not part of the npm package and has no Node test;
