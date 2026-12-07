@@ -24,11 +24,32 @@ first. (Design and rollout records live in the [umbrella documentation](https://
 ## Enable / pause
 
 ```bash
-node hooks/enable-autocapture.mjs            # disclosure → consent → enable
-node hooks/enable-autocapture.mjs --status   # is it on? where are the logs?
-node hooks/enable-autocapture.mjs --off      # pause (remove the hook + marker)
+node hooks/enable-autocapture.mjs            # disclosure → consent → enable (Claude Code)
+node hooks/enable-autocapture.mjs --host codex   # same, registered for Codex instead
+node hooks/enable-autocapture.mjs --host grok    # same, registered for Grok Build
+node hooks/enable-autocapture.mjs --status   # is it on, for which hosts? where are the logs?
+node hooks/enable-autocapture.mjs --off --host codex  # remove one host's hook, keep the rest
+node hooks/enable-autocapture.mjs --off      # pause everywhere (every host hook + the marker)
 node hooks/enable-autocapture.mjs --off --purge   # pause AND delete local logs
 ```
+
+| Host | Hook file written | Event |
+|---|---|---|
+| `claude` (default) | `~/.claude/settings.json` | `Stop` |
+| `codex` | `$CODEX_HOME/hooks.json` (default `~/.codex`) | `SessionEnd`, timeout 3 s (the maximum in Codex's hook docs, read 2026-12-06) |
+| `grok` | `$GROK_HOME/hooks/governed-brain-autocapture.json` (default `~/.grok`) | `Stop`, timeout 5 s; capture not yet smoke-tested on Grok |
+
+The script recognises its own entries by the command's stable tail (`bootstrap.cjs capture --host
+<name>`, or `hooks/session-end-capture.mjs` for Claude), so `--status` and `--off` still find a
+registration written from a checkout that has since moved, and re-enabling replaces it. `--off`
+removes the opt-in marker first; a host hook file that is not valid JSON is left untouched and
+reported, the other hosts are still cleaned up, and the command exits 1.
+
+No plugin manifest declares this hook, on any host: installing the plugin must never enable
+capture, and Codex's public directory excludes plugins with lifecycle hooks. Codex also skips a
+hook until you review and trust it in Codex. For a host the script does not cover, add a
+session-end (or turn-end) command hook by hand that runs
+`node <plugin-root>/plugin-runtime/bootstrap.cjs capture --host <name>`; it is untested there.
 
 Requires **team mode** (`TEAMKB_API_URL` + your `TEAMKB_API_TOKEN`) to actually run —
 it no-ops otherwise.
@@ -58,8 +79,10 @@ Current limits, stated plainly:
   install, tool call and capture smoke on that host.
 - The distiller is still a headless `claude -p` run, so capture needs Claude Code on `PATH`.
   `TEAMKB_AUTOCAPTURE_DISTILLER` names a different binary that accepts the same flags.
-- Grok Build's `SessionEnd` payload carries neither a transcript path nor a message, so on Grok
-  capture works from `Stop` (per-turn excerpts) or not at all.
+- Grok Build's `SessionEnd` payload carries neither a transcript path nor a message. Its `Stop`
+  payload carries `sessionId` and `lastAssistantMessage` but no transcript path, so on Grok each turn
+  sends only its final assistant message as an excerpt (per Grok's hook docs; not yet observed live
+  here because the Grok CLI on the test box is not signed in).
 - Grok Build also reads hooks from `~/.claude/settings.json`. If autocapture is enabled there, Grok
   turns fire it too, labelled by the payload shape.
 

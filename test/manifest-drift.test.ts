@@ -54,6 +54,37 @@ const HOST_MANIFESTS: HostManifest[] = [
     path: 'plugin.json',
     identity: (d) => ({ name: d.name, version: d.version }),
   },
+  {
+    // Codex overlay on the Agent Plugins root manifest (interface + skills).
+    path: '.codex-plugin/plugin.json',
+    identity: (d) => {
+      expect(d.skills).toBe('./skills/');
+      expect(d.hooks).toBeUndefined(); // Codex's public directory excludes plugins with lifecycle hooks.
+      // A copy of the root identity, not an inheritance: every shared field must match.
+      const rootManifest = read('plugin.json');
+      for (const key of ['description', 'author', 'homepage', 'repository', 'license', 'keywords']) {
+        expect(d[key], key).toEqual(rootManifest[key]);
+      }
+      return { name: d.name, version: d.version };
+    },
+  },
+  {
+    // Codex repo marketplace: one local entry pointing at this repository root.
+    path: '.agents/plugins/marketplace.json',
+    identity: (d) => {
+      expect(d.plugins).toHaveLength(1);
+      expect(d.plugins[0].source).toEqual({ source: 'local', path: './' });
+      return { name: d.plugins[0].name, version: pkg.version };
+    },
+  },
+];
+
+/** No manifest may declare the capture hook: autocapture is enabled per host by consent only. */
+const NO_PLUGIN_HOOKS = [
+  'hooks/hooks.json',
+  'com.github.copilot/hooks/hooks.json',
+  '.cursor-plugin/hooks.json',
+  '.codex-plugin/hooks.json',
 ];
 
 const SERVER_CONFIGS: { path: string; root: string }[] = [
@@ -109,6 +140,22 @@ describe('manifest drift', () => {
     const registered = new Set([...HOST_MANIFESTS.map((m) => m.path), ...SERVER_CONFIGS.map((c) => c.path)]);
     const unregistered = known.filter((path) => existsSync(join(root, path)) && !registered.has(path));
     expect(unregistered).toEqual([]);
+  });
+
+  test.each(NO_PLUGIN_HOOKS)('%s is absent (hooks are opt-in per host, never plugin-declared)', (path) => {
+    expect(existsSync(join(root, path))).toBe(false);
+  });
+
+  test.each(['plugin.json', 'mcp.json', '.claude-plugin/plugin.json', '.codex-plugin/plugin.json'])(
+    '%s declares no hooks',
+    (path) => {
+      expect(read(path).hooks).toBeUndefined();
+    },
+  );
+
+  test.each(HOST_MANIFESTS.map((m) => m.path))('%s is in the npm files allowlist', (path) => {
+    const files: string[] = pkg.files;
+    expect(files.some((entry) => path === entry || path.startsWith(`${entry}/`))).toBe(true);
   });
 
   test('the bootstrap entry exists', () => {
