@@ -54,6 +54,10 @@ const fixtures: Record<string, { host?: string; payload: Record<string, unknown>
     host: 'copilot',
     payload: { sessionId: 'S-1', timestamp: 1, cwd: '/w', transcriptPath: '/tmp/t.jsonl' },
   },
+  hermes: {
+    host: 'hermes',
+    payload: { session_id: 'S-1', transcript_path: '/tmp/t.jsonl' },
+  },
   cline: {
     payload: { clineVersion: '4', hookName: 'TaskComplete', taskId: 'S-1', transcriptPath: '/tmp/t.jsonl' },
   },

@@ -9,3 +9,7 @@ node_modules/
 coverage/
 # transient esbuild output from scripts/anchor-on-transition.test.mjs (cleaned in after())
 scripts/.anchor-helper-*/
+
+# Python bytecode (Hermes adapter)
+__pycache__/
+*.pyc

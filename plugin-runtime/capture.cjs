@@ -33,7 +33,7 @@ const { homedir } = require('node:os');
 const { join } = require('node:path');
 
 /** Hosts we know the hook payload shape of. Anything else is normalised generically. */
-const KNOWN_HOSTS = ['claude', 'codex', 'grok', 'cursor', 'copilot', 'vscode', 'cline', 'droid', 'generic'];
+const KNOWN_HOSTS = ['claude', 'codex', 'grok', 'cursor', 'copilot', 'vscode', 'cline', 'droid', 'hermes', 'generic'];
 
 /** The only tools the distiller may use without a prompt (dontAsk denies everything else). */
 const DISTILLER_ALLOWED_TOOLS = 'Read,mcp__governed-brain__brain_capture';

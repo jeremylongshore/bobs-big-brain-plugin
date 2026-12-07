@@ -69,6 +69,11 @@ Host-neutral pieces live beside the Claude packaging, never instead of it:
   frontmatter stays; other hosts ignore unknown keys.
 - A host is "supported" only after a live install + tool call + capture smoke on it. Everything
   else is "MCP-compatible (untested)".
+- `adapters/hermes/governed-brain/` is a Hermes Agent memory provider (Python, standard library
+  only). It spawns the same `bootstrap.cjs` server over stdio and routes session end through
+  `bootstrap.cjs capture --host hermes`. It is not part of the npm package and has no Node test;
+  `adapters/hermes/test_governed_brain.py` runs it through Hermes's own loader (needs a Hermes
+  checkout). See [`adapters/hermes/README.md`](adapters/hermes/README.md).
 
 ### ⚠️ CRITICAL constraint — team mode is dependency-free
 

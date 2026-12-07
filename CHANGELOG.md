@@ -10,6 +10,11 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Added
 
+- Add a Hermes Agent memory provider in `adapters/hermes/governed-brain/`: tool passthrough,
+  `prefetch` recall through `brain_search` with `qmd://` citations, and opt-in session-end capture
+  through `bootstrap.cjs capture --host hermes` (owner-only session file). Loaded and exercised
+  through Hermes's own provider loader in a scratch home and passes Hermes's catalog validator; a
+  live Hermes chat session has not been run. Refs bead `compile-then-govern-e7j.3`, #104.
 - Add one host-neutral session-end capture entry, `node plugin-runtime/bootstrap.cjs capture
   [--host <name>]`, that normalises Claude Code, Codex, Grok Build, Cursor, Copilot CLI and Cline
   hook payloads and launches the existing opt-in, team-only distiller detached. The Claude hook
