@@ -34,6 +34,8 @@ interface HostManifest {
   identity: (doc: Record<string, any>) => { name: string; version: string };
   /** Server launch, when this manifest declares one inline. */
   launch?: (doc: Record<string, any>) => Launch | undefined;
+  /** False for build inputs that ship in a release asset, not in the npm package. */
+  npm?: boolean;
 }
 
 const HOST_MANIFESTS: HostManifest[] = [
@@ -76,6 +78,13 @@ const HOST_MANIFESTS: HostManifest[] = [
       expect(d.plugins[0].source).toEqual({ source: 'local', path: './' });
       return { name: d.plugins[0].name, version: pkg.version };
     },
+  },
+  {
+    // MCPB bundle manifest (Claude Desktop and other MCPB hosts).
+    path: 'mcpb/manifest.json',
+    identity: (d) => ({ name: d.name, version: d.version }),
+    launch: (d) => d.server?.mcp_config,
+    npm: false, // packed into the .mcpb release asset by scripts/build-mcpb.mjs
   },
 ];
 
@@ -136,6 +145,9 @@ describe('manifest drift', () => {
       '.github/plugin/plugin.json',
       '.github/plugin/marketplace.json',
       'marketplace.json',
+      'mcpb/manifest.json',
+      'manifest.json',
+      'server.json',
     ];
     const registered = new Set([...HOST_MANIFESTS.map((m) => m.path), ...SERVER_CONFIGS.map((c) => c.path)]);
     const unregistered = known.filter((path) => existsSync(join(root, path)) && !registered.has(path));
@@ -153,7 +165,7 @@ describe('manifest drift', () => {
     },
   );
 
-  test.each(HOST_MANIFESTS.map((m) => m.path))('%s is in the npm files allowlist', (path) => {
+  test.each(HOST_MANIFESTS.filter((m) => m.npm !== false).map((m) => m.path))('%s is in the npm files allowlist', (path) => {
     const files: string[] = pkg.files;
     expect(files.some((entry) => path === entry || path.startsWith(`${entry}/`))).toBe(true);
   });

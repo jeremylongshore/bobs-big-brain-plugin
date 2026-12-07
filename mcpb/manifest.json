@@ -1,0 +1,62 @@
+{
+  "manifest_version": "0.3",
+  "name": "governed-second-brain",
+  "display_name": "Bob's Big Brain",
+  "version": "1.2.0",
+  "description": "Cited (qmd://) recall and governed capture with a SHA-256 hash-chained audit trail.",
+  "long_description": "One MCP server, two modes. Leave the team fields empty for local mode: an in-process governed brain over your own files in ~/.teamkb. Fill them in for team mode: a proxy to a shared governed brain. Every search hit carries a qmd:// citation; every governance decision writes a hash-chained audit event. The chain is tamper-evident, not tamper-proof.",
+  "author": {
+    "name": "Jeremy Longshore",
+    "email": "jeremy@intentsolutions.io",
+    "url": "https://intentsolutions.io"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jeremylongshore/bobs-big-brain-plugin"
+  },
+  "homepage": "https://intentsolutions.io/bbb/",
+  "license": "Apache-2.0",
+  "keywords": ["memory", "knowledge", "governance", "qmd", "citations", "local-first", "second-brain"],
+  "server": {
+    "type": "node",
+    "entry_point": "plugin-runtime/bootstrap.cjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/plugin-runtime/bootstrap.cjs"],
+      "env": {
+        "TEAMKB_API_URL": "${user_config.team_api_url}",
+        "TEAMKB_API_TOKEN": "${user_config.team_api_token}",
+        "TEAMKB_TENANT_ID": "${user_config.team_tenant_id}"
+      }
+    }
+  },
+  "user_config": {
+    "team_api_url": {
+      "type": "string",
+      "title": "Team brain URL (optional)",
+      "description": "Leave empty for local mode. For team mode, the URL of your team's governed brain API.",
+      "required": false,
+      "default": ""
+    },
+    "team_api_token": {
+      "type": "string",
+      "title": "Team token (optional)",
+      "description": "Your per-user bearer token for team mode.",
+      "required": false,
+      "sensitive": true,
+      "default": ""
+    },
+    "team_tenant_id": {
+      "type": "string",
+      "title": "Team tenant (required for team mode)",
+      "description": "Your team's tenant id. Set it whenever you set the team URL and token: without it the server uses its built-in default tenant, and the team API refuses any tenant your token is not allowed (HTTP 403).",
+      "required": false,
+      "default": ""
+    }
+  },
+  "compatibility": {
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}

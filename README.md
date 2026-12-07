@@ -386,6 +386,44 @@ marketplace (`.agents/plugins/marketplace.json`). Every host launches the same s
 | Cursor, VS Code, Factory Droid | Host plugin install from this repository | MCP-compatible (untested) |
 | Hermes Agent | Symlink `adapters/hermes/governed-brain` into `$HERMES_HOME/plugins/`, set `memory.provider: governed-brain` ([guide](adapters/hermes/README.md)) | Memory provider loaded and exercised through Hermes's own loader with local-mode tool calls and a capture smoke (stub distiller); live Hermes chat not yet run |
 
+#### MCP-only hosts (no plugin package)
+
+Any MCP client that can launch a stdio server can run the brain. Get the files once
+(`git clone https://github.com/jeremylongshore/bobs-big-brain-plugin`, or build and unpack the `.mcpb`
+bundle below), then register one server:
+
+```json
+{
+  "mcpServers": {
+    "governed-brain": {
+      "command": "node",
+      "args": ["/absolute/path/to/bobs-big-brain-plugin/plugin-runtime/bootstrap.cjs"]
+    }
+  }
+}
+```
+
+That runs local mode over `~/.teamkb`. For team mode add an `env` block with `TEAMKB_API_URL`,
+`TEAMKB_API_TOKEN` and **`TEAMKB_TENANT_ID`** (always set the tenant: without it team mode falls back to
+the server's built-in default tenant, and the team API refuses a tenant your token is not allowed with
+HTTP 403), or put them in `~/.teamkb/team.json`. Where each client keeps this block differs
+(Zed, Continue, Cline, Devin Desktop, Junie, Warp, Kilo, Amp and others); use that client's MCP
+settings. None of these clients has been tested with this server. Skills and auto-capture are
+not available on them; `/brain-save` behaviour is reached by asking the model to call `brain_capture`.
+
+#### MCPB bundle (Claude Desktop and other MCPB hosts)
+
+`node scripts/build-mcpb.mjs` packs `dist/governed-second-brain-<version>.mcpb` plus a matching MCP
+Registry `dist/server.json` (`io.github.jeremylongshore/governed-second-brain`) carrying the
+bundle's SHA-256. No bundle is published yet: build one locally with the script. The bundle asks for the three team
+fields as optional settings; leave all three empty for local mode (the server, run with all three set
+to empty strings, starts in local mode), and set all three (tenant included) for team mode. Local mode provisions its native modules with `npm ci` on first start, so it needs
+npm on PATH; `--with-native` instead ships this machine's provisioned modules in a
+platform-specific bundle. A fresh bundle was unpacked and driven over raw MCP on Linux (all six
+local tools listed, `brain_status` answered); it has not been installed in Claude Desktop. The
+registry entry is valid to publish only after the bundle is attached to the matching GitHub
+release.
+
 Codex asks before each MCP tool call by default; approve the `governed-brain` tools there. Opt-in
 auto-capture is registered per host by consent, never by installing the plugin:
 `node hooks/enable-autocapture.mjs --host <claude|codex|grok>` (source checkout; see

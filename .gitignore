@@ -13,3 +13,6 @@ scripts/.anchor-helper-*/
 # Python bytecode (Hermes adapter)
 __pycache__/
 *.pyc
+
+# MCPB bundles + registry entries built by scripts/build-mcpb.mjs
+dist/
