@@ -359,20 +359,27 @@ class GovernedBrainMemoryProvider(MemoryProvider):
         base.mkdir(parents=True, exist_ok=True, mode=0o700)
         if base.is_symlink() or not base.is_dir():
             raise OSError(f"{base} is not a plain directory")
-        os.chmod(base, 0o700)
         self._prune(base)
         digest = hashlib.sha256(self._session_id.encode("utf-8")).hexdigest()[:32]
-        transcript = base / f"{digest}.jsonl"
+        name = f"{digest}.jsonl"
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        # Everything below is relative to a no-follow descriptor of the directory, so swapping
+        # the directory for a symlink after the checks above cannot redirect the write.
+        dir_fd = os.open(base, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | nofollow)
         try:
-            os.unlink(transcript)  # removes a stale file or symlink itself, never its target
-        except FileNotFoundError:
-            pass
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-        fd = os.open(transcript, flags, 0o600)
+            os.fchmod(dir_fd, 0o700)
+            try:
+                os.unlink(name, dir_fd=dir_fd)  # a stale file or symlink itself, never its target
+            except FileNotFoundError:
+                pass
+            fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow, 0o600, dir_fd=dir_fd)
+        finally:
+            os.close(dir_fd)
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             for message in messages:
                 handle.write(json.dumps(message, default=str) + "\n")
+        transcript = base / name
         return transcript
 
     def shutdown(self) -> None:
