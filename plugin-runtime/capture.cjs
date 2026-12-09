@@ -128,6 +128,38 @@ function resolveTeamConfig(env) {
   };
 }
 
+/**
+ * Repositories whose sessions handle applicant records, agreements and
+ * correspondence under their own custody. Their sessions are never distilled:
+ * the distiller would send the transcript to a model provider. Matched as a
+ * substring of the session's working directory or transcript path, so agent
+ * worktrees and encoded ~/.claude/projects directory names match too.
+ * TEAMKB_CAPTURE_EXCLUDE (comma-separated) adds markers; it cannot remove these.
+ */
+const CUSTODY_EXCLUDED_MARKERS = Object.freeze(['catalyst-onboarding', 'solution-catalyst']);
+
+/** Return the matching custody marker for this session's locations, or ''. */
+function custodyExclusion(payload, env, cwd) {
+  const p = payload !== null && typeof payload === 'object' ? payload : {};
+  const locations = [cwd];
+  for (const key of ['cwd', 'transcript_path', 'transcriptPath', 'workspace_roots', 'workspaceRoots']) {
+    const value = p[key];
+    if (typeof value === 'string') locations.push(value);
+    else if (Array.isArray(value)) locations.push(...value.filter((v) => typeof v === 'string'));
+  }
+  const extra = String(env.TEAMKB_CAPTURE_EXCLUDE ?? '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const markers = [...CUSTODY_EXCLUDED_MARKERS, ...extra];
+  for (const location of locations) {
+    if (typeof location !== 'string') continue;
+    const hit = markers.find((m) => location.includes(m));
+    if (hit) return hit;
+  }
+  return '';
+}
+
 /** Return the reason capture must be skipped, or '' when every pre-payload guard passes. */
 function guardFailure(env) {
   if (env.TEAMKB_AUTOCAPTURE_CHILD === '1') return 'recursive child';
@@ -183,7 +215,7 @@ function parseHostArg(argv) {
  * Run one capture. Resolves to the skip reason ('' when the distiller was
  * launched). Never throws and never blocks on the distiller.
  */
-async function runCapture({ argv = process.argv.slice(2), env = process.env, raw, spawnImpl = spawn } = {}) {
+async function runCapture({ argv = process.argv.slice(2), env = process.env, raw, spawnImpl = spawn, cwd = process.cwd() } = {}) {
   const skip = guardFailure(env);
   if (skip) return skip;
   const text = typeof raw === 'string' ? raw : await readStdin();
@@ -193,6 +225,8 @@ async function runCapture({ argv = process.argv.slice(2), env = process.env, raw
   } catch {
     return 'hook payload is not JSON';
   }
+  const custody = custodyExclusion(payload, env, cwd);
+  if (custody) return `custody-excluded project (${custody})`;
   const session = normalizeHookPayload(payload, parseHostArg(argv));
   if (!session.sessionId) return 'no session id in the hook payload';
 
@@ -313,4 +347,4 @@ async function main(options) {
   process.exit(0);
 }
 
-module.exports = { DISTILLER_ALLOWED_TOOLS, KNOWN_HOSTS, guardFailure, main, normalizeHookPayload, resolveTeamConfig, runCapture };
+module.exports = { CUSTODY_EXCLUDED_MARKERS, DISTILLER_ALLOWED_TOOLS, KNOWN_HOSTS, custodyExclusion, guardFailure, main, normalizeHookPayload, resolveTeamConfig, runCapture };
