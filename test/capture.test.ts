@@ -140,6 +140,41 @@ describe('runCapture guards and launch', () => {
     );
   });
 
+  test('applicant-custody project sessions are never distilled', async () => {
+    const cases = [
+      { cwd: '/srv/x/catalyst-onboarding-v2' },
+      { transcript_path: '/h/.claude/projects/-h-000-projects-catalyst-onboarding-v2/s.jsonl' },
+      { workspaceRoots: ['/w/other', '/w/catalyst-onboarding-v2/.claude/worktrees/agent-1'] },
+      { cwd: '/w/solution-catalyst-discord' },
+    ];
+    for (const extra of cases) {
+      let spawned = false;
+      const reason = await capture.runCapture({
+        env,
+        cwd: '/w/neutral',
+        raw: JSON.stringify({ ...fixtures.grok.payload, ...extra }),
+        spawnImpl: () => {
+          spawned = true;
+          return { unref() {}, on() {} };
+        },
+      });
+      expect(reason).toMatch(/custody-excluded project/);
+      expect(spawned).toBe(false);
+    }
+  });
+
+  test('the process directory alone excludes a custody project', async () => {
+    const reason = await capture.runCapture({ env, cwd: '/w/catalyst-onboarding', raw: JSON.stringify(fixtures.grok.payload) });
+    expect(reason).toMatch(/custody-excluded project \(catalyst-onboarding\)/);
+  });
+
+  test('TEAMKB_CAPTURE_EXCLUDE adds markers but cannot remove the defaults', () => {
+    const e = { ...env, TEAMKB_CAPTURE_EXCLUDE: 'client-x, ' };
+    expect(capture.custodyExclusion({ cwd: '/w/client-x' }, e, '/w')).toBe('client-x');
+    expect(capture.custodyExclusion({ cwd: '/w/catalyst-onboarding-v2' }, e, '/w')).toBe('catalyst-onboarding');
+    expect(capture.custodyExclusion({ cwd: '/w/intent-os' }, e, '/w')).toBe('');
+  });
+
   test('non-JSON payload → skipped', async () => {
     expect(await capture.runCapture({ env, raw: 'not json' })).toMatch(/not JSON/);
   });
