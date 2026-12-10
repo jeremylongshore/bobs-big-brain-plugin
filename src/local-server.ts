@@ -44,7 +44,7 @@ import { resolveConfig } from './config.js';
 import { toCitedHitMetadata } from './rerank-meta.js';
 import { runGovern } from './govern.js';
 import { formatGovernMessage, isIdle } from './govern-message.js';
-import { anchorChainHead } from './anchor.js';
+import { anchorChainHead, describeWitness, readWitnessPush } from './anchor.js';
 import { acquireWriteLock, WriteLockBusyError } from './write-lock.js';
 import { SUBJECTS_PARAM, validateSubjects } from './subjects.js';
 
@@ -356,9 +356,14 @@ server.tool(
       // make the brain "not ok". Anchor breaks are always tamper-grade.
       const ok = tamperCount === 0 && anchorBreakCount === 0;
 
-      const message = ok
+      // External witness: the anchor commits are pushed in the background, so a
+      // failing push (e.g. the remote gained a commit and rejects non-fast-forward)
+      // is reported here rather than hidden behind a clean local verification.
+      const witness = describeWitness(readWitnessPush(config.basePath));
+      const verdict = ok
         ? honestCleanMessage(result.chain.totalRows, forkCount, exceptionCount, result.anchorCount)
         : `⚠ TAMPER DETECTED — ${tamperCount} tamper signature(s), ${anchorBreakCount} anchor break(s).`;
+      const message = witness.note ? `${verdict} ${witness.note}` : verdict;
 
       // Default response is counts-only. The raw breaks[]/anchorBreaks[] arrays
       // carry row ids + tenant (an info-disclosure oracle on a read surface an
@@ -372,6 +377,7 @@ server.tool(
         chainForks: forkCount,
         anchorCount: result.anchorCount,
         anchorBreaks: anchorBreakCount,
+        externalWitness: witness.view,
         message,
       };
       if (!verbose) return jsonResult(base);

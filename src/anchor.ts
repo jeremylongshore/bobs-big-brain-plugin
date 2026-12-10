@@ -1,7 +1,87 @@
 import { appendAnchor, type AuditRepository } from '@qmd-team-intent-kb/store';
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+/** File (in the brain base dir, outside the audit repo) holding the last witness-push outcome. */
+export const WITNESS_PUSH_FILE = 'audit-witness-push.json';
+
+export type WitnessPushReason = 'non-fast-forward' | 'auth' | 'timeout' | 'network' | 'other';
+
+export interface WitnessPushStatus {
+  ok: boolean;
+  lastAttemptAt: string;
+  /** Set while failing: when the current run of failures began. */
+  firstFailedAt?: string;
+  reason?: WitnessPushReason;
+}
+
+/**
+ * Classify a failed `git push` without keeping its text: stderr can carry the
+ * remote URL (and, for a misconfigured remote, a credential), so only the class is stored.
+ */
+export function classifyPushFailure(
+  err: { killed?: boolean; signal?: string | null } | null,
+  stderr: string,
+): WitnessPushReason {
+  if (err?.killed || err?.signal === 'SIGTERM') return 'timeout';
+  if (/non-fast-forward|fetch first|\[rejected\]/i.test(stderr)) return 'non-fast-forward';
+  if (/authentication|permission denied|could not read username|\b403\b|\b401\b/i.test(stderr)) return 'auth';
+  if (/could not resolve host|unable to access|connection (refused|timed out)|network is unreachable/i.test(stderr)) return 'network';
+  return 'other';
+}
+
+export function readWitnessPush(basePath: string): WitnessPushStatus | undefined {
+  try {
+    const parsed = JSON.parse(readFileSync(join(basePath, WITNESS_PUSH_FILE), 'utf8'));
+    return typeof parsed?.ok === 'boolean' && typeof parsed?.lastAttemptAt === 'string' ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export type WitnessView =
+  | { state: 'unknown' }
+  | { state: 'pushed'; lastAttemptAt: string }
+  | { state: 'failing'; since: string; reason: WitnessPushReason; lastAttemptAt: string };
+
+/** Read-surface view of the external witness, plus a sentence for the verify message when failing. */
+export function describeWitness(status: WitnessPushStatus | undefined): { view: WitnessView; note?: string } {
+  if (!status) return { view: { state: 'unknown' } };
+  if (status.ok) return { view: { state: 'pushed', lastAttemptAt: status.lastAttemptAt } };
+  const since = status.firstFailedAt ?? status.lastAttemptAt;
+  const reason = status.reason ?? 'other';
+  return {
+    view: { state: 'failing', since, reason, lastAttemptAt: status.lastAttemptAt },
+    note: `External witness push failing since ${since} (${reason}); anchors since then exist only on this machine.`,
+  };
+}
+
+/** Record one push outcome, keeping the start of a continuing failure run. Never throws. */
+export function recordWitnessPush(
+  basePath: string,
+  outcome: { ok: true } | { ok: false; reason: WitnessPushReason },
+  now: Date = new Date(),
+): void {
+  try {
+    const at = now.toISOString();
+    const previous = readWitnessPush(basePath);
+    const status: WitnessPushStatus = outcome.ok
+      ? { ok: true, lastAttemptAt: at }
+      : {
+          ok: false,
+          lastAttemptAt: at,
+          firstFailedAt: previous && !previous.ok && previous.firstFailedAt ? previous.firstFailedAt : at,
+          reason: outcome.reason,
+        };
+    const target = join(basePath, WITNESS_PUSH_FILE);
+    const temporary = `${target}.${process.pid}.tmp`;
+    writeFileSync(temporary, `${JSON.stringify(status)}\n`, { mode: 0o600 });
+    renameSync(temporary, target);
+  } catch {
+    /* status is diagnostic only; never affect the write path */
+  }
+}
 
 /**
  * External anchor of the audit chain head after a durable write — the snapshot
@@ -51,10 +131,17 @@ function commitAnchor(auditDir: string): boolean {
     git(['commit', '-q', '-m', `anchor ${new Date().toISOString()}`]);
     try {
       execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: auditDir, stdio: 'ignore' });
-      // Fire-and-forget: never blocks the event loop, never rejects. The empty
-      // callback swallows any push error (offline, auth, timeout); the local
-      // commit above is already the witness until the push lands.
-      execFile('git', ['push', '-q', 'origin', 'HEAD'], { cwd: auditDir, timeout: 15_000, env }, () => {});
+      // Fire-and-forget: never blocks the event loop, never rejects. The local
+      // commit above is already the witness until the push lands. The outcome is
+      // recorded (class only, never git's text) so brain_audit_verify can report
+      // a failing external witness instead of a silent green.
+      const basePath = dirname(auditDir);
+      execFile('git', ['push', '-q', 'origin', 'HEAD'], { cwd: auditDir, timeout: 15_000, env }, (error, _stdout, stderr) => {
+        recordWitnessPush(
+          basePath,
+          error ? { ok: false, reason: classifyPushFailure(error, String(stderr ?? '')) } : { ok: true },
+        );
+      });
     } catch {
       /* no remote configured — local git history is the anchor until one is added */
     }

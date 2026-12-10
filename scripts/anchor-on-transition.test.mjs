@@ -19,7 +19,8 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +75,10 @@ function chainHeadOf(rows) {
 // ─── transpile the TS helper under test to a throwaway .mjs ──────────────────────
 
 let anchorChainHead;
+let classifyPushFailure;
+let recordWitnessPush;
+let readWitnessPush;
+let describeWitness;
 
 let helperTmpDir;
 
@@ -93,7 +98,8 @@ before(async () => {
     external: ['@qmd-team-intent-kb/*', 'node:*'],
     logLevel: 'silent',
   });
-  ({ anchorChainHead } = await import(`file://${outfile}`));
+  ({ anchorChainHead, classifyPushFailure, recordWitnessPush, readWitnessPush, describeWitness } =
+    await import(`file://${outfile}`));
   assert.equal(typeof anchorChainHead, 'function', 'anchorChainHead must be exported');
 });
 
@@ -170,5 +176,91 @@ test('anchorChainHead never throws on a bad base path — best-effort contract',
     void asFile;
   } finally {
     rmSync(filePath, { recursive: true, force: true });
+  }
+});
+
+// ─── external witness push status (bead bd_000-projects-gy905.1) ────────────────
+
+test('classifyPushFailure keeps only a class, never git text', () => {
+  assert.equal(classifyPushFailure({ killed: true }, ''), 'timeout');
+  assert.equal(
+    classifyPushFailure({}, ' ! [rejected]        HEAD -> master (fetch first)\nerror: failed to push some refs'),
+    'non-fast-forward',
+  );
+  assert.equal(classifyPushFailure({}, 'fatal: could not read Username for https://github.com'), 'auth');
+  assert.equal(classifyPushFailure({}, 'fatal: unable to access: Could not resolve host: github.com'), 'network');
+  assert.equal(classifyPushFailure({}, 'something unexpected'), 'other');
+});
+
+test('recordWitnessPush keeps the start of a failure run and clears it on success', () => {
+  const basePath = mkdtempSync(join(tmpdir(), 'gsb-witness-status-'));
+  try {
+    assert.deepEqual(describeWitness(readWitnessPush(basePath)).view, { state: 'unknown' });
+    recordWitnessPush(basePath, { ok: false, reason: 'non-fast-forward' }, new Date('2026-08-25T00:00:00Z'));
+    recordWitnessPush(basePath, { ok: false, reason: 'non-fast-forward' }, new Date('2026-12-09T00:00:00Z'));
+    const failing = describeWitness(readWitnessPush(basePath));
+    assert.deepEqual(failing.view, {
+      state: 'failing',
+      since: '2026-08-25T00:00:00.000Z',
+      reason: 'non-fast-forward',
+      lastAttemptAt: '2026-12-09T00:00:00.000Z',
+    });
+    assert.match(failing.note, /failing since 2026-08-25T00:00:00.000Z \(non-fast-forward\)/);
+    recordWitnessPush(basePath, { ok: true }, new Date('2026-12-10T00:00:00Z'));
+    const pushed = describeWitness(readWitnessPush(basePath));
+    assert.deepEqual(pushed.view, { state: 'pushed', lastAttemptAt: '2026-12-10T00:00:00.000Z' });
+    assert.equal(pushed.note, undefined);
+  } finally {
+    rmSync(basePath, { recursive: true, force: true });
+  }
+});
+
+/** Poll for the background push callback to record a given state. */
+async function waitForWitness(basePath, state) {
+  for (let i = 0; i < 200; i += 1) {
+    const view = describeWitness(readWitnessPush(basePath)).view;
+    if (view.state === state) return view;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return describeWitness(readWitnessPush(basePath)).view;
+}
+
+test('a remote that gained a commit makes the background push record non-fast-forward; a merge recovers it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'gsb-witness-remote-'));
+  const basePath = join(root, 'brain');
+  const remote = join(root, 'remote.git');
+  const other = join(root, 'other-clone');
+  const env = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@localhost', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@localhost',
+  };
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, stdio: 'pipe' });
+  try {
+    // A brain whose anchor repo has an origin, in sync at first.
+    assert.ok(anchorChainHead(mockRepo(buildChain(['a'])), basePath, 'local'));
+    git(root, 'init', '-q', '--bare', remote);
+    const audit = join(basePath, 'audit');
+    git(audit, 'remote', 'add', 'origin', remote);
+    git(audit, 'push', '-q', '-u', 'origin', 'HEAD');
+
+    // Someone edits the witness repo on the remote (e.g. a README pull request).
+    git(root, 'clone', '-q', remote, other);
+    writeFileSync(join(other, 'README.md'), 'witness repo\n');
+    git(other, 'add', 'README.md');
+    git(other, 'commit', '-q', '-m', 'docs: readme');
+    git(other, 'push', '-q', 'origin', 'HEAD');
+
+    // The next anchor commits locally but its push is rejected.
+    assert.ok(anchorChainHead(mockRepo(buildChain(['a', 'b'])), basePath, 'local')?.committed);
+    const failing = await waitForWitness(basePath, 'failing');
+    assert.equal(failing.state, 'failing');
+    assert.equal(failing.reason, 'non-fast-forward');
+
+    // Reconcile by merge (no history rewrite); the next anchor push lands.
+    git(audit, 'pull', '-q', '--no-rebase', '--no-edit', 'origin', 'HEAD');
+    assert.ok(anchorChainHead(mockRepo(buildChain(['a', 'b', 'c'])), basePath, 'local')?.committed);
+    assert.equal((await waitForWitness(basePath, 'pushed')).state, 'pushed');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
