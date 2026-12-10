@@ -42958,6 +42958,7 @@ __export(remote_server_exports, {
   adminTools: () => adminTools,
   applyRoleToolVisibility: () => applyRoleToolVisibility,
   approveCandidate: () => approveCandidate,
+  auditVerify: () => auditVerify,
   authHeaders: () => authHeaders,
   capture: () => capture,
   deriveCandidateId: () => deriveCandidateId,
@@ -43183,6 +43184,41 @@ async function status() {
     version = null;
   }
   return jsonResult({ mode: "team", apiUrl, tokenSet: tokenSet2, healthy: res.ok, version });
+}
+async function auditVerify() {
+  if (API_URL === void 0 || API_URL === "") {
+    return jsonResult({ ok: false, error: "unconfigured \u2014 set TEAMKB_API_URL to your team brain" });
+  }
+  let res;
+  try {
+    res = await fetch(`${API_URL.replace(/\/+$/, "")}/api/audit/receipt-tip`, {
+      method: "GET",
+      headers: authHeaders()
+    });
+  } catch (e) {
+    return jsonResult({
+      ok: false,
+      error: `could not reach the brain API: ${e instanceof Error ? e.message : String(e)}`
+    });
+  }
+  if (!res.ok && res.status !== 503) return errorResult(res);
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    return jsonResult({ ok: false, error: "the brain returned an unreadable (non-JSON) audit response" });
+  }
+  if (body.integrity === void 0) {
+    return jsonResult({ ok: false, error: "the brain returned no integrity summary" });
+  }
+  return jsonResult({
+    ok: res.ok,
+    source: "brain-api",
+    chain: "audit_events",
+    integrity: body.integrity,
+    tip: body.current ?? null,
+    scope: "Server hash-chain check only. The anchor-log cross-check runs in local mode (brain_audit_verify there)."
+  });
 }
 async function capture(title, content, category, filePaths, sessionId, learningIndex, subjects, derivedFromCandidateId) {
   if (API_URL === void 0 || API_URL === "") {
@@ -43536,6 +43572,12 @@ var init_remote_server = __esm({
       "Check your connection to the team brain: are you in team mode, is TEAMKB_API_URL reachable, and is a per-user token set? Calls the brain's health probe (no auth) and reports { mode, apiUrl, tokenSet, healthy, version }. Read-only \u2014 no query, touches no data.",
       {},
       async () => status()
+    );
+    server.tool(
+      "brain_audit_verify",
+      "Verify the team brain's governance receipt chain. The server re-walks its SHA-256 hash chain over audit_events and reports tamper signatures, ordering forks and unverified legacy rows, plus the current chain tip. Read-only, member-allowed. Checks integrity of the chain, not the truth of its content.",
+      {},
+      async () => auditVerify()
     );
     server.tool(
       "brain_capture",
