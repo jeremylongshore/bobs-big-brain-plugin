@@ -408,6 +408,59 @@ export async function status(): Promise<ReturnType<typeof jsonResult>> {
   return jsonResult({ mode: 'team', apiUrl, tokenSet, healthy: res.ok, version });
 }
 
+/**
+ * Team-mode audit verification (bead gy905.12). Reads the server's integrity
+ * summary from GET /api/audit/receipt-tip, which runs the hash-chain verifier
+ * over audit_events on every call. Member-readable and content-safe: counts and
+ * the chain tip hash only. The server answers 503 with the same integrity block
+ * when it finds a tamper signature, so that body is surfaced, not discarded.
+ */
+export async function auditVerify(): Promise<ReturnType<typeof jsonResult>> {
+  if (API_URL === undefined || API_URL === '') {
+    return jsonResult({ ok: false, error: 'unconfigured — set TEAMKB_API_URL to your team brain' });
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL.replace(/\/+$/, '')}/api/audit/receipt-tip`, {
+      method: 'GET',
+      headers: authHeaders(),
+    });
+  } catch (e) {
+    return jsonResult({
+      ok: false,
+      error: `could not reach the brain API: ${e instanceof Error ? e.message : String(e)}`,
+    });
+  }
+  if (!res.ok && res.status !== 503) return errorResult(res);
+  let body: {
+    current?: { hash?: string; sequence?: number } | null;
+    integrity?: {
+      status?: string;
+      checkedRows?: number;
+      unverifiedRows?: number;
+      orderingForks?: number;
+      tamperBreaks?: number;
+    };
+  };
+  try {
+    body = (await res.json()) as typeof body;
+  } catch {
+    return jsonResult({ ok: false, error: 'the brain returned an unreadable (non-JSON) audit response' });
+  }
+  if (body.integrity === undefined) {
+    return jsonResult({ ok: false, error: 'the brain returned no integrity summary' });
+  }
+  return jsonResult({
+    ok: res.ok,
+    source: 'brain-api',
+    chain: 'audit_events',
+    integrity: body.integrity,
+    tip: body.current ?? null,
+    scope:
+      'Server hash-chain check only. The anchor-log cross-check runs in local mode (brain_audit_verify there).',
+  });
+}
+
 const server = new McpServer({ name: 'governed-brain', version: VERSION });
 
 /**
@@ -442,6 +495,13 @@ server.tool(
   'Check your connection to the team brain: are you in team mode, is TEAMKB_API_URL reachable, and is a per-user token set? Calls the brain\'s health probe (no auth) and reports { mode, apiUrl, tokenSet, healthy, version }. Read-only — no query, touches no data.',
   {},
   async () => status(),
+);
+
+server.tool(
+  'brain_audit_verify',
+  "Verify the team brain's governance receipt chain. The server re-walks its SHA-256 hash chain over audit_events and reports tamper signatures, ordering forks and unverified legacy rows, plus the current chain tip. Read-only, member-allowed. Checks integrity of the chain, not the truth of its content.",
+  {},
+  async () => auditVerify(),
 );
 
 // ─── WRITE (team mode: member proposes, the server disposes) ──────────────────
