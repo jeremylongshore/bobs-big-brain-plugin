@@ -42191,6 +42191,40 @@ init_dist3();
 var import_node_child_process2 = require("node:child_process");
 var import_node_fs6 = require("node:fs");
 var import_node_path4 = require("node:path");
+var WITNESS_PUSH_FILE = "audit-witness-push.json";
+function classifyPushFailure(err2, stderr) {
+  if (err2?.killed || err2?.signal === "SIGTERM") return "timeout";
+  if (/non-fast-forward|fetch first|\[rejected\]/i.test(stderr)) return "non-fast-forward";
+  if (/authentication|permission denied|could not read username|\b403\b|\b401\b/i.test(stderr)) return "auth";
+  if (/could not resolve host|unable to access|connection (refused|timed out)|network is unreachable/i.test(stderr)) return "network";
+  return "other";
+}
+function readWitnessPush(basePath) {
+  try {
+    const parsed = JSON.parse((0, import_node_fs6.readFileSync)((0, import_node_path4.join)(basePath, WITNESS_PUSH_FILE), "utf8"));
+    return typeof parsed?.ok === "boolean" && typeof parsed?.lastAttemptAt === "string" ? parsed : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function recordWitnessPush(basePath, outcome, now = /* @__PURE__ */ new Date()) {
+  try {
+    const at = now.toISOString();
+    const previous = readWitnessPush(basePath);
+    const status = outcome.ok ? { ok: true, lastAttemptAt: at } : {
+      ok: false,
+      lastAttemptAt: at,
+      firstFailedAt: previous && !previous.ok && previous.firstFailedAt ? previous.firstFailedAt : at,
+      reason: outcome.reason
+    };
+    const target = (0, import_node_path4.join)(basePath, WITNESS_PUSH_FILE);
+    const temporary = `${target}.${process.pid}.tmp`;
+    (0, import_node_fs6.writeFileSync)(temporary, `${JSON.stringify(status)}
+`, { mode: 384 });
+    (0, import_node_fs6.renameSync)(temporary, target);
+  } catch {
+  }
+}
 function commitAnchor(auditDir) {
   const env = {
     ...process.env,
@@ -42206,7 +42240,12 @@ function commitAnchor(auditDir) {
     git(["commit", "-q", "-m", `anchor ${(/* @__PURE__ */ new Date()).toISOString()}`]);
     try {
       (0, import_node_child_process2.execFileSync)("git", ["remote", "get-url", "origin"], { cwd: auditDir, stdio: "ignore" });
-      (0, import_node_child_process2.execFile)("git", ["push", "-q", "origin", "HEAD"], { cwd: auditDir, timeout: 15e3, env }, () => {
+      const basePath = (0, import_node_path4.dirname)(auditDir);
+      (0, import_node_child_process2.execFile)("git", ["push", "-q", "origin", "HEAD"], { cwd: auditDir, timeout: 15e3, env }, (error, _stdout, stderr) => {
+        recordWitnessPush(
+          basePath,
+          error ? { ok: false, reason: classifyPushFailure(error, String(stderr ?? "")) } : { ok: true }
+        );
       });
     } catch {
     }

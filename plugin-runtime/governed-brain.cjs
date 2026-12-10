@@ -64689,6 +64689,49 @@ var init_seed_policy = __esm({
 });
 
 // src/anchor.ts
+function classifyPushFailure(err2, stderr) {
+  if (err2?.killed || err2?.signal === "SIGTERM") return "timeout";
+  if (/non-fast-forward|fetch first|\[rejected\]/i.test(stderr)) return "non-fast-forward";
+  if (/authentication|permission denied|could not read username|\b403\b|\b401\b/i.test(stderr)) return "auth";
+  if (/could not resolve host|unable to access|connection (refused|timed out)|network is unreachable/i.test(stderr)) return "network";
+  return "other";
+}
+function readWitnessPush(basePath) {
+  try {
+    const parsed = JSON.parse((0, import_node_fs26.readFileSync)((0, import_node_path30.join)(basePath, WITNESS_PUSH_FILE), "utf8"));
+    return typeof parsed?.ok === "boolean" && typeof parsed?.lastAttemptAt === "string" ? parsed : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function describeWitness(status2) {
+  if (!status2) return { view: { state: "unknown" } };
+  if (status2.ok) return { view: { state: "pushed", lastAttemptAt: status2.lastAttemptAt } };
+  const since = status2.firstFailedAt ?? status2.lastAttemptAt;
+  const reason = status2.reason ?? "other";
+  return {
+    view: { state: "failing", since, reason, lastAttemptAt: status2.lastAttemptAt },
+    note: `External witness push failing since ${since} (${reason}); anchors since then exist only on this machine.`
+  };
+}
+function recordWitnessPush(basePath, outcome, now = /* @__PURE__ */ new Date()) {
+  try {
+    const at = now.toISOString();
+    const previous = readWitnessPush(basePath);
+    const status2 = outcome.ok ? { ok: true, lastAttemptAt: at } : {
+      ok: false,
+      lastAttemptAt: at,
+      firstFailedAt: previous && !previous.ok && previous.firstFailedAt ? previous.firstFailedAt : at,
+      reason: outcome.reason
+    };
+    const target = (0, import_node_path30.join)(basePath, WITNESS_PUSH_FILE);
+    const temporary = `${target}.${process.pid}.tmp`;
+    (0, import_node_fs26.writeFileSync)(temporary, `${JSON.stringify(status2)}
+`, { mode: 384 });
+    (0, import_node_fs26.renameSync)(temporary, target);
+  } catch {
+  }
+}
 function commitAnchor(auditDir) {
   const env = {
     ...process.env,
@@ -64704,7 +64747,12 @@ function commitAnchor(auditDir) {
     git(["commit", "-q", "-m", `anchor ${(/* @__PURE__ */ new Date()).toISOString()}`]);
     try {
       (0, import_node_child_process3.execFileSync)("git", ["remote", "get-url", "origin"], { cwd: auditDir, stdio: "ignore" });
-      (0, import_node_child_process3.execFile)("git", ["push", "-q", "origin", "HEAD"], { cwd: auditDir, timeout: 15e3, env }, () => {
+      const basePath = (0, import_node_path30.dirname)(auditDir);
+      (0, import_node_child_process3.execFile)("git", ["push", "-q", "origin", "HEAD"], { cwd: auditDir, timeout: 15e3, env }, (error, _stdout, stderr) => {
+        recordWitnessPush(
+          basePath,
+          error ? { ok: false, reason: classifyPushFailure(error, String(stderr ?? "")) } : { ok: true }
+        );
       });
     } catch {
     }
@@ -64727,7 +64775,7 @@ function anchorChainHead(auditRepo, basePath, tenantId2) {
     return void 0;
   }
 }
-var import_node_child_process3, import_node_fs26, import_node_path30;
+var import_node_child_process3, import_node_fs26, import_node_path30, WITNESS_PUSH_FILE;
 var init_anchor = __esm({
   "src/anchor.ts"() {
     "use strict";
@@ -64735,6 +64783,7 @@ var init_anchor = __esm({
     import_node_child_process3 = require("node:child_process");
     import_node_fs26 = require("node:fs");
     import_node_path30 = require("node:path");
+    WITNESS_PUSH_FILE = "audit-witness-push.json";
   }
 });
 
@@ -65347,7 +65396,9 @@ var init_local_server = __esm({
           const forkCount = classified.chainForks.length;
           const anchorBreakCount = result.anchorBreaks.length;
           const ok2 = tamperCount === 0 && anchorBreakCount === 0;
-          const message = ok2 ? honestCleanMessage(result.chain.totalRows, forkCount, exceptionCount, result.anchorCount) : `\u26A0 TAMPER DETECTED \u2014 ${tamperCount} tamper signature(s), ${anchorBreakCount} anchor break(s).`;
+          const witness = describeWitness(readWitnessPush(config.basePath));
+          const verdict = ok2 ? honestCleanMessage(result.chain.totalRows, forkCount, exceptionCount, result.anchorCount) : `\u26A0 TAMPER DETECTED \u2014 ${tamperCount} tamper signature(s), ${anchorBreakCount} anchor break(s).`;
+          const message = witness.note ? `${verdict} ${witness.note}` : verdict;
           const base = {
             ok: ok2,
             totalEvents: result.chain.totalRows,
@@ -65357,6 +65408,7 @@ var init_local_server = __esm({
             chainForks: forkCount,
             anchorCount: result.anchorCount,
             anchorBreaks: anchorBreakCount,
+            externalWitness: witness.view,
             message
           };
           if (!verbose) return jsonResult2(base);
