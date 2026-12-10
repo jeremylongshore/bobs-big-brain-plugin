@@ -23990,7 +23990,20 @@ var init_common = __esm({
        * visibility. Declared at capture on the candidate and carried onto the curated
        * memory by promotion (which copies `metadata` whole).
        */
-      audience: Audience.optional()
+      audience: Audience.optional(),
+      /**
+       * The candidate this one was derived from: a cleaned copy of a capture the
+       * rules refused (bead gy905.14). Client-supplied; intake refuses it unless that
+       * candidate exists in the same tenant. Carried onto the curated memory by
+       * promotion, so the audit trail shows the knowledge was re-proposed, not new.
+       */
+      derivedFromCandidateId: import_zod2.z.string().uuid().optional(),
+      /**
+       * The author of {@link derivedFromCandidateId}, stamped server-side at intake
+       * from the stored candidate. Never client-supplied: intake strips any value a
+       * caller sends, so the original proposer cannot be forged.
+       */
+      derivedFromAuthor: Author.optional()
     });
   }
 });
@@ -38517,8 +38530,18 @@ var SECRET_PATTERNS2 = [
   {
     id: "high-entropy-hex",
     name: "High-Entropy Hex String",
-    regex: /[a-f0-9]{40,}/,
-    description: "Long hex string that may be a secret key or hash (40+ chars)"
+    // Group 1 is an optional git-revision label directly before the hex; group 2
+    // is the hex. A value of EXACTLY 40 hex characters labelled `revision:`,
+    // `rev:`, `commit:` or `sha:` is a git commit id, not a secret: code-intel
+    // lessons carry one per body, and every such capture was refused and had to
+    // be salvaged (bead gy905.15). Everything else still fires: bare hex, hex
+    // under any other label, and labelled hex longer than 40 characters. The
+    // hex class stays lowercase-only as before; the label is matched in either
+    // case without making the whole regex case-insensitive. Linear time: the
+    // label and separators are bounded.
+    regex: /((?:[Rr][Ee][Vv](?:[Ii][Ss][Ii][Oo][Nn])?|[Cc][Oo][Mm][Mm][Ii][Tt]|[Ss][Hh][Aa])\s{0,3}[:=]\s{0,3}[`"']?)?([a-f0-9]{40,})/,
+    description: "Long hex string that may be a secret key or hash (40+ chars); a labelled 40-char git revision is exempt",
+    accept: (match) => !(match[1] !== void 0 && (match[2] ?? "").length === 40)
   },
   {
     id: "env-secret",
