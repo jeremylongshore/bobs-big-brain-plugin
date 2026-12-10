@@ -1,5 +1,4 @@
 d5e29f50b260b7e97d3ca4c600376937abd9154471ef8b1b628128a09665fd0c  .github/workflows/ci.yml
-67939e02bef3daf859c3e774032d1f9ff26724d67c0a436c35a7e45a0104750e  .github/workflows/minimax-review.yml
 0d2cd7bd6da340a7c8f39a4bcb3d069de4e4e3d9bebe84808cd4fe50cb80e3a3  .github/workflows/notify-umbrella-changelog.yml
 e5a26f40a6e564ec33e071f7ceac071a1c0a469bb9e36411ab2e0fe40c63ad1f  .github/workflows/release.yml
 512454daa1cbd43ec73ced3bf714f3a552aab24f48ed59ea1854366e89696373  .github/workflows/smoke.yml
