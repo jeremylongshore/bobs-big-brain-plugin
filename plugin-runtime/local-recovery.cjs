@@ -37260,6 +37260,13 @@ function requireRecoveryStore(witness) {
     throw new Error("Reviewed physical recovery store changed");
   }
 }
+var RecoveryLockBusyError = class extends Error {
+  constructor() {
+    super("Recovery brain write lock unavailable");
+    this.name = "RecoveryLockBusyError";
+  }
+};
+var LOCK_CONFLICT_EXIT = 75;
 function acquireRecoveryWriteLock(witness, timeoutMs = 8e3) {
   if (process.platform !== "linux" || !Number.isInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > 3e4) {
     throw new Error("Recovery lock requires Linux and a bounded timeout");
@@ -37271,7 +37278,16 @@ function acquireRecoveryWriteLock(witness, timeoutMs = 8e3) {
     const before = (0, import_node_fs3.fstatSync)(fd);
     if (!before.isFile() || before.nlink !== 1 || before.uid !== process.getuid?.())
       throw new Error("Unsafe recovery lock file");
-    const child = (0, import_node_child_process2.spawnSync)("/usr/bin/flock", ["--exclusive", "--timeout", String(timeoutMs / 1e3), "3"], { stdio: ["ignore", "pipe", "pipe", fd], timeout: timeoutMs + 2e3, maxBuffer: 4096 });
+    const child = (0, import_node_child_process2.spawnSync)("/usr/bin/flock", [
+      "--exclusive",
+      "--timeout",
+      String(timeoutMs / 1e3),
+      "--conflict-exit-code",
+      String(LOCK_CONFLICT_EXIT),
+      "3"
+    ], { stdio: ["ignore", "pipe", "pipe", fd], timeout: timeoutMs + 2e3, maxBuffer: 4096 });
+    if (child.error === void 0 && child.status === LOCK_CONFLICT_EXIT)
+      throw new RecoveryLockBusyError();
     if (child.error !== void 0 || child.status !== 0)
       throw new Error("Recovery brain write lock unavailable");
     let released = false;
