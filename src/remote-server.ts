@@ -460,6 +460,7 @@ export async function capture(
   sessionId?: string,
   learningIndex?: number,
   subjects?: string[],
+  derivedFromCandidateId?: string,
 ): Promise<ReturnType<typeof jsonResult>> {
   if (API_URL === undefined || API_URL === '') {
     return jsonResult({ ok: false, error: 'unconfigured — set TEAMKB_API_URL to your team brain' });
@@ -496,6 +497,11 @@ export async function capture(
       // Omitted entirely when none were declared: the body stays byte-identical
       // to a pre-subjects capture, so older servers and outbox replays are unaffected.
       ...(subjectCheck.subjects !== undefined ? { subjects: subjectCheck.subjects } : {}),
+      // A cleaned copy of a refused capture names its source. The server checks
+      // it and stamps the original proposer; the client never sends the author.
+      ...(derivedFromCandidateId?.trim()
+        ? { derivedFromCandidateId: derivedFromCandidateId.trim() }
+        : {}),
     },
     prePolicyFlags: { potentialSecret: false, lowConfidence: false, duplicateSuspect: false },
     capturedAt,
@@ -612,6 +618,13 @@ server.tool(
       .describe(
         '0-based index of this learning within the session (SessionEnd: 0..4 for up to 5 learnings). Defaults to 0 when sessionId is set.',
       ),
+    derivedFromCandidateId: z
+      .string()
+      .uuid()
+      .optional()
+      .describe(
+        'Only when re-proposing a cleaned copy of a capture the rules refused: the refused candidate id. The server records the original proposer from it.',
+      ),
   },
   async (params) =>
     capture(
@@ -622,6 +635,7 @@ server.tool(
       params.sessionId,
       params.learningIndex,
       params.subjects,
+      params.derivedFromCandidateId,
     ),
 );
 

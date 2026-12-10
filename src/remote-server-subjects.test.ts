@@ -135,3 +135,22 @@ describe('team brain_capture — subjects', () => {
     expect(String(out['error'])).toMatch(/unconfigured/);
   });
 });
+
+describe('team brain_capture — derivedFromCandidateId (gy905.14)', () => {
+  it('sends the source candidate id and never an author for it', async () => {
+    const { capture } = await load(env());
+    const source = '6f1c2a54-1d2b-4c3d-9e8f-0a1b2c3d4e5f';
+    const out = payload(
+      await capture('Lesson', 'Cleaned lesson', 'pattern', undefined, undefined, undefined, undefined, source),
+    );
+    expect(out['ok']).toBe(true);
+    expect(sent[0]!.metadata['derivedFromCandidateId']).toBe(source);
+    expect(sent[0]!.metadata).not.toHaveProperty('derivedFromAuthor');
+  });
+
+  it('omits the field entirely when no source is given', async () => {
+    const { capture } = await load(env());
+    await capture('Lesson', 'Plain lesson', 'pattern', undefined);
+    expect(sent[0]!.metadata).not.toHaveProperty('derivedFromCandidateId');
+  });
+});

@@ -43184,7 +43184,7 @@ async function status() {
   }
   return jsonResult({ mode: "team", apiUrl, tokenSet: tokenSet2, healthy: res.ok, version });
 }
-async function capture(title, content, category, filePaths, sessionId, learningIndex, subjects) {
+async function capture(title, content, category, filePaths, sessionId, learningIndex, subjects, derivedFromCandidateId) {
   if (API_URL === void 0 || API_URL === "") {
     return jsonResult({ ok: false, error: "unconfigured \u2014 set TEAMKB_API_URL to your team brain" });
   }
@@ -43209,7 +43209,10 @@ async function capture(title, content, category, filePaths, sessionId, learningI
       ...typeof learningIndex === "number" && Number.isInteger(learningIndex) ? { learningIndex } : {},
       // Omitted entirely when none were declared: the body stays byte-identical
       // to a pre-subjects capture, so older servers and outbox replays are unaffected.
-      ...subjectCheck.subjects !== void 0 ? { subjects: subjectCheck.subjects } : {}
+      ...subjectCheck.subjects !== void 0 ? { subjects: subjectCheck.subjects } : {},
+      // A cleaned copy of a refused capture names its source. The server checks
+      // it and stamps the original proposer; the client never sends the author.
+      ...derivedFromCandidateId?.trim() ? { derivedFromCandidateId: derivedFromCandidateId.trim() } : {}
     },
     prePolicyFlags: { potentialSecret: false, lowConfidence: false, duplicateSuspect: false },
     capturedAt,
@@ -43548,6 +43551,9 @@ var init_remote_server = __esm({
         ),
         learningIndex: import_zod3.z.number().int().min(0).max(4).optional().describe(
           "0-based index of this learning within the session (SessionEnd: 0..4 for up to 5 learnings). Defaults to 0 when sessionId is set."
+        ),
+        derivedFromCandidateId: import_zod3.z.string().uuid().optional().describe(
+          "Only when re-proposing a cleaned copy of a capture the rules refused: the refused candidate id. The server records the original proposer from it."
         )
       },
       async (params) => capture(
@@ -43557,7 +43563,8 @@ var init_remote_server = __esm({
         params.filePaths,
         params.sessionId,
         params.learningIndex,
-        params.subjects
+        params.subjects,
+        params.derivedFromCandidateId
       )
     );
     adminTools["brain_transition"] = server.tool(
@@ -44350,7 +44357,20 @@ var init_common = __esm({
        * visibility. Declared at capture on the candidate and carried onto the curated
        * memory by promotion (which copies `metadata` whole).
        */
-      audience: Audience.optional()
+      audience: Audience.optional(),
+      /**
+       * The candidate this one was derived from: a cleaned copy of a capture the
+       * rules refused (bead gy905.14). Client-supplied; intake refuses it unless that
+       * candidate exists in the same tenant. Carried onto the curated memory by
+       * promotion, so the audit trail shows the knowledge was re-proposed, not new.
+       */
+      derivedFromCandidateId: import_zod5.z.string().uuid().optional(),
+      /**
+       * The author of {@link derivedFromCandidateId}, stamped server-side at intake
+       * from the stored candidate. Never client-supplied: intake strips any value a
+       * caller sends, so the original proposer cannot be forged.
+       */
+      derivedFromAuthor: Author.optional()
     });
   }
 });
@@ -59206,8 +59226,18 @@ var init_patterns = __esm({
       {
         id: "high-entropy-hex",
         name: "High-Entropy Hex String",
-        regex: /[a-f0-9]{40,}/,
-        description: "Long hex string that may be a secret key or hash (40+ chars)"
+        // Group 1 is an optional git-revision label directly before the hex; group 2
+        // is the hex. A value of EXACTLY 40 hex characters labelled `revision:`,
+        // `rev:`, `commit:` or `sha:` is a git commit id, not a secret: code-intel
+        // lessons carry one per body, and every such capture was refused and had to
+        // be salvaged (bead gy905.15). Everything else still fires: bare hex, hex
+        // under any other label, and labelled hex longer than 40 characters. The
+        // hex class stays lowercase-only as before; the label is matched in either
+        // case without making the whole regex case-insensitive. Linear time: the
+        // label and separators are bounded.
+        regex: /((?:[Rr][Ee][Vv](?:[Ii][Ss][Ii][Oo][Nn])?|[Cc][Oo][Mm][Mm][Ii][Tt]|[Ss][Hh][Aa])\s{0,3}[:=]\s{0,3}[`"']?)?([a-f0-9]{40,})/,
+        description: "Long hex string that may be a secret key or hash (40+ chars); a labelled 40-char git revision is exempt",
+        accept: (match) => !(match[1] !== void 0 && (match[2] ?? "").length === 40)
       },
       {
         id: "env-secret",
