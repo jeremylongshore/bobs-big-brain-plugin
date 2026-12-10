@@ -42965,6 +42965,8 @@ __export(remote_server_exports, {
   listInbox: () => listInbox,
   mintOriginToken: () => mintOriginToken,
   outboxDir: () => outboxDir,
+  outboxFileName: () => outboxFileName,
+  outboxIdentityKey: () => outboxIdentityKey,
   recommendOnHold: () => recommendOnHold,
   rejectCandidate: () => rejectCandidate,
   search: () => search,
@@ -43026,12 +43028,20 @@ function outboxDir() {
   const o = process.env["TEAMKB_OUTBOX_DIR"]?.trim();
   return o !== void 0 && o !== "" ? o : (0, import_node_path2.join)((0, import_node_os2.homedir)(), ".teamkb-outbox");
 }
+function outboxIdentityKey() {
+  const url = (API_URL ?? "").trim().replace(/\/+$/, "");
+  return (0, import_node_crypto.createHash)("sha256").update(`${url}
+${API_TOKEN ?? ""}`).digest("hex").slice(0, 16);
+}
+function outboxFileName(candidateId) {
+  return `${outboxIdentityKey()}--${candidateId}.json`;
+}
 async function enqueueOutbox(candidate) {
   const dir = outboxDir();
   try {
     await (0, import_promises.mkdir)(dir, { recursive: true, mode: 448 });
     const body = JSON.stringify(candidate);
-    await (0, import_promises.writeFile)((0, import_node_path2.join)(dir, `${candidate.id}.json`), body, { mode: 384 });
+    await (0, import_promises.writeFile)((0, import_node_path2.join)(dir, outboxFileName(candidate.id)), body, { mode: 384 });
     return true;
   } catch (e) {
     process.stderr.write(
@@ -43048,8 +43058,18 @@ async function drainOutbox() {
   try {
     const dir = outboxDir();
     let files;
+    const own = `${outboxIdentityKey()}--`;
     try {
-      files = (await (0, import_promises.readdir)(dir)).filter((f) => f.endsWith(".json"));
+      const queued = (await (0, import_promises.readdir)(dir)).filter((f) => f.endsWith(".json"));
+      files = queued.filter((f) => f.startsWith(own));
+      const foreign = queued.length - files.length;
+      if (foreign > 0 && !reportedForeignOutbox) {
+        reportedForeignOutbox = true;
+        process.stderr.write(
+          `[governed-brain:team] outbox: ${foreign} queued capture(s) belong to another identity or predate identity keys; not replayed under this token
+`
+        );
+      }
     } catch {
       return 0;
     }
@@ -43446,7 +43466,7 @@ async function startRemoteServer() {
 `
   );
 }
-var import_node_crypto, import_promises, import_node_os2, import_node_path2, import_zod3, VERSION, API_URL, API_TOKEN, TENANT_ID, ORIGIN_SECRET, TEAM_ORIGIN_CHANNEL, CATEGORIES, CANDIDATE_ID_NAMESPACE, draining, server, AUDIENCES;
+var import_node_crypto, import_promises, import_node_os2, import_node_path2, import_zod3, VERSION, API_URL, API_TOKEN, TENANT_ID, ORIGIN_SECRET, TEAM_ORIGIN_CHANNEL, CATEGORIES, CANDIDATE_ID_NAMESPACE, draining, reportedForeignOutbox, server, AUDIENCES;
 var init_remote_server = __esm({
   "src/remote-server.ts"() {
     "use strict";
@@ -43475,6 +43495,7 @@ var init_remote_server = __esm({
     ];
     CANDIDATE_ID_NAMESPACE = "6ba7b8f0-9dad-11d1-80b4-00c04fd430c8";
     draining = false;
+    reportedForeignOutbox = false;
     server = new McpServer({ name: "governed-brain", version: VERSION });
     server.tool(
       "brain_search",
