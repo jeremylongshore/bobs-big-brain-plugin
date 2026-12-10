@@ -49,8 +49,8 @@ enforces your role (a member proposes; an admin governs and retires).
   in-process. In **team mode** (`TEAMKB_API_URL` set) the brain is governed centrally on the server:
   you **propose** with `brain_capture` and the server **disposes** (govern runs server-side, so there
   is no client `brain_govern`); `brain_transition` is exposed but **admin-only** (a member gets a clear
-  403); `brain_status` is a connection-health probe; `brain_audit_verify` is not exposed to the team
-  client.
+  403); `brain_status` is a connection-health probe; `brain_audit_verify` asks the server to re-walk its
+  receipt hash chain (no anchor-log cross-check in team mode).
 - See [the runtime contract](references/runtime-contract.md) for exact tool availability,
   authentication, result semantics, and safe retry behavior.
 
@@ -108,8 +108,9 @@ team mode returns connection health (`mode`, API URL, token presence, health, an
 
 In **local mode**, call **`brain_audit_verify`** to check the audit trail's SHA-256 hash chain and
 external anchor log. It reports tamper signatures, documented migration exceptions, benign ordering
-forks, and anchor breaks. Team clients do not expose this tool; request server-side audit evidence from
-an authorized operator instead of claiming verification.
+forks, and anchor breaks. In **team mode** the same tool returns the server's re-walk of its receipt
+hash chain (tamper signatures, ordering forks, unverified legacy rows, chain tip). It does not cross-check
+anchors; ask an authorized operator for anchor evidence instead of claiming it.
 
 ## Output
 
