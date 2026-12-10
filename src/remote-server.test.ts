@@ -419,7 +419,7 @@ describe('capture — idempotency + durable outbox (jfv.9)', () => {
 
   it('queues to the durable outbox on a network throw (never drops), reports queued not error', async () => {
     const box = mkbox();
-    const { capture } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_OUTBOX_DIR: box });
+    const { capture, outboxFileName } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_OUTBOX_DIR: box });
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
@@ -431,7 +431,7 @@ describe('capture — idempotency + durable outbox (jfv.9)', () => {
     expect(out['queued']).toBe(true);
     // A file was written to the outbox, named by the (deterministic) candidate id.
     const files = readdirSync(box);
-    expect(files).toEqual([`${out['candidateId']}.json`]);
+    expect(files).toEqual([outboxFileName(String(out['candidateId']))]);
   });
 
   it('queues on a 5xx (transient) but NOT on a 4xx (real rejection surfaces)', async () => {
@@ -453,8 +453,11 @@ describe('capture — idempotency + durable outbox (jfv.9)', () => {
   it('drains previously-queued proposals on the next successful capture', async () => {
     const box = mkbox();
     // Seed one already-queued candidate file (as if a prior offline capture).
-    writeFileSync(join(box, 'queued-1.json'), JSON.stringify({ id: 'queued-1', content: 'earlier', tenantId: 't1' }));
-    const { capture } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_OUTBOX_DIR: box });
+    const { capture, outboxFileName } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_OUTBOX_DIR: box });
+    writeFileSync(
+      join(box, outboxFileName('queued-1')),
+      JSON.stringify({ id: 'queued-1', content: 'earlier', tenantId: 't1' }),
+    );
     const calls = [];
     vi.stubGlobal(
       'fetch',
@@ -473,8 +476,8 @@ describe('capture — idempotency + durable outbox (jfv.9)', () => {
 
   it('drainOutbox stops (keeps the backlog) while the API is still down', async () => {
     const box = mkbox();
-    writeFileSync(join(box, 'q1.json'), JSON.stringify({ id: 'q1', content: 'x' }));
-    const { drainOutbox } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_OUTBOX_DIR: box });
+    const { drainOutbox, outboxFileName } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_OUTBOX_DIR: box });
+    writeFileSync(join(box, outboxFileName('q1')), JSON.stringify({ id: 'q1', content: 'x' }));
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
@@ -486,10 +489,74 @@ describe('capture — idempotency + durable outbox (jfv.9)', () => {
     expect(readdirSync(box).length).toBe(1); // kept for a later drain
   });
 
+  it('never replays a capture queued by one token under a different token (gy905.8)', async () => {
+    const box = mkbox();
+    // Member A queues a capture while the API is down.
+    const memberA = await load({
+      TEAMKB_API_URL: 'http://brain:3847',
+      TEAMKB_API_TOKEN: 'member-a-tok',
+      TEAMKB_OUTBOX_DIR: box,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('ECONNREFUSED');
+      }),
+    );
+    const queued = payload(await memberA.capture('Title', 'queued by member A', undefined, undefined));
+    expect(queued['queued']).toBe(true);
+    expect(readdirSync(box)).toHaveLength(1);
+
+    // Admin B shares the same outbox directory; its drain must not touch A's file.
+    const adminB = await load({
+      TEAMKB_API_URL: 'http://brain:3847',
+      TEAMKB_API_TOKEN: 'admin-b-tok',
+      TEAMKB_OUTBOX_DIR: box,
+    });
+    const seenByB = vi.fn(async () => new Response('{}', { status: 201 }));
+    vi.stubGlobal('fetch', seenByB);
+    expect(await adminB.drainOutbox()).toBe(0);
+    expect(seenByB).not.toHaveBeenCalled();
+    expect(readdirSync(box)).toHaveLength(1);
+
+    // Member A's own drain delivers it, under A's token.
+    const reloadedA = await load({
+      TEAMKB_API_URL: 'http://brain:3847',
+      TEAMKB_API_TOKEN: 'member-a-tok',
+      TEAMKB_OUTBOX_DIR: box,
+    });
+    const headers: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        headers.push(String((init.headers as Record<string, string>)['authorization']));
+        return new Response('{}', { status: 201 });
+      }),
+    );
+    expect(await reloadedA.drainOutbox()).toBe(1);
+    expect(headers).toEqual(['Bearer member-a-tok']);
+    expect(readdirSync(box)).toHaveLength(0);
+  });
+
+  it('leaves unprefixed legacy outbox files in place instead of guessing their identity', async () => {
+    const box = mkbox();
+    writeFileSync(join(box, 'legacy-1.json'), JSON.stringify({ id: 'legacy-1', content: 'old' }));
+    const { drainOutbox } = await load({
+      TEAMKB_API_URL: 'http://brain:3847',
+      TEAMKB_API_TOKEN: 'admin-b-tok',
+      TEAMKB_OUTBOX_DIR: box,
+    });
+    const sent = vi.fn(async () => new Response('{}', { status: 201 }));
+    vi.stubGlobal('fetch', sent);
+    expect(await drainOutbox()).toBe(0);
+    expect(sent).not.toHaveBeenCalled();
+    expect(readdirSync(box)).toEqual(['legacy-1.json']);
+  });
+
   it('drainOutbox KEEPS a queued item on a transient 429 (rate-limited), drops on a permanent 4xx', async () => {
     const box = mkbox();
-    writeFileSync(join(box, 'q1.json'), JSON.stringify({ id: 'q1', content: 'x' }));
-    const { drainOutbox } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_OUTBOX_DIR: box });
+    const { drainOutbox, outboxFileName } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_OUTBOX_DIR: box });
+    writeFileSync(join(box, outboxFileName('q1')), JSON.stringify({ id: 'q1', content: 'x' }));
     // 429 = transient → keep it queued (a rate-limit is not a permanent reject).
     vi.stubGlobal('fetch', vi.fn(async () => new Response('slow down', { status: 429 })));
     expect(await drainOutbox()).toBe(0);

@@ -185,6 +185,23 @@ export function outboxDir(): string {
 }
 
 /**
+ * Identity that queued an outbox entry: a hash of the brain URL and bearer token
+ * (never the token itself). Queued files carry it as a filename prefix and a drain
+ * replays only its own identity's files, so two team-mode clients sharing one
+ * outbox directory (a member and an admin, or two scoped members) can never
+ * submit each other's captures under the wrong token.
+ */
+export function outboxIdentityKey(): string {
+  const url = (API_URL ?? '').trim().replace(/\/+$/, '');
+  return createHash('sha256').update(`${url}\n${API_TOKEN ?? ''}`).digest('hex').slice(0, 16);
+}
+
+/** Outbox filename for a candidate queued by this identity. */
+export function outboxFileName(candidateId: string): string {
+  return `${outboxIdentityKey()}--${candidateId}.json`;
+}
+
+/**
  * Queue a candidate that could not be delivered (network throw / 5xx).
  * FREEZES the final JSON body that would have been POSTed — drain replays these
  * bytes, it does not rebuild the candidate. Async + non-blocking.
@@ -195,7 +212,7 @@ async function enqueueOutbox(candidate: { id: string }): Promise<boolean> {
     await mkdir(dir, { recursive: true, mode: 0o700 });
     // Freeze exact POST body (not args-to-rebuild). Filename is advisory; body is authority.
     const body = JSON.stringify(candidate);
-    await writeFile(join(dir, `${candidate.id}.json`), body, { mode: 0o600 });
+    await writeFile(join(dir, outboxFileName(candidate.id)), body, { mode: 0o600 });
     return true;
   } catch (e) {
     process.stderr.write(
@@ -208,6 +225,8 @@ async function enqueueOutbox(candidate: { id: string }): Promise<boolean> {
 // A drain runs at most ONE at a time: concurrent captures (two overlapping tool
 // calls) must not both process the same outbox file and double-POST it.
 let draining = false;
+// Report files from other identities (or from before identity keys) once per process.
+let reportedForeignOutbox = false;
 
 /**
  * Drain the outbox: re-POST each queued candidate. Remove on a definitive outcome
@@ -223,8 +242,17 @@ export async function drainOutbox(): Promise<number> {
   try {
     const dir = outboxDir();
     let files: string[];
+    const own = `${outboxIdentityKey()}--`;
     try {
-      files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
+      const queued = (await readdir(dir)).filter((f) => f.endsWith('.json'));
+      files = queued.filter((f) => f.startsWith(own));
+      const foreign = queued.length - files.length;
+      if (foreign > 0 && !reportedForeignOutbox) {
+        reportedForeignOutbox = true;
+        process.stderr.write(
+          `[governed-brain:team] outbox: ${foreign} queued capture(s) belong to another identity or predate identity keys; not replayed under this token\n`,
+        );
+      }
     } catch {
       return 0; // dir absent / unreadable → nothing to drain
     }
