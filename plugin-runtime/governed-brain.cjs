@@ -42955,6 +42955,8 @@ var init_subjects = __esm({
 // src/remote-server.ts
 var remote_server_exports = {};
 __export(remote_server_exports, {
+  adminTools: () => adminTools,
+  applyRoleToolVisibility: () => applyRoleToolVisibility,
   approveCandidate: () => approveCandidate,
   authHeaders: () => authHeaders,
   capture: () => capture,
@@ -43450,6 +43452,23 @@ async function recommendOnHold(candidateId, tenantId2, verdict, audience, reason
     message: "Recommendation recorded as a hash-chained receipt. Nothing changed: the candidate is still on hold until a person resolves it."
   });
 }
+async function applyRoleToolVisibility(timeoutMs = 3e3) {
+  if (API_URL === void 0 || API_URL === "") return "unchanged";
+  try {
+    const res = await fetch(`${API_URL.replace(/\/+$/, "")}/api/auth/whoami`, {
+      method: "GET",
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    if (!res.ok) return "unchanged";
+    const who = await res.json();
+    if (who.role !== "member") return "unchanged";
+    for (const tool of Object.values(adminTools)) tool.disable();
+    return "hidden";
+  } catch {
+    return "unchanged";
+  }
+}
 async function startRemoteServer() {
   const transport = new StdioServerTransport();
   const shutdown = async (sig) => {
@@ -43461,12 +43480,13 @@ async function startRemoteServer() {
   process.on("SIGINT", () => void shutdown("SIGINT"));
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
   await server.connect(transport);
+  void applyRoleToolVisibility();
   process.stderr.write(
     `[governed-brain:team] started \u2014 brain=${API_URL ?? "(TEAMKB_API_URL unset)"} token=${API_TOKEN ? "set" : "none"}
 `
   );
 }
-var import_node_crypto, import_promises, import_node_os2, import_node_path2, import_zod3, VERSION, API_URL, API_TOKEN, TENANT_ID, ORIGIN_SECRET, TEAM_ORIGIN_CHANNEL, CATEGORIES, CANDIDATE_ID_NAMESPACE, draining, reportedForeignOutbox, server, AUDIENCES;
+var import_node_crypto, import_promises, import_node_os2, import_node_path2, import_zod3, VERSION, API_URL, API_TOKEN, TENANT_ID, ORIGIN_SECRET, TEAM_ORIGIN_CHANNEL, CATEGORIES, CANDIDATE_ID_NAMESPACE, draining, reportedForeignOutbox, server, adminTools, AUDIENCES;
 var init_remote_server = __esm({
   "src/remote-server.ts"() {
     "use strict";
@@ -43497,6 +43517,7 @@ var init_remote_server = __esm({
     draining = false;
     reportedForeignOutbox = false;
     server = new McpServer({ name: "governed-brain", version: VERSION });
+    adminTools = {};
     server.tool(
       "brain_search",
       "Search your team's governed knowledge brain and return qmd:// citations. Every hit is anchored to a verifiable source \u2014 receipts, not recall. Read-only; curated scope by default. Proxies to the governed brain over the tailnet (team mode).",
@@ -43539,7 +43560,7 @@ var init_remote_server = __esm({
         params.subjects
       )
     );
-    server.tool(
+    adminTools["brain_transition"] = server.tool(
       "brain_transition",
       "Change the lifecycle state of an existing governed memory (e.g. retire an outdated one). ADMIN-ONLY in team mode \u2014 a member token gets a clear 403 and nothing is applied. The server writes a hash-chained audit event. Valid moves: active\u2192{deprecated,superseded,archived}, deprecated\u2192{active,archived}, superseded\u2192archived.",
       {
@@ -43578,7 +43599,7 @@ var init_remote_server = __esm({
         });
       }
     );
-    server.tool(
+    adminTools["brain_inbox"] = server.tool(
       "brain_inbox",
       "List your team brain's quarantined capture queue \u2014 member proposals held for review, awaiting an admin's promote/reject. ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, title, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
       {
@@ -43587,7 +43608,7 @@ var init_remote_server = __esm({
       },
       async (params) => listInbox(params.tenantId, params.limit ?? 50)
     );
-    server.tool(
+    adminTools["brain_approve"] = server.tool(
       "brain_approve",
       "Promote a quarantined candidate to durable team memory \u2014 the agent-review 'this is worth keeping' verdict. ADMIN-ONLY (member token \u2192 403, nothing applied). The server re-runs the deterministic govern rules (dedupe / policy / secret-scan) as a hard floor you CANNOT override, then writes a hash-chained receipt naming you (the acting token) + your reason. A secret or duplicate is refused server-side (422) \u2014 it cannot be laundered through an approval.",
       {
@@ -43597,7 +43618,7 @@ var init_remote_server = __esm({
       },
       async (params) => approveCandidate(params.candidateId, params.tenantId, params.reason)
     );
-    server.tool(
+    adminTools["brain_reject"] = server.tool(
       "brain_reject",
       "Retire a quarantined candidate as noise WITHOUT promoting it \u2014 the agent-review 'don't keep proposing this' verdict. ADMIN-ONLY (member token \u2192 403). Non-destructive: the candidate row survives (never deleted), stamped `rejected`, and a hash-chained receipt names you + your reason. Proxies to the governed brain over the tailnet.",
       {
@@ -43608,7 +43629,7 @@ var init_remote_server = __esm({
       async (params) => rejectCandidate(params.candidateId, params.tenantId, params.reason)
     );
     AUDIENCES = ["tenant", "admins", "owner"];
-    server.tool(
+    adminTools["brain_holds"] = server.tool(
       "brain_holds",
       "List your team brain's open human-escalation holds \u2014 candidates the deterministic pipeline held because an audience or secret question could be detected but not decided. Each is neither promoted nor dropped, and closes UNPROMOTED at its expiry. ADMIN-ONLY (a member token gets a clear 403). Read-only; returns ids, titles, audience tiers, trigger names and the expiry \u2014 never content. You cannot resolve a hold from here: a person does that. Use brain_hold_recommend to attach your recommendation.",
       {
@@ -43617,7 +43638,7 @@ var init_remote_server = __esm({
       },
       async (params) => listHolds(params.tenantId, params.limit ?? 50)
     );
-    server.tool(
+    adminTools["brain_hold_recommend"] = server.tool(
       "brain_hold_recommend",
       "Attach a recommendation to a held candidate: 'release' (with the audience you would choose) or 'reject', plus your reasoning. ADMIN-ONLY. This is ADVICE: it writes one hash-chained receipt naming you and changes NO state \u2014 the candidate stays on hold, unpromoted, until a person with admin or owner standing resolves it. Repeating the same recommendation is a no-op.",
       {

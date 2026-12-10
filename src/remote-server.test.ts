@@ -908,3 +908,50 @@ describe('brain_holds / brain_hold_recommend — the human-escalation hold surfa
     expect(Object.keys(mod).filter((name) => /resolve|release/i.test(name))).toEqual([]);
   });
 });
+
+describe('team mode hides admin-only tools from a member token (gy905.13)', () => {
+  const ENV = { TEAMKB_API_URL: 'http://brain:3847', TEAMKB_API_TOKEN: 'some-tok' };
+  const enabled = (tools: Record<string, { enabled: boolean }>) =>
+    Object.entries(tools)
+      .filter(([, t]) => t.enabled)
+      .map(([n]) => n)
+      .sort();
+
+  it('disables all six admin tools when whoami says member', async () => {
+    const mod = await load(ENV);
+    const seen: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        seen.push(url);
+        return new Response(JSON.stringify({ actor: 'pablo', role: 'member' }), { status: 200 });
+      }),
+    );
+    expect(Object.keys(mod.adminTools).sort()).toEqual([
+      'brain_approve',
+      'brain_hold_recommend',
+      'brain_holds',
+      'brain_inbox',
+      'brain_reject',
+      'brain_transition',
+    ]);
+    expect(await mod.applyRoleToolVisibility()).toBe('hidden');
+    expect(seen).toEqual(['http://brain:3847/api/auth/whoami']);
+    expect(enabled(mod.adminTools)).toEqual([]);
+  });
+
+  it('keeps every tool for an admin, an older server (404) or an unreachable brain', async () => {
+    for (const reply of [
+      async () => new Response(JSON.stringify({ role: 'admin' }), { status: 200 }),
+      async () => new Response('not found', { status: 404 }),
+      async () => {
+        throw new Error('ECONNREFUSED');
+      },
+    ]) {
+      const mod = await load(ENV);
+      vi.stubGlobal('fetch', vi.fn(reply));
+      expect(await mod.applyRoleToolVisibility()).toBe('unchanged');
+      expect(enabled(mod.adminTools)).toHaveLength(6);
+    }
+  });
+});
