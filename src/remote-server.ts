@@ -34,7 +34,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, type RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { SUBJECTS_PARAM, validateSubjects } from './subjects.js';
@@ -410,6 +410,13 @@ export async function status(): Promise<ReturnType<typeof jsonResult>> {
 
 const server = new McpServer({ name: 'governed-brain', version: VERSION });
 
+/**
+ * Admin-only tools, kept by name so team mode can hide them from a member token
+ * (bead gy905.13). The server's 403 remains the enforcement; this only stops
+ * members from being offered calls that will always be refused.
+ */
+export const adminTools: Record<string, RegisteredTool> = {};
+
 server.tool(
   'brain_search',
   'Search your team\'s governed knowledge brain and return qmd:// citations. Every hit is anchored to a verifiable source — receipts, not recall. Read-only; curated scope by default. Proxies to the governed brain over the tailnet (team mode).',
@@ -618,7 +625,7 @@ server.tool(
     ),
 );
 
-server.tool(
+adminTools['brain_transition'] = server.tool(
   'brain_transition',
   'Change the lifecycle state of an existing governed memory (e.g. retire an outdated one). ADMIN-ONLY in team mode — a member token gets a clear 403 and nothing is applied. The server writes a hash-chained audit event. Valid moves: active→{deprecated,superseded,archived}, deprecated→{active,archived}, superseded→archived.',
   {
@@ -802,7 +809,7 @@ export async function rejectCandidate(
   });
 }
 
-server.tool(
+adminTools['brain_inbox'] = server.tool(
   'brain_inbox',
   "List your team brain's quarantined capture queue — member proposals held for review, awaiting an admin's promote/reject. ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, title, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
   {
@@ -818,7 +825,7 @@ server.tool(
   async (params) => listInbox(params.tenantId, params.limit ?? 50),
 );
 
-server.tool(
+adminTools['brain_approve'] = server.tool(
   'brain_approve',
   "Promote a quarantined candidate to durable team memory — the agent-review 'this is worth keeping' verdict. ADMIN-ONLY (member token → 403, nothing applied). The server re-runs the deterministic govern rules (dedupe / policy / secret-scan) as a hard floor you CANNOT override, then writes a hash-chained receipt naming you (the acting token) + your reason. A secret or duplicate is refused server-side (422) — it cannot be laundered through an approval.",
   {
@@ -829,7 +836,7 @@ server.tool(
   async (params) => approveCandidate(params.candidateId, params.tenantId, params.reason),
 );
 
-server.tool(
+adminTools['brain_reject'] = server.tool(
   'brain_reject',
   "Retire a quarantined candidate as noise WITHOUT promoting it — the agent-review 'don't keep proposing this' verdict. ADMIN-ONLY (member token → 403). Non-destructive: the candidate row survives (never deleted), stamped `rejected`, and a hash-chained receipt names you + your reason. Proxies to the governed brain over the tailnet.",
   {
@@ -957,7 +964,7 @@ export async function recommendOnHold(
   });
 }
 
-server.tool(
+adminTools['brain_holds'] = server.tool(
   'brain_holds',
   "List your team brain's open human-escalation holds — candidates the deterministic pipeline held because an audience or secret question could be detected but not decided. Each is neither promoted nor dropped, and closes UNPROMOTED at its expiry. ADMIN-ONLY (a member token gets a clear 403). Read-only; returns ids, titles, audience tiers, trigger names and the expiry — never content. You cannot resolve a hold from here: a person does that. Use brain_hold_recommend to attach your recommendation.",
   {
@@ -967,7 +974,7 @@ server.tool(
   async (params) => listHolds(params.tenantId, params.limit ?? 50),
 );
 
-server.tool(
+adminTools['brain_hold_recommend'] = server.tool(
   'brain_hold_recommend',
   "Attach a recommendation to a held candidate: 'release' (with the audience you would choose) or 'reject', plus your reasoning. ADMIN-ONLY. This is ADVICE: it writes one hash-chained receipt naming you and changes NO state — the candidate stays on hold, unpromoted, until a person with admin or owner standing resolves it. Repeating the same recommendation is a no-op.",
   {
@@ -991,6 +998,30 @@ server.tool(
 );
 
 /**
+ * Ask the brain which role this token has and hide the admin-only tools from a
+ * member. Never throws and never blocks startup: an older server without
+ * /api/auth/whoami, a network error, a timeout or any non-member answer leaves
+ * every tool visible (the server still enforces roles).
+ */
+export async function applyRoleToolVisibility(timeoutMs = 3000): Promise<'hidden' | 'unchanged'> {
+  if (API_URL === undefined || API_URL === '') return 'unchanged';
+  try {
+    const res = await fetch(`${API_URL.replace(/\/+$/, '')}/api/auth/whoami`, {
+      method: 'GET',
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return 'unchanged';
+    const who = (await res.json()) as { role?: unknown };
+    if (who.role !== 'member') return 'unchanged';
+    for (const tool of Object.values(adminTools)) tool.disable();
+    return 'hidden';
+  } catch {
+    return 'unchanged';
+  }
+}
+
+/**
  * Boot team mode: connect the stdio transport. Exported so the dispatcher
  * (src/index.ts) can start it, and invoked directly when this module is the
  * entry point (e.g. running the bundle standalone).
@@ -1005,6 +1036,7 @@ export async function startRemoteServer(): Promise<void> {
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   await server.connect(transport);
+  void applyRoleToolVisibility();
   process.stderr.write(
     `[governed-brain:team] started — brain=${API_URL ?? '(TEAMKB_API_URL unset)'} token=${API_TOKEN ? 'set' : 'none'}\n`,
   );
