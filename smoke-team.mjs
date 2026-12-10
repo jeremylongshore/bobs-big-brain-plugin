@@ -1,6 +1,6 @@
 // Team-mode smoke: prove the dispatcher selects TEAM mode when TEAMKB_API_URL is
 // set; that the team tool surface includes the read-only status probe plus search,
-// capture, and transition (brain_audit_verify / brain_govern remain local-only); that each tool
+// capture, and transition (brain_govern remains local-only; brain_audit_verify reads the server chain re-walk); that each tool
 // proxies to the brain API with the per-user bearer token and the correct body; and
 // that an admin-gated 403 on transition surfaces a clear member-facing message. Uses
 // a tiny stub API on loopback — no real brain, no native module, no ~/.teamkb.
@@ -15,6 +15,7 @@ let seenStatusAuth = null;
 let seenCaptureAuth = null;
 let seenCaptureBody = null;
 let seenTransitionBody = null;
+let seenAuditAuth = null;
 
 // 1. Stub brain API: search → one cited hit (200); candidates → 201; transition → 403 (admin-gated).
 const api = createServer((req, res) => {
@@ -42,6 +43,18 @@ const api = createServer((req, res) => {
               collection: 'curated',
             },
           ],
+        }),
+      );
+      return;
+    }
+    if (req.method === 'GET' && req.url === '/api/audit/receipt-tip') {
+      seenAuditAuth = req.headers['authorization'] ?? null;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          chain: 'audit_events',
+          current: { hash: 'a'.repeat(64), sequence: 7, hashVersion: 2 },
+          integrity: { status: 'no_tamper_signatures', checkedRows: 7, unverifiedRows: 0, orderingForks: 0, tamperBreaks: 0 },
         }),
       );
       return;
@@ -103,6 +116,7 @@ for (const t of [
   'brain_reject',
   'brain_holds',
   'brain_hold_recommend',
+  'brain_audit_verify',
 ]) {
   if (!tools.includes(t)) fail(`team mode did not expose ${t}`);
 }
@@ -110,7 +124,8 @@ for (const t of [
 for (const t of tools) {
   if (/hold.*(resolve|release)/.test(t)) fail(`team mode exposed a hold-resolving tool ${t}`);
 }
-for (const t of ['brain_govern', 'brain_audit_verify']) {
+// brain_audit_verify is a team tool since gy905.12 (server hash-chain re-walk only).
+for (const t of ['brain_govern']) {
   if (tools.includes(t)) fail(`team mode unexpectedly exposed local-only tool ${t}`);
 }
 
@@ -120,6 +135,12 @@ console.log('STATUS:', JSON.stringify(status, null, 2));
 if (status.mode !== 'team' || status.healthy !== true) fail(`status not healthy team mode: ${JSON.stringify(status)}`);
 if (status.version !== 'smoke-1.0.0') fail(`status version not forwarded: ${status.version}`);
 if (seenStatusAuth !== null) fail('status health probe must not send the bearer token');
+
+// 4b. brain_audit_verify reads the server's chain re-walk with the bearer token.
+const audit = JSON.parse(text(await client.callTool({ name: 'brain_audit_verify', arguments: {} })));
+if (audit.ok !== true || audit.integrity?.status !== 'no_tamper_signatures' || audit.tip?.sequence !== 7)
+  fail(`audit verify did not return the integrity summary: ${JSON.stringify(audit)}`);
+if (seenAuditAuth !== 'Bearer smoke-token') fail(`audit verify token not forwarded (saw: ${seenAuditAuth})`);
 
 // 5. brain_search proxies, returns the cited shape, forwards the bearer + query.
 const out = JSON.parse(text(await client.callTool({ name: 'brain_search', arguments: { query: 'doctrine' } })));
