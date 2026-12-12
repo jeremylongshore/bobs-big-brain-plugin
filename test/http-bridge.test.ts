@@ -152,9 +152,14 @@ describe('http bridge: relay', () => {
 
   test('notifications get 202; notifications/initialized is forwarded once', async () => {
     const note = { jsonrpc: '2.0', method: 'notifications/initialized' };
+    const forwarded = () => received().filter((m) => m.method === 'notifications/initialized');
     expect((await post(note)).status).toBe(202);
+    // The 202 is sent before the child has recorded the message, so wait for it.
+    await expect.poll(() => forwarded().length, { timeout: 5_000, interval: 20 }).toBe(1);
     expect((await post(note)).status).toBe(202);
-    expect(received().filter((m) => m.method === 'notifications/initialized')).toHaveLength(1);
+    // A request the child answers proves it has drained everything sent before it.
+    expect((await post({ jsonrpc: '2.0', id: 'after-notes', method: 'ping' })).status).toBe(200);
+    expect(forwarded()).toHaveLength(1);
   });
 
   test('concurrent clients reusing the same id each get their own answer', async () => {
