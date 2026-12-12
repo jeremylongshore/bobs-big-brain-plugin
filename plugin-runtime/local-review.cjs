@@ -26905,13 +26905,13 @@ function getQmdIndexBasePath() {
   return resolveTeamKbPath(QMD_INDEX_DIR);
 }
 function getQmdTenantIndexPath(tenantId2, basePath) {
-  const root = (0, import_node_path9.resolve)(basePath ?? getTeamKbBasePath(), QMD_INDEX_DIR);
-  const parts = tenantId2.split(import_node_path9.sep);
-  if (!tenantId2 || tenantId2.includes("\0") || (0, import_node_path9.isAbsolute)(tenantId2) || parts.some((p) => p === "." || p === ".." || p === ""))
+  const root = (0, import_node_path10.resolve)(basePath ?? getTeamKbBasePath(), QMD_INDEX_DIR);
+  const parts = tenantId2.split(import_node_path10.sep);
+  if (!tenantId2 || tenantId2.includes("\0") || (0, import_node_path10.isAbsolute)(tenantId2) || parts.some((p) => p === "." || p === ".." || p === ""))
     throw new Error("Tenant index identity must be a nonempty relative path without traversal");
-  const path2 = (0, import_node_path9.resolve)(root, tenantId2);
-  const within = (0, import_node_path9.relative)(root, path2);
-  if (!within || (0, import_node_path9.isAbsolute)(within) || within === ".." || within.startsWith(`..${import_node_path9.sep}`))
+  const path2 = (0, import_node_path10.resolve)(root, tenantId2);
+  const within = (0, import_node_path10.relative)(root, path2);
+  if (!within || (0, import_node_path10.isAbsolute)(within) || within === ".." || within.startsWith(`..${import_node_path10.sep}`))
     throw new Error("Tenant index path escapes the configured TeamKB base");
   return path2;
 }
@@ -26921,10 +26921,10 @@ function getQmdCollectionIndexPath(tenantId2, collection) {
 function getQmdTenantEnv(tenantId2, basePath) {
   const base = getQmdTenantIndexPath(tenantId2, basePath);
   return {
-    XDG_CONFIG_HOME: (0, import_node_path9.join)(base, "config"),
-    XDG_CACHE_HOME: (0, import_node_path9.join)(base, "cache"),
-    QMD_CONFIG_DIR: (0, import_node_path9.join)(base, "config", "qmd"),
-    INDEX_PATH: (0, import_node_path9.join)(base, "cache", "qmd", "index.sqlite")
+    XDG_CONFIG_HOME: (0, import_node_path10.join)(base, "config"),
+    XDG_CACHE_HOME: (0, import_node_path10.join)(base, "cache"),
+    QMD_CONFIG_DIR: (0, import_node_path10.join)(base, "config", "qmd"),
+    INDEX_PATH: (0, import_node_path10.join)(base, "cache", "qmd", "index.sqlite")
   };
 }
 function withQmdTenantSelector(args) {
@@ -26947,11 +26947,11 @@ function parseTimeoutMs(raw) {
 function resolveMaintenanceTimeoutMs(env = process.env) {
   return parseTimeoutMs(env[QMD_TIMEOUT_ENV]) ?? DEFAULT_MAINTENANCE_TIMEOUT;
 }
-var import_node_path9, QMD_INDEX_DIR, DEFAULT_DENSE_URL, DEFAULT_QMD_BINARY, DEFAULT_TIMEOUT, DEFAULT_MAINTENANCE_TIMEOUT, QMD_TIMEOUT_ENV;
+var import_node_path10, QMD_INDEX_DIR, DEFAULT_DENSE_URL, DEFAULT_QMD_BINARY, DEFAULT_TIMEOUT, DEFAULT_MAINTENANCE_TIMEOUT, QMD_TIMEOUT_ENV;
 var init_config = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/config.js"() {
     "use strict";
-    import_node_path9 = require("node:path");
+    import_node_path10 = require("node:path");
     init_dist();
     QMD_INDEX_DIR = "qmd-index";
     DEFAULT_DENSE_URL = "http://127.0.0.1:8098";
@@ -26965,9 +26965,9 @@ var init_config = __esm({
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/resolve-binary.js
 function defaultIsExecutable(p) {
   try {
-    if (!(0, import_node_fs10.statSync)(p).isFile())
+    if (!(0, import_node_fs11.statSync)(p).isFile())
       return false;
-    (0, import_node_fs10.accessSync)(p, import_node_fs10.constants.X_OK);
+    (0, import_node_fs11.accessSync)(p, import_node_fs11.constants.X_OK);
     return true;
   } catch {
     return false;
@@ -26982,7 +26982,7 @@ function resolveQmdBinary(options = {}) {
     if (v === void 0 || v === "")
       return null;
     searched.push(`${label}=${v}`);
-    if (!(0, import_node_path10.isAbsolute)(v) && !v.includes("/")) {
+    if (!(0, import_node_path11.isAbsolute)(v) && !v.includes("/")) {
       const hit = findOnPath(v, env, isExecutable);
       if (hit !== null)
         return { path: hit, source };
@@ -27002,29 +27002,29 @@ function resolveQmdBinary(options = {}) {
   searched.push("PATH");
   if (onPath !== null)
     return { path: onPath, source: "path" };
-  const bunDefault = (0, import_node_path10.join)(options.home ?? (0, import_node_os3.homedir)(), ".bun", "bin", "qmd");
+  const bunDefault = (0, import_node_path11.join)(options.home ?? (0, import_node_os3.homedir)(), ".bun", "bin", "qmd");
   searched.push(bunDefault);
   if (isExecutable(bunDefault))
     return { path: bunDefault, source: "bun-default" };
   throw new QmdBinaryNotFoundError(`qmd binary not found (searched: ${searched.join(", ")}). The search index cannot be refreshed until it is available. Install it (bun add -g @tobilu/qmd) and either put it on PATH or set ${QMD_BIN_ENV}=/absolute/path/to/qmd in the MCP server environment, then re-run.`, searched);
 }
 function findOnPath(name, env, isExecutable) {
-  for (const dir of (env["PATH"] ?? "").split(import_node_path10.delimiter)) {
+  for (const dir of (env["PATH"] ?? "").split(import_node_path11.delimiter)) {
     if (dir === "")
       continue;
-    const candidate = (0, import_node_path10.join)(dir, name);
+    const candidate = (0, import_node_path11.join)(dir, name);
     if (isExecutable(candidate))
       return candidate;
   }
   return null;
 }
-var import_node_fs10, import_node_os3, import_node_path10, QMD_BIN_ENV, QMD_NOT_FOUND_EXIT_CODE, QmdBinaryNotFoundError;
+var import_node_fs11, import_node_os3, import_node_path11, QMD_BIN_ENV, QMD_NOT_FOUND_EXIT_CODE, QmdBinaryNotFoundError;
 var init_resolve_binary = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/resolve-binary.js"() {
     "use strict";
-    import_node_fs10 = require("node:fs");
+    import_node_fs11 = require("node:fs");
     import_node_os3 = require("node:os");
-    import_node_path10 = require("node:path");
+    import_node_path11 = require("node:path");
     QMD_BIN_ENV = "TEAMKB_QMD_BIN";
     QMD_NOT_FOUND_EXIT_CODE = 127;
     QmdBinaryNotFoundError = class extends Error {
@@ -27059,36 +27059,36 @@ function digest2(value, label) {
   return result.toLowerCase();
 }
 function exactFile(root, relative4, limit) {
-  const path2 = (0, import_node_path11.join)(root, relative4);
-  const before = (0, import_node_fs11.lstatSync)(path2);
-  if (!before.isFile() || (0, import_node_fs11.realpathSync)(path2) !== path2)
+  const path2 = (0, import_node_path12.join)(root, relative4);
+  const before = (0, import_node_fs12.lstatSync)(path2);
+  if (!before.isFile() || (0, import_node_fs12.realpathSync)(path2) !== path2)
     throw new OwnedQmdRuntimeError(`invalid or redirected ${relative4} under declared root`);
-  const fd = (0, import_node_fs11.openSync)(path2, import_node_fs11.constants.O_RDONLY | import_node_fs11.constants.O_NOFOLLOW);
+  const fd = (0, import_node_fs12.openSync)(path2, import_node_fs12.constants.O_RDONLY | import_node_fs12.constants.O_NOFOLLOW);
   try {
-    const opened = (0, import_node_fs11.fstatSync)(fd);
+    const opened = (0, import_node_fs12.fstatSync)(fd);
     if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino || opened.size > limit)
       throw new OwnedQmdRuntimeError(`invalid or oversized ${relative4} under declared root`);
     const bytes = Buffer.alloc(limit + 1);
     let length = 0;
     while (length < bytes.length) {
-      const read = (0, import_node_fs11.readSync)(fd, bytes, length, bytes.length - length, null);
+      const read = (0, import_node_fs12.readSync)(fd, bytes, length, bytes.length - length, null);
       if (read === 0)
         break;
       length += read;
     }
-    if (length > limit || (0, import_node_fs11.realpathSync)(path2) !== path2)
+    if (length > limit || (0, import_node_fs12.realpathSync)(path2) !== path2)
       throw new OwnedQmdRuntimeError(`oversized or redirected ${relative4} under declared root`);
-    const after = (0, import_node_fs11.lstatSync)(path2);
+    const after = (0, import_node_fs12.lstatSync)(path2);
     if (after.dev !== opened.dev || after.ino !== opened.ino)
       throw new OwnedQmdRuntimeError(`replaced ${relative4} under declared root`);
     return bytes.subarray(0, length);
   } finally {
-    (0, import_node_fs11.closeSync)(fd);
+    (0, import_node_fs12.closeSync)(fd);
   }
 }
 function exactDirectory(root, relative4) {
-  const path2 = (0, import_node_path11.join)(root, relative4);
-  if (!(0, import_node_fs11.lstatSync)(path2).isDirectory() || (0, import_node_fs11.realpathSync)(path2) !== path2)
+  const path2 = (0, import_node_path12.join)(root, relative4);
+  if (!(0, import_node_fs12.lstatSync)(path2).isDirectory() || (0, import_node_fs12.realpathSync)(path2) !== path2)
     throw new OwnedQmdRuntimeError(`redirected ${relative4} directory under declared root`);
 }
 function sourceIdentity(root, manifest) {
@@ -27096,7 +27096,7 @@ function sourceIdentity(root, manifest) {
   for (const name of ["bin/owned-qmd.mjs", "lib/runtime-inventory.mjs"]) {
     const expected = record(entries[name], `${name} identity`);
     const bytes = exactFile(root, name, SOURCE_LIMIT);
-    if (expected["kind"] !== "file" || bytes.length !== expected["bytes"] || ((0, import_node_fs11.lstatSync)((0, import_node_path11.join)(root, name)).mode & 511) !== expected["mode"] || sha256(bytes) !== digest2(expected["sha256"], `${name} SHA256`)) {
+    if (expected["kind"] !== "file" || bytes.length !== expected["bytes"] || ((0, import_node_fs12.lstatSync)((0, import_node_path12.join)(root, name)).mode & 511) !== expected["mode"] || sha256(bytes) !== digest2(expected["sha256"], `${name} SHA256`)) {
       throw new OwnedQmdRuntimeError(`${name} differs from the bound manifest`);
     }
   }
@@ -27151,10 +27151,10 @@ function dependencyVersions(manifest) {
 }
 function inspectOwnedQmdRuntime(declaration) {
   try {
-    if (!(0, import_node_path11.isAbsolute)(declaration.root))
+    if (!(0, import_node_path12.isAbsolute)(declaration.root))
       throw new OwnedQmdRuntimeError("root must be absolute");
-    const root = (0, import_node_fs11.realpathSync)(declaration.root);
-    if (!(0, import_node_fs11.lstatSync)(root).isDirectory())
+    const root = (0, import_node_fs12.realpathSync)(declaration.root);
+    if (!(0, import_node_fs12.lstatSync)(root).isDirectory())
       throw new OwnedQmdRuntimeError("root must be a directory");
     exactDirectory(root, "bin");
     exactDirectory(root, "lib");
@@ -27226,7 +27226,7 @@ function resolveQmdCommand(options = {}) {
   const declaration = declaredRuntime(options);
   if (declaration !== void 0) {
     const runtime = inspectOwnedQmdRuntime(declaration);
-    return command(process.execPath, [(0, import_node_path11.join)(runtime.root, "bin/owned-qmd.mjs")], "owned", runtime);
+    return command(process.execPath, [(0, import_node_path12.join)(runtime.root, "bin/owned-qmd.mjs")], "owned", runtime);
   }
   const selected = resolveQmdBinary(options);
   return command(selected.path, [], selected.source);
@@ -27242,13 +27242,13 @@ function recheckQmdCommand(selected) {
   if (current.root !== previous.root)
     throw new OwnedQmdRuntimeError("declared canonical runtime root changed");
 }
-var import_node_crypto10, import_node_fs11, import_node_path11, QMD_RUNTIME_ENV, MANIFEST_LIMIT, SOURCE_LIMIT, OwnedQmdRuntimeError, sha256;
+var import_node_crypto10, import_node_fs12, import_node_path12, QMD_RUNTIME_ENV, MANIFEST_LIMIT, SOURCE_LIMIT, OwnedQmdRuntimeError, sha256;
 var init_resolve_command = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/resolve-command.js"() {
     "use strict";
     import_node_crypto10 = require("node:crypto");
-    import_node_fs11 = require("node:fs");
-    import_node_path11 = require("node:path");
+    import_node_fs12 = require("node:fs");
+    import_node_path12 = require("node:path");
     init_resolve_binary();
     QMD_RUNTIME_ENV = "TEAMKB_QMD_RUNTIME";
     MANIFEST_LIMIT = 8 * 1024 * 1024;
@@ -27390,18 +27390,18 @@ async function waitGroupGone(pid, ms) {
 function prepareTenantDirectories(env) {
   const indexPath = env["INDEX_PATH"];
   const configDir = env["QMD_CONFIG_DIR"];
-  if (!indexPath || !configDir || !(0, import_node_path12.isAbsolute)(indexPath) || !(0, import_node_path12.isAbsolute)(configDir))
+  if (!indexPath || !configDir || !(0, import_node_path13.isAbsolute)(indexPath) || !(0, import_node_path13.isAbsolute)(configDir))
     throw new Error("Derived tenant index and registry paths must be absolute");
-  (0, import_node_fs12.mkdirSync)((0, import_node_path12.dirname)(indexPath), { recursive: true, mode: 448 });
-  (0, import_node_fs12.mkdirSync)(configDir, { recursive: true, mode: 448 });
+  (0, import_node_fs13.mkdirSync)((0, import_node_path13.dirname)(indexPath), { recursive: true, mode: 448 });
+  (0, import_node_fs13.mkdirSync)(configDir, { recursive: true, mode: 448 });
 }
-var import_node_child_process3, import_node_fs12, import_node_path12, QMD_TIMEOUT_EXIT_CODE, DEFAULT_KILL_GRACE_MS, MAX_OUTPUT_BYTES, GROUP_POLL_MS, POST_KILL_WAIT_MS, USE_PROCESS_GROUP, SIGNAL_NUMBERS, sleep, RealQmdExecutor;
+var import_node_child_process3, import_node_fs13, import_node_path13, QMD_TIMEOUT_EXIT_CODE, DEFAULT_KILL_GRACE_MS, MAX_OUTPUT_BYTES, GROUP_POLL_MS, POST_KILL_WAIT_MS, USE_PROCESS_GROUP, SIGNAL_NUMBERS, sleep, RealQmdExecutor;
 var init_real_executor = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/real-executor.js"() {
     "use strict";
     import_node_child_process3 = require("node:child_process");
-    import_node_fs12 = require("node:fs");
-    import_node_path12 = require("node:path");
+    import_node_fs13 = require("node:fs");
+    import_node_path13 = require("node:path");
     init_config();
     init_resolve_binary();
     init_resolve_command();
@@ -27513,8 +27513,8 @@ var init_real_executor = __esm({
           ...this.env ?? {},
           ...tenantEnv
         };
-        if ((0, import_node_path12.isAbsolute)(target.executable)) {
-          env["PATH"] = [(0, import_node_path12.dirname)(target.executable), env["PATH"]].filter((p) => p).join(import_node_path12.delimiter);
+        if ((0, import_node_path13.isAbsolute)(target.executable)) {
+          env["PATH"] = [(0, import_node_path13.dirname)(target.executable), env["PATH"]].filter((p) => p).join(import_node_path13.delimiter);
         }
         const selectedArgs = this.tenant ? withQmdTenantSelector(args) : args;
         return this.run(target.executable, [...target.prefix, ...selectedArgs], env, remaining, startedAt, timeoutMs);
@@ -27856,11 +27856,11 @@ var init_collection_registry = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/collections/collection-manager.js
-var import_node_path13, CollectionManager;
+var import_node_path14, CollectionManager;
 var init_collection_manager = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/collections/collection-manager.js"() {
     "use strict";
-    import_node_path13 = require("node:path");
+    import_node_path14 = require("node:path");
     init_describe_failure();
     init_collection_registry();
     CollectionManager = class {
@@ -27915,7 +27915,7 @@ var init_collection_manager = __esm({
         const created = [];
         for (const def of getExportableCollections()) {
           if (!existing.some((e) => e.includes(def.name))) {
-            const path2 = (0, import_node_path13.join)(exportBaseDir, def.sourceSubdir);
+            const path2 = (0, import_node_path14.join)(exportBaseDir, def.sourceSubdir);
             const addResult = await this.addCollection(def.name, path2);
             if (!addResult.ok)
               return { ok: false, error: addResult.error };
@@ -28356,12 +28356,12 @@ function getNativeIndexManager(opts) {
   managerCache.set(opts.indexPath, manager);
   return manager;
 }
-var import_node_fs13, import_node_path14, import_better_sqlite34, NativeIndexManager, managerCache;
+var import_node_fs14, import_node_path15, import_better_sqlite34, NativeIndexManager, managerCache;
 var init_native_index_manager = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/native/native-index-manager.js"() {
     "use strict";
-    import_node_fs13 = require("node:fs");
-    import_node_path14 = require("node:path");
+    import_node_fs14 = require("node:fs");
+    import_node_path15 = require("node:path");
     import_better_sqlite34 = __toESM(require("better-sqlite3"), 1);
     init_collection_registry();
     init_fts5_backend();
@@ -28378,7 +28378,7 @@ var init_native_index_manager = __esm({
         this.exportDir = opts.exportDir;
         this.refreshTtlMs = opts.refreshTtlMs ?? 15e3;
         if (opts.indexPath !== ":memory:") {
-          (0, import_node_fs13.mkdirSync)((0, import_node_path14.dirname)(opts.indexPath), { recursive: true });
+          (0, import_node_fs14.mkdirSync)((0, import_node_path15.dirname)(opts.indexPath), { recursive: true });
         }
         this.db = new import_better_sqlite34.default(opts.indexPath);
         this.backend = new Fts5Backend({ db: this.db });
@@ -28397,16 +28397,16 @@ var init_native_index_manager = __esm({
         this.lastRefreshMs = nowMs;
         const onDisk = /* @__PURE__ */ new Map();
         for (const def of getExportableCollections()) {
-          const dir = (0, import_node_path14.join)(this.exportDir, def.sourceSubdir);
-          if (!(0, import_node_fs13.existsSync)(dir))
+          const dir = (0, import_node_path15.join)(this.exportDir, def.sourceSubdir);
+          if (!(0, import_node_fs14.existsSync)(dir))
             continue;
-          for (const name of (0, import_node_fs13.readdirSync)(dir)) {
+          for (const name of (0, import_node_fs14.readdirSync)(dir)) {
             if (!name.endsWith(".md"))
               continue;
-            const path2 = (0, import_node_path14.join)(dir, name);
+            const path2 = (0, import_node_path15.join)(dir, name);
             let mtimeMs;
             try {
-              mtimeMs = (0, import_node_fs13.statSync)(path2).mtimeMs;
+              mtimeMs = (0, import_node_fs14.statSync)(path2).mtimeMs;
             } catch {
               continue;
             }
@@ -28426,7 +28426,7 @@ var init_native_index_manager = __esm({
             continue;
           let content;
           try {
-            content = (0, import_node_fs13.readFileSync)(path2, "utf8");
+            content = (0, import_node_fs14.readFileSync)(path2, "utf8");
           } catch {
             continue;
           }
@@ -28557,12 +28557,12 @@ var init_rerank_client = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/rerank/rerank-cache.js
-var import_node_fs14, import_node_path15, import_better_sqlite35, RerankCache;
+var import_node_fs15, import_node_path16, import_better_sqlite35, RerankCache;
 var init_rerank_cache = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/rerank/rerank-cache.js"() {
     "use strict";
-    import_node_fs14 = require("node:fs");
-    import_node_path15 = require("node:path");
+    import_node_fs15 = require("node:fs");
+    import_node_path16 = require("node:path");
     import_better_sqlite35 = __toESM(require("better-sqlite3"), 1);
     init_dist();
     init_rerank_client();
@@ -28577,7 +28577,7 @@ var init_rerank_cache = __esm({
         this.modelId = opts.modelId;
         this.modelVersion = opts.modelVersion;
         if (opts.path !== ":memory:") {
-          (0, import_node_fs14.mkdirSync)((0, import_node_path15.dirname)(opts.path), { recursive: true });
+          (0, import_node_fs15.mkdirSync)((0, import_node_path16.dirname)(opts.path), { recursive: true });
         }
         this.db = new import_better_sqlite35.default(opts.path);
         this.db.pragma("journal_mode = WAL");
@@ -28639,19 +28639,19 @@ function resolveCitationPath(exportDir, citation) {
     return null;
   const collectionName = rest.slice(0, slash);
   const fileName = rest.slice(slash + 1);
-  if (fileName.length === 0 || (0, import_node_path16.basename)(fileName) !== fileName)
+  if (fileName.length === 0 || (0, import_node_path17.basename)(fileName) !== fileName)
     return null;
   const def = getExportableCollections().find((c) => c.name === collectionName);
   if (def === void 0)
     return null;
-  return (0, import_node_path16.join)(exportDir, def.sourceSubdir, fileName);
+  return (0, import_node_path17.join)(exportDir, def.sourceSubdir, fileName);
 }
-var import_node_fs15, import_node_path16, DEFAULT_CANDIDATE_WINDOW, DEFAULT_RERANK_TOP_N, DEFAULT_MAX_DOC_CHARS, RerankStage;
+var import_node_fs16, import_node_path17, DEFAULT_CANDIDATE_WINDOW, DEFAULT_RERANK_TOP_N, DEFAULT_MAX_DOC_CHARS, RerankStage;
 var init_rerank_stage = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/rerank/rerank-stage.js"() {
     "use strict";
-    import_node_fs15 = require("node:fs");
-    import_node_path16 = require("node:path");
+    import_node_fs16 = require("node:fs");
+    import_node_path17 = require("node:path");
     init_dist();
     init_collection_registry();
     DEFAULT_CANDIDATE_WINDOW = 50;
@@ -28726,7 +28726,7 @@ var init_rerank_stage = __esm({
         const path2 = resolveCitationPath(this.exportDir, hit.file);
         if (path2 !== null) {
           try {
-            return (0, import_node_fs15.readFileSync)(path2, "utf8").slice(0, this.maxDocChars);
+            return (0, import_node_fs16.readFileSync)(path2, "utf8").slice(0, this.maxDocChars);
           } catch {
           }
         }
@@ -28841,12 +28841,12 @@ var init_embed_client = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/dense/dense-index.js
-var import_node_fs16, import_node_path17, import_better_sqlite36, sqliteVec, DENSE_SNIPPET_CHARS, DenseVecIndex;
+var import_node_fs17, import_node_path18, import_better_sqlite36, sqliteVec, DENSE_SNIPPET_CHARS, DenseVecIndex;
 var init_dense_index = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/dense/dense-index.js"() {
     "use strict";
-    import_node_fs16 = require("node:fs");
-    import_node_path17 = require("node:path");
+    import_node_fs17 = require("node:fs");
+    import_node_path18 = require("node:path");
     import_better_sqlite36 = __toESM(require("better-sqlite3"), 1);
     sqliteVec = __toESM(require("sqlite-vec"), 1);
     init_embed_client();
@@ -28856,7 +28856,7 @@ var init_dense_index = __esm({
       dims;
       constructor(opts) {
         if (opts.path !== ":memory:") {
-          (0, import_node_fs16.mkdirSync)((0, import_node_path17.dirname)(opts.path), { recursive: true });
+          (0, import_node_fs17.mkdirSync)((0, import_node_path18.dirname)(opts.path), { recursive: true });
         }
         this.db = new import_better_sqlite36.default(opts.path);
         sqliteVec.load(this.db);
@@ -28982,12 +28982,12 @@ var init_dense_index = __esm({
 function delay(ms) {
   return new Promise((resolve3) => setTimeout(resolve3, ms));
 }
-var import_node_fs17, import_node_path18, DEFAULT_DENSE_MAX_DOC_CHARS, DEFAULT_DENSE_BATCH_SIZE, DenseIndexer;
+var import_node_fs18, import_node_path19, DEFAULT_DENSE_MAX_DOC_CHARS, DEFAULT_DENSE_BATCH_SIZE, DenseIndexer;
 var init_dense_indexer = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/dense/dense-indexer.js"() {
     "use strict";
-    import_node_fs17 = require("node:fs");
-    import_node_path18 = require("node:path");
+    import_node_fs18 = require("node:fs");
+    import_node_path19 = require("node:path");
     init_dist();
     init_collection_registry();
     init_dense_index();
@@ -29040,15 +29040,15 @@ var init_dense_indexer = __esm({
       async sync() {
         const onDisk = /* @__PURE__ */ new Map();
         for (const def of getExportableCollections()) {
-          const dir = (0, import_node_path18.join)(this.exportDir, def.sourceSubdir);
-          if (!(0, import_node_fs17.existsSync)(dir))
+          const dir = (0, import_node_path19.join)(this.exportDir, def.sourceSubdir);
+          if (!(0, import_node_fs18.existsSync)(dir))
             continue;
-          for (const name of (0, import_node_fs17.readdirSync)(dir)) {
+          for (const name of (0, import_node_fs18.readdirSync)(dir)) {
             if (!name.endsWith(".md"))
               continue;
             let raw;
             try {
-              raw = (0, import_node_fs17.readFileSync)((0, import_node_path18.join)(dir, name), "utf8");
+              raw = (0, import_node_fs18.readFileSync)((0, import_node_path19.join)(dir, name), "utf8");
             } catch {
               continue;
             }
@@ -29175,7 +29175,7 @@ function buildDenseArm(config) {
     const pinned = QMD_WEIGHTS_MANIFEST.models.find((m) => m.id === "embedding");
     const modelVersion = `${pinned?.sha256 ?? "unpinned"}|q:${EMBEDDINGGEMMA_QUERY_PREFIX}|d:${EMBEDDINGGEMMA_DOCUMENT_PREFIX}`;
     const index = new DenseVecIndex({
-      path: dense.indexPath ?? (0, import_node_path19.join)(getQmdTenantIndexPath(config.tenantId, config.basePath), "dense-vec.sqlite"),
+      path: dense.indexPath ?? (0, import_node_path20.join)(getQmdTenantIndexPath(config.tenantId, config.basePath), "dense-vec.sqlite"),
       modelId: pinned?.file ?? "unknown-embedding",
       modelVersion
     });
@@ -29213,7 +29213,7 @@ function buildRerankStage(config) {
     let cache = null;
     try {
       cache = new RerankCache({
-        path: rerank.cachePath ?? (0, import_node_path19.join)(getQmdTenantIndexPath(config.tenantId, config.basePath), "rerank-cache.sqlite"),
+        path: rerank.cachePath ?? (0, import_node_path20.join)(getQmdTenantIndexPath(config.tenantId, config.basePath), "rerank-cache.sqlite"),
         modelId: pinned?.file ?? "unknown-reranker",
         modelVersion: pinned?.sha256 ?? "unpinned"
       });
@@ -29232,12 +29232,12 @@ function buildRerankStage(config) {
     return null;
   }
 }
-var import_node_fs18, import_node_path19, NATIVE_SEARCH_K, DENSE_SEARCH_K, DENSE_INDEX_TIMEOUT_MS, QmdAdapter;
+var import_node_fs19, import_node_path20, NATIVE_SEARCH_K, DENSE_SEARCH_K, DENSE_INDEX_TIMEOUT_MS, QmdAdapter;
 var init_adapter = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/adapter.js"() {
     "use strict";
-    import_node_fs18 = require("node:fs");
-    import_node_path19 = require("node:path");
+    import_node_fs19 = require("node:fs");
+    import_node_path20 = require("node:path");
     init_real_executor();
     init_collection_manager();
     init_collection_registry();
@@ -29295,7 +29295,7 @@ var init_adapter = __esm({
           try {
             this.native = getNativeIndexManager({
               exportDir: config.exportDir,
-              indexPath: config.nativeIndexPath ?? (0, import_node_path19.join)(getQmdTenantIndexPath(config.tenantId, config.basePath), "native-fts5.sqlite")
+              indexPath: config.nativeIndexPath ?? (0, import_node_path20.join)(getQmdTenantIndexPath(config.tenantId, config.basePath), "native-fts5.sqlite")
             });
           } catch {
             this.native = null;
@@ -29465,7 +29465,7 @@ var init_adapter = __esm({
        */
       async ensureCollections() {
         for (const def of getExportableCollections()) {
-          (0, import_node_fs18.mkdirSync)((0, import_node_path19.join)(this.exportDir, def.sourceSubdir), { recursive: true });
+          (0, import_node_fs19.mkdirSync)((0, import_node_path20.join)(this.exportDir, def.sourceSubdir), { recursive: true });
         }
         return this.collections.ensureCollections(this.exportDir);
       }
@@ -29475,13 +29475,13 @@ var init_adapter = __esm({
 
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/weights/verify-weights.js
 function resolveQmdModelsDir(env = process.env) {
-  const cacheHome = env["XDG_CACHE_HOME"]?.trim() || (0, import_node_path20.join)((0, import_node_os4.homedir)(), ".cache");
-  return (0, import_node_path20.join)(cacheHome, "qmd", "models");
+  const cacheHome = env["XDG_CACHE_HOME"]?.trim() || (0, import_node_path21.join)((0, import_node_os4.homedir)(), ".cache");
+  return (0, import_node_path21.join)(cacheHome, "qmd", "models");
 }
 async function verifyWeights(manifest, modelsDir = resolveQmdModelsDir()) {
   const results = [];
   for (const model of manifest.models) {
-    const path2 = (0, import_node_path20.join)(modelsDir, model.file);
+    const path2 = (0, import_node_path21.join)(modelsDir, model.file);
     const base = {
       id: model.id,
       file: model.file,
@@ -29489,11 +29489,11 @@ async function verifyWeights(manifest, modelsDir = resolveQmdModelsDir()) {
       expectedSha256: model.sha256,
       expectedSize: model.size
     };
-    if (!(0, import_node_fs19.existsSync)(path2)) {
+    if (!(0, import_node_fs20.existsSync)(path2)) {
       results.push({ ...base, status: "missing" });
       continue;
     }
-    const actualSize = (0, import_node_fs19.statSync)(path2).size;
+    const actualSize = (0, import_node_fs20.statSync)(path2).size;
     base.actualSize = actualSize;
     if (actualSize !== model.size) {
       results.push({ ...base, status: "size-mismatch" });
@@ -29516,13 +29516,13 @@ async function assertWeightsVerified(manifest, modelsDir = resolveQmdModelsDir()
   }
   return result;
 }
-var import_node_fs19, import_node_os4, import_node_path20, WeightIntegrityError;
+var import_node_fs20, import_node_os4, import_node_path21, WeightIntegrityError;
 var init_verify_weights = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/weights/verify-weights.js"() {
     "use strict";
-    import_node_fs19 = require("node:fs");
+    import_node_fs20 = require("node:fs");
     import_node_os4 = require("node:os");
-    import_node_path20 = require("node:path");
+    import_node_path21 = require("node:path");
     init_dist();
     WeightIntegrityError = class extends Error {
       result;
@@ -29964,15 +29964,15 @@ function isHandelizeIdentity(name) {
 function loadExportTruth(exportDir, denseMaxDocChars = DEFAULT_DENSE_MAX_DOC_CHARS) {
   const byDocId = /* @__PURE__ */ new Map();
   for (const def of getExportableCollections()) {
-    const dir = (0, import_node_path21.join)(exportDir, def.sourceSubdir);
-    if (!(0, import_node_fs20.existsSync)(dir))
+    const dir = (0, import_node_path22.join)(exportDir, def.sourceSubdir);
+    if (!(0, import_node_fs21.existsSync)(dir))
       continue;
-    for (const name of (0, import_node_fs20.readdirSync)(dir)) {
+    for (const name of (0, import_node_fs21.readdirSync)(dir)) {
       if (!name.endsWith(".md"))
         continue;
       let content;
       try {
-        content = (0, import_node_fs20.readFileSync)((0, import_node_path21.join)(dir, name), "utf8");
+        content = (0, import_node_fs21.readFileSync)((0, import_node_path22.join)(dir, name), "utf8");
       } catch {
         continue;
       }
@@ -30000,12 +30000,12 @@ function memoryIdOfPath(path2) {
   const base = path2.slice(path2.lastIndexOf("/") + 1);
   return base.endsWith(".md") ? base.slice(0, -3) : base;
 }
-var import_node_fs20, import_node_path21;
+var import_node_fs21, import_node_path22;
 var init_export_truth = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/scrub/export-truth.js"() {
     "use strict";
-    import_node_fs20 = require("node:fs");
-    import_node_path21 = require("node:path");
+    import_node_fs21 = require("node:fs");
+    import_node_path22 = require("node:path");
     init_dist();
     init_collection_registry();
     init_dense_indexer();
@@ -30022,18 +30022,18 @@ function errorMessage(error) {
 }
 function walFrames(path2) {
   const wal = `${path2}-wal`;
-  return (0, import_node_fs21.existsSync)(wal) ? (0, import_node_fs21.statSync)(wal).size : 0;
+  return (0, import_node_fs22.existsSync)(wal) ? (0, import_node_fs22.statSync)(wal).size : 0;
 }
 function openForDryRun(path2) {
   if (walFrames(path2) === 0) {
-    const buffer = (0, import_node_fs21.readFileSync)(path2);
+    const buffer = (0, import_node_fs22.readFileSync)(path2);
     if (buffer.length > 19 && buffer[18] === 2) {
       buffer[18] = 1;
       buffer[19] = 1;
     }
     return new import_better_sqlite37.default(buffer, { readonly: true });
   }
-  if (!(0, import_node_fs21.existsSync)(`${path2}-shm`)) {
+  if (!(0, import_node_fs22.existsSync)(`${path2}-shm`)) {
     throw new Error("the WAL holds frames but there is no -shm; a dry run cannot read it without creating one");
   }
   return new import_better_sqlite37.default(path2, { readonly: true, fileMustExist: true });
@@ -30054,11 +30054,11 @@ function truncateWal(db) {
   const rows = db.pragma("wal_checkpoint(TRUNCATE)");
   return rows[0] !== void 0 && rows[0].busy === 0;
 }
-var import_node_fs21, import_better_sqlite37, sqliteVec2;
+var import_node_fs22, import_better_sqlite37, sqliteVec2;
 var init_sqlite_open = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/scrub/sqlite-open.js"() {
     "use strict";
-    import_node_fs21 = require("node:fs");
+    import_node_fs22 = require("node:fs");
     import_better_sqlite37 = __toESM(require("better-sqlite3"), 1);
     sqliteVec2 = __toESM(require("sqlite-vec"), 1);
   }
@@ -30319,19 +30319,19 @@ var init_index_files = __esm({
 
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/scrub/index-scrub.js
 function discoverTenants(indexDir) {
-  if (!(0, import_node_fs22.existsSync)(indexDir))
+  if (!(0, import_node_fs23.existsSync)(indexDir))
     return [];
-  return (0, import_node_fs22.readdirSync)(indexDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).filter((tenant) => INDEX_FILE_KINDS.some((kind) => (0, import_node_fs22.existsSync)((0, import_node_path22.join)(indexDir, tenant, kind.relativePath)))).sort();
+  return (0, import_node_fs23.readdirSync)(indexDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).filter((tenant) => INDEX_FILE_KINDS.some((kind) => (0, import_node_fs23.existsSync)((0, import_node_path23.join)(indexDir, tenant, kind.relativePath)))).sort();
 }
 function listFilesUnder(dir) {
-  if (!(0, import_node_fs22.existsSync)(dir))
+  if (!(0, import_node_fs23.existsSync)(dir))
     return [];
   const out = [];
-  for (const entry of (0, import_node_fs22.readdirSync)(dir, { withFileTypes: true })) {
-    const path2 = (0, import_node_path22.join)(dir, entry.name);
+  for (const entry of (0, import_node_fs23.readdirSync)(dir, { withFileTypes: true })) {
+    const path2 = (0, import_node_path23.join)(dir, entry.name);
     if (entry.isDirectory())
       out.push(...listFilesUnder(path2));
-    else if (entry.isFile() && (0, import_node_fs22.lstatSync)(path2).isFile())
+    else if (entry.isFile() && (0, import_node_fs23.lstatSync)(path2).isFile())
       out.push(path2);
   }
   return out.sort();
@@ -30428,10 +30428,10 @@ function liveScrubFile(path2, kind, ctx, report, opts) {
   }
 }
 function scrubFile(indexDir, tenant, kind, ctx, opts) {
-  const path2 = (0, import_node_path22.join)(indexDir, tenant, kind.relativePath);
-  if (!(0, import_node_fs22.existsSync)(path2))
+  const path2 = (0, import_node_path23.join)(indexDir, tenant, kind.relativePath);
+  if (!(0, import_node_fs23.existsSync)(path2))
     return null;
-  const report = newFileReport(kind, (0, import_node_path22.relative)(indexDir, path2));
+  const report = newFileReport(kind, (0, import_node_path23.relative)(indexDir, path2));
   try {
     if (opts.dryRun === true)
       dryRunFile(path2, kind, ctx, report);
@@ -30472,7 +30472,7 @@ function scanIndexDir(opts, truth, dropMemoryIds) {
     residualFragments: scan.residualFragmentIndexes.length,
     unexplainedResidualFragments: unexplained,
     residualFiles: scan.hits.map((hit) => ({
-      file: (0, import_node_path22.relative)(opts.indexDir, hit.file),
+      file: (0, import_node_path23.relative)(opts.indexDir, hit.file),
       fragments: hit.fragments
     })),
     explainedBy
@@ -30495,7 +30495,7 @@ function scrubIndexes(opts) {
   if (!truth.present) {
     warnings.push("export tree is missing or empty: reconcile skipped (only targeted, inactive and orphan rows are removed)");
   }
-  const indexDirExists = (0, import_node_fs22.existsSync)(opts.indexDir);
+  const indexDirExists = (0, import_node_fs23.existsSync)(opts.indexDir);
   const tenants = discoverTenants(opts.indexDir).map((tenant) => ({
     tenant,
     files: INDEX_FILE_KINDS.map((kind) => scrubFile(opts.indexDir, tenant, kind, ctx, opts)).filter((report) => report !== null)
@@ -30514,12 +30514,12 @@ function scrubIndexes(opts) {
     complete: isComplete(tenants, fragmentScan, opts)
   };
 }
-var import_node_fs22, import_node_path22, MASS_REMOVAL_FRACTION, MASS_REMOVAL_FLOOR, DEFAULT_BUSY_TIMEOUT_MS, READ_OK;
+var import_node_fs23, import_node_path23, MASS_REMOVAL_FRACTION, MASS_REMOVAL_FLOOR, DEFAULT_BUSY_TIMEOUT_MS, READ_OK;
 var init_index_scrub = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/scrub/index-scrub.js"() {
     "use strict";
-    import_node_fs22 = require("node:fs");
-    import_node_path22 = require("node:path");
+    import_node_fs23 = require("node:fs");
+    import_node_path23 = require("node:path");
     init_dist3();
     init_export_truth();
     init_index_files();
@@ -30626,7 +30626,7 @@ var init_format = __esm({
 function readFragmentsFile(path2) {
   let mode;
   try {
-    const stat = (0, import_node_fs23.lstatSync)(path2);
+    const stat = (0, import_node_fs24.lstatSync)(path2);
     if (!stat.isFile())
       return { ok: false, message: `${path2} is not a regular file` };
     mode = stat.mode & 511;
@@ -30639,14 +30639,14 @@ function readFragmentsFile(path2) {
       message: `${path2} is mode ${mode.toString(8).padStart(4, "0")}; it must be 0600 (chmod 600)`
     };
   }
-  const fragments = (0, import_node_fs23.readFileSync)(path2, "utf8").split("\n").map((line) => line.replace(/\r$/, "")).filter((line) => line.trim().length > 0);
+  const fragments = (0, import_node_fs24.readFileSync)(path2, "utf8").split("\n").map((line) => line.replace(/\r$/, "")).filter((line) => line.trim().length > 0);
   return { ok: true, fragments };
 }
-var import_node_fs23;
+var import_node_fs24;
 var init_fragments_file = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/scrub/fragments-file.js"() {
     "use strict";
-    import_node_fs23 = require("node:fs");
+    import_node_fs24 = require("node:fs");
   }
 });
 
@@ -37995,52 +37995,52 @@ var require_dist = __commonJS({
 function existingIdentity(path2, directory) {
   let info;
   try {
-    info = (0, import_node_fs24.lstatSync)(path2);
+    info = (0, import_node_fs25.lstatSync)(path2);
   } catch (error) {
     if (error.code === "ENOENT")
       return null;
     throw error;
   }
-  if (!(0, import_node_path23.isAbsolute)(path2) || (0, import_node_path23.normalize)(path2) !== path2 || (0, import_node_fs24.realpathSync)(path2) !== path2 || (directory ? !info.isDirectory() : !info.isFile() || info.nlink !== 1) || info.uid !== process.getuid?.())
+  if (!(0, import_node_path24.isAbsolute)(path2) || (0, import_node_path24.normalize)(path2) !== path2 || (0, import_node_fs25.realpathSync)(path2) !== path2 || (directory ? !info.isDirectory() : !info.isFile() || info.nlink !== 1) || info.uid !== process.getuid?.())
     throw new Error("Unsafe recovery registry path");
   return { device: info.dev, inode: info.ino };
 }
 function bindDirectory(path2, bindings, privateRoot = false) {
   const identity = existingIdentity(path2, true);
-  if (identity === null || privateRoot && ((0, import_node_fs24.lstatSync)(path2).mode & 63) !== 0)
+  if (identity === null || privateRoot && ((0, import_node_fs25.lstatSync)(path2).mode & 63) !== 0)
     throw new Error("Missing or nonprivate recovery registry directory");
   bindings[path2] = identity;
 }
 function bindParents(path2, root, bindings) {
-  const within = (0, import_node_path23.relative)(root, path2);
-  if (!within || within === ".." || within.startsWith(`..${import_node_path23.sep}`) || (0, import_node_path23.isAbsolute)(within))
+  const within = (0, import_node_path24.relative)(root, path2);
+  if (!within || within === ".." || within.startsWith(`..${import_node_path24.sep}`) || (0, import_node_path24.isAbsolute)(within))
     throw new Error("Recovery registry path escapes tenant root");
-  let parent = (0, import_node_path23.dirname)(path2);
+  let parent = (0, import_node_path24.dirname)(path2);
   while (parent !== root) {
     const identity = existingIdentity(parent, true);
     if (identity !== null)
       bindings[parent] = identity;
-    parent = (0, import_node_path23.dirname)(parent);
+    parent = (0, import_node_path24.dirname)(parent);
   }
 }
 function readRegistry(path2, bindings) {
   const identity = existingIdentity(path2, false);
   if (identity === null)
     return null;
-  const fd = (0, import_node_fs24.openSync)(path2, import_node_fs24.constants.O_RDONLY | import_node_fs24.constants.O_NOFOLLOW | import_node_fs24.constants.O_NONBLOCK);
+  const fd = (0, import_node_fs25.openSync)(path2, import_node_fs25.constants.O_RDONLY | import_node_fs25.constants.O_NOFOLLOW | import_node_fs25.constants.O_NONBLOCK);
   try {
-    const before = (0, import_node_fs24.fstatSync)(fd);
+    const before = (0, import_node_fs25.fstatSync)(fd);
     if (!before.isFile() || before.nlink !== 1 || before.uid !== process.getuid?.() || before.dev !== identity.device || before.ino !== identity.inode || before.size > 1024 * 1024)
       throw new Error("Unsafe recovery registry file");
     const bytes = Buffer.alloc(before.size + 1);
     let used = 0;
     while (used < bytes.length) {
-      const count = (0, import_node_fs24.readSync)(fd, bytes, used, bytes.length - used, null);
+      const count = (0, import_node_fs25.readSync)(fd, bytes, used, bytes.length - used, null);
       if (count === 0)
         break;
       used += count;
     }
-    const after = (0, import_node_fs24.fstatSync)(fd);
+    const after = (0, import_node_fs25.fstatSync)(fd);
     const named = existingIdentity(path2, false);
     if (used !== before.size || after.size !== before.size || after.mtimeMs !== before.mtimeMs || named?.device !== identity.device || named.inode !== identity.inode)
       throw new Error("Recovery registry changed during read");
@@ -38050,16 +38050,16 @@ function readRegistry(path2, bindings) {
       sha256: (0, import_node_crypto11.createHash)("sha256").update(bytes.subarray(0, used)).digest("hex")
     };
   } finally {
-    (0, import_node_fs24.closeSync)(fd);
+    (0, import_node_fs25.closeSync)(fd);
   }
 }
-var import_node_crypto11, import_node_fs24, import_node_path23;
+var import_node_crypto11, import_node_fs25, import_node_path24;
 var init_registry_files = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/recovery/registry-files.js"() {
     "use strict";
     import_node_crypto11 = require("node:crypto");
-    import_node_fs24 = require("node:fs");
-    import_node_path23 = require("node:path");
+    import_node_fs25 = require("node:fs");
+    import_node_path24 = require("node:path");
   }
 });
 
@@ -38123,12 +38123,12 @@ function inspectRecoveryQmdRegistry(options) {
   bindDirectory(root, bindings, true);
   bindParents(root, options.basePath, bindings);
   const env = getQmdTenantEnv(options.tenantId, options.basePath);
-  const registryPath = (0, import_node_path24.join)(env["QMD_CONFIG_DIR"], "index.yml");
+  const registryPath = (0, import_node_path25.join)(env["QMD_CONFIG_DIR"], "index.yml");
   const indexPath = env["INDEX_PATH"];
   bindParents(registryPath, root, bindings);
   bindParents(indexPath, root, bindings);
   const expected = new Map(getExportableCollections().map((def) => {
-    const path2 = (0, import_node_path24.join)(options.exportDir, def.sourceSubdir);
+    const path2 = (0, import_node_path25.join)(options.exportDir, def.sourceSubdir);
     bindDirectory(path2, bindings);
     return [def.name, path2];
   }));
@@ -38187,12 +38187,12 @@ async function verifyRecoveryQmdRegistry(options, previous) {
   assertRecoveryQmdRegistryBinding(before, after);
   return after;
 }
-var import_node_util7, import_node_path24, import_better_sqlite38, import_yaml;
+var import_node_util7, import_node_path25, import_better_sqlite38, import_yaml;
 var init_registry = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/recovery/registry.js"() {
     "use strict";
     import_node_util7 = require("node:util");
-    import_node_path24 = require("node:path");
+    import_node_path25 = require("node:path");
     import_better_sqlite38 = __toESM(require("better-sqlite3"), 1);
     import_yaml = __toESM(require_dist(), 1);
     init_config();
@@ -38346,8 +38346,8 @@ __export(local_review_exports, {
   reviewLocalCandidate: () => reviewLocalCandidate
 });
 module.exports = __toCommonJS(local_review_exports);
-var import_node_fs27 = require("node:fs");
-var import_node_path28 = require("node:path");
+var import_node_fs28 = require("node:fs");
+var import_node_path29 = require("node:path");
 var import_better_sqlite39 = __toESM(require("better-sqlite3"), 1);
 init_dist();
 
@@ -42293,22 +42293,104 @@ function anchorChainHead(auditRepo, basePath, tenantId2) {
 }
 
 // src/config.ts
-var import_node_path5 = require("node:path");
+var import_node_path6 = require("node:path");
 init_dist();
+
+// src/local-config.ts
+var import_node_fs7 = require("node:fs");
+var import_node_path5 = require("node:path");
+
+// src/mode.ts
+function isConfigured(rawValue) {
+  const v = rawValue?.trim();
+  return v !== void 0 && v !== "" && !v.startsWith("${");
+}
+function resolveMode(rawTeamkbApiUrl) {
+  return isConfigured(rawTeamkbApiUrl) ? { mode: "team", apiUrl: rawTeamkbApiUrl.trim() } : { mode: "local" };
+}
+
+// src/local-config.ts
+var LocalConfigError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "LocalConfigError";
+  }
+};
+var FORBIDDEN_IN_TENANT = /[/\\\u0000-\u001f\u007f]/;
+function isRecordableTenant(value) {
+  return value.length >= 1 && value.length <= 128 && value !== "." && value !== ".." && !FORBIDDEN_IN_TENANT.test(value);
+}
+var DEFAULT_LOCAL_TENANT = "local";
+function localConfigPath(basePath) {
+  return (0, import_node_path5.join)(basePath, "local.json");
+}
+function readLocalTenant(basePath) {
+  const path2 = localConfigPath(basePath);
+  let text3;
+  try {
+    text3 = (0, import_node_fs7.readFileSync)(path2, "utf8");
+  } catch (e) {
+    const err2 = e;
+    if (err2.code === "ENOENT" || err2.code === "ENOTDIR") return void 0;
+    throw new LocalConfigError(`cannot read ${path2}: ${err2.code ?? err2.message}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text3);
+  } catch {
+    throw new LocalConfigError(
+      `${path2} is not valid JSON. It should look like { "tenantId": "my-team" }.`
+    );
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new LocalConfigError(`${path2} must be a JSON object like { "tenantId": "my-team" }.`);
+  }
+  const obj = parsed;
+  if (!("tenantId" in obj)) {
+    const found = Object.keys(obj);
+    if (found.length > 0) {
+      throw new LocalConfigError(
+        `${path2} has no "tenantId" key (camelCase). Found keys: ${found.join(", ")}. Fix the spelling, or remove the file to use the default tenant.`
+      );
+    }
+    return void 0;
+  }
+  const value = obj["tenantId"];
+  if (typeof value !== "string" || !isRecordableTenant(value.trim())) {
+    throw new LocalConfigError(
+      `${path2}: "tenantId" must be a single name of 1-128 characters with no slash, backslash or control character.`
+    );
+  }
+  return value.trim();
+}
+function resolveLocalTenant(rawEnvTenant, basePath) {
+  if (isConfigured(rawEnvTenant)) {
+    return { tenantId: rawEnvTenant.trim(), source: "env" };
+  }
+  const fromFile = readLocalTenant(basePath);
+  if (fromFile !== void 0) return { tenantId: fromFile, source: "local.json" };
+  return { tenantId: DEFAULT_LOCAL_TENANT, source: "default" };
+}
+
+// src/config.ts
 function resolveQmdIndexPath(basePath, tenantId2) {
-  return (0, import_node_path5.join)(basePath, "qmd-index", tenantId2);
+  return (0, import_node_path6.join)(basePath, "qmd-index", tenantId2);
 }
 function resolveConfig() {
-  const tenantId2 = (process.env["TEAMKB_TENANT_ID"] ?? "local").trim() || "local";
   const basePath = getTeamKbBasePath();
+  const { tenantId: tenantId2, source: tenantSource } = resolveLocalTenant(
+    process.env["TEAMKB_TENANT_ID"],
+    basePath
+  );
   const envExport = process.env["TEAMKB_EXPORT_DIR"]?.trim();
   return {
     tenantId: tenantId2,
+    tenantSource,
     basePath,
-    spoolPath: (0, import_node_path5.join)(basePath, "spool"),
-    dbPath: (0, import_node_path5.join)(basePath, "teamkb.db"),
-    feedbackPath: (0, import_node_path5.join)(basePath, "feedback"),
-    exportDir: envExport && envExport.length > 0 ? envExport : (0, import_node_path5.join)(basePath, "kb-export"),
+    spoolPath: (0, import_node_path6.join)(basePath, "spool"),
+    dbPath: (0, import_node_path6.join)(basePath, "teamkb.db"),
+    feedbackPath: (0, import_node_path6.join)(basePath, "feedback"),
+    exportDir: envExport && envExport.length > 0 ? envExport : (0, import_node_path6.join)(basePath, "kb-export"),
     qmdIndexPath: resolveQmdIndexPath(basePath, tenantId2)
   };
 }
@@ -42418,11 +42500,11 @@ function getRelativePath(memory) {
 }
 
 // ../bobs-big-brain-registrar/apps/git-exporter/dist/diff/change-detector.js
-var import_node_path7 = require("node:path");
+var import_node_path8 = require("node:path");
 
 // ../bobs-big-brain-registrar/apps/git-exporter/dist/diff/stale-files.js
-var import_node_fs7 = require("node:fs");
-var import_node_path6 = require("node:path");
+var import_node_fs8 = require("node:fs");
+var import_node_path7 = require("node:path");
 
 // ../bobs-big-brain-registrar/apps/git-exporter/dist/sensitivity.js
 init_dist2();
@@ -42441,7 +42523,7 @@ var EXPORT_DIRS = ["decisions", "curated", "guides", "archive", "bulk"];
 var MEMORY_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.md$/i;
 function readFileTenant(filePath) {
   try {
-    const text3 = (0, import_node_fs7.readFileSync)(filePath, "utf8");
+    const text3 = (0, import_node_fs8.readFileSync)(filePath, "utf8");
     if (!text3.startsWith("---"))
       return null;
     const end = text3.indexOf("\n---", 3);
@@ -42471,12 +42553,12 @@ function findStaleFiles(outputDir, memories, quarantinedIds, tenantId2, maxOrpha
   const relocated = [];
   const orphans = [];
   for (const dir of EXPORT_DIRS) {
-    const absDir = (0, import_node_path6.join)(outputDir, dir);
-    if (!(0, import_node_fs7.existsSync)(absDir))
+    const absDir = (0, import_node_path7.join)(outputDir, dir);
+    if (!(0, import_node_fs8.existsSync)(absDir))
       continue;
     let names;
     try {
-      names = (0, import_node_fs7.readdirSync)(absDir);
+      names = (0, import_node_fs8.readdirSync)(absDir);
     } catch {
       continue;
     }
@@ -42488,7 +42570,7 @@ function findStaleFiles(outputDir, memories, quarantinedIds, tenantId2, maxOrpha
       if (quarantinedIds.has(id2))
         continue;
       const rel = `${dir}/${name}`;
-      const abs = (0, import_node_path6.join)(absDir, name);
+      const abs = (0, import_node_path7.join)(absDir, name);
       if (known.has(id2)) {
         if (!desired.has(id2))
           continue;
@@ -42546,11 +42628,11 @@ function detectChanges(memoryRepo, exportStateRepo, config) {
     try {
       if (getDirectory(memory) === "archive") {
         const activeDir = getActiveDirectory(memory);
-        const fromPath = (0, import_node_path7.join)(config.outputDir, activeDir, `${memory.id}.md`);
-        const toPath = (0, import_node_path7.join)(config.outputDir, getRelativePath(memory));
+        const fromPath = (0, import_node_path8.join)(config.outputDir, activeDir, `${memory.id}.md`);
+        const toPath = (0, import_node_path8.join)(config.outputDir, getRelativePath(memory));
         toArchive.push({ memory, fromPath, toPath });
       } else {
-        const filePath = (0, import_node_path7.join)(config.outputDir, getRelativePath(memory));
+        const filePath = (0, import_node_path8.join)(config.outputDir, getRelativePath(memory));
         toWrite.push({ memory, filePath });
       }
     } catch (err2) {
@@ -42575,8 +42657,8 @@ function detectChanges(memoryRepo, exportStateRepo, config) {
 }
 
 // ../bobs-big-brain-registrar/apps/git-exporter/dist/writer/file-writer.js
-var import_node_fs8 = require("node:fs");
-var import_node_path8 = require("node:path");
+var import_node_fs9 = require("node:fs");
+var import_node_path9 = require("node:path");
 function assertPathSafe(filePath, allowedRoot) {
   if (filePath.includes("\0")) {
     throw new Error("Unsafe file path: Path contains null byte");
@@ -42586,8 +42668,8 @@ function assertPathSafe(filePath, allowedRoot) {
     throw new Error("Unsafe file path: Path contains directory traversal (..)");
   }
   if (allowedRoot !== void 0) {
-    const resolved = (0, import_node_path8.resolve)(filePath);
-    const resolvedRoot = (0, import_node_path8.resolve)(allowedRoot);
+    const resolved = (0, import_node_path9.resolve)(filePath);
+    const resolvedRoot = (0, import_node_path9.resolve)(allowedRoot);
     if (!resolved.startsWith(resolvedRoot + "/") && resolved !== resolvedRoot) {
       throw new Error(`Path traversal rejected: ${filePath} is outside ${allowedRoot}`);
     }
@@ -42595,33 +42677,33 @@ function assertPathSafe(filePath, allowedRoot) {
 }
 function writeFile(filePath, content, exportRoot) {
   assertPathSafe(filePath, exportRoot);
-  (0, import_node_fs8.mkdirSync)((0, import_node_path8.dirname)(filePath), { recursive: true });
-  (0, import_node_fs8.writeFileSync)(filePath, content, "utf8");
+  (0, import_node_fs9.mkdirSync)((0, import_node_path9.dirname)(filePath), { recursive: true });
+  (0, import_node_fs9.writeFileSync)(filePath, content, "utf8");
 }
 function archiveFile(fromPath, toPath, content, exportRoot) {
   assertPathSafe(toPath, exportRoot);
   if (exportRoot !== void 0) {
     assertPathSafe(fromPath, exportRoot);
   }
-  (0, import_node_fs8.mkdirSync)((0, import_node_path8.dirname)(toPath), { recursive: true });
-  if ((0, import_node_fs8.existsSync)(fromPath)) {
-    (0, import_node_fs8.unlinkSync)(fromPath);
+  (0, import_node_fs9.mkdirSync)((0, import_node_path9.dirname)(toPath), { recursive: true });
+  if ((0, import_node_fs9.existsSync)(fromPath)) {
+    (0, import_node_fs9.unlinkSync)(fromPath);
   }
-  (0, import_node_fs8.writeFileSync)(toPath, content, "utf8");
+  (0, import_node_fs9.writeFileSync)(toPath, content, "utf8");
 }
 function removeFile(filePath, exportRoot) {
   if (exportRoot !== void 0) {
     assertPathSafe(filePath, exportRoot);
   }
-  if ((0, import_node_fs8.existsSync)(filePath)) {
-    (0, import_node_fs8.unlinkSync)(filePath);
+  if ((0, import_node_fs9.existsSync)(filePath)) {
+    (0, import_node_fs9.unlinkSync)(filePath);
     return true;
   }
   return false;
 }
 
 // ../bobs-big-brain-registrar/apps/git-exporter/dist/exporter.js
-var import_node_fs9 = require("node:fs");
+var import_node_fs10 = require("node:fs");
 function runExport(memoryRepo, exportStateRepo, config, nowFn = () => (/* @__PURE__ */ new Date()).toISOString()) {
   const startedAt = nowFn();
   const changeset = detectChanges(memoryRepo, exportStateRepo, config);
@@ -42638,8 +42720,8 @@ function runExport(memoryRepo, exportStateRepo, config, nowFn = () => (/* @__PUR
     }
     try {
       const content = formatMemoryAsMarkdown(item.memory);
-      if ((0, import_node_fs9.existsSync)(item.filePath)) {
-        const existing = (0, import_node_fs9.readFileSync)(item.filePath, "utf8");
+      if ((0, import_node_fs10.existsSync)(item.filePath)) {
+        const existing = (0, import_node_fs10.readFileSync)(item.filePath, "utf8");
         if (existing === content) {
           unchanged++;
           continue;
@@ -42662,7 +42744,7 @@ function runExport(memoryRepo, exportStateRepo, config, nowFn = () => (/* @__PUR
     }
     try {
       const content = formatMemoryAsMarkdown(item.memory);
-      if (!(0, import_node_fs9.existsSync)(item.fromPath) && (0, import_node_fs9.existsSync)(item.toPath) && (0, import_node_fs9.readFileSync)(item.toPath, "utf8") === content) {
+      if (!(0, import_node_fs10.existsSync)(item.fromPath) && (0, import_node_fs10.existsSync)(item.toPath) && (0, import_node_fs10.readFileSync)(item.toPath, "utf8") === content) {
         unchanged++;
         continue;
       }
@@ -42698,7 +42780,7 @@ function runExport(memoryRepo, exportStateRepo, config, nowFn = () => (/* @__PUR
 init_dist3();
 
 // src/qmd-command.ts
-var import_node_path25 = require("node:path");
+var import_node_path26 = require("node:path");
 var loadRegistrar = () => Promise.resolve().then(() => (init_dist4(), dist_exports));
 async function createLocalQmdBinding(options) {
   const { RealQmdExecutor: RealQmdExecutor2, QmdAdapter: QmdAdapter2, getDefaultDenseConfig: getDefaultDenseConfig2 } = await loadRegistrar();
@@ -42720,7 +42802,7 @@ async function createLocalQmdBinding(options) {
   return { adapter, provenance: () => executor.commandProvenance };
 }
 function legacyQmdBinary(provenance) {
-  if (!provenance || provenance.source === "owned" || provenance.prefix.length !== 0 || !(0, import_node_path25.isAbsolute)(provenance.executable))
+  if (!provenance || provenance.source === "owned" || provenance.prefix.length !== 0 || !(0, import_node_path26.isAbsolute)(provenance.executable))
     return void 0;
   return { path: provenance.executable, source: provenance.source };
 }
@@ -42808,19 +42890,10 @@ async function refreshDerivedState(config, deps) {
   };
 }
 
-// src/mode.ts
-function isConfigured(rawValue) {
-  const v = rawValue?.trim();
-  return v !== void 0 && v !== "" && !v.startsWith("${");
-}
-function resolveMode(rawTeamkbApiUrl) {
-  return isConfigured(rawTeamkbApiUrl) ? { mode: "team", apiUrl: rawTeamkbApiUrl.trim() } : { mode: "local" };
-}
-
 // src/team-config.ts
-var import_node_fs25 = require("node:fs");
+var import_node_fs26 = require("node:fs");
 var import_node_os5 = require("node:os");
-var import_node_path26 = require("node:path");
+var import_node_path27 = require("node:path");
 var KEY_TO_ENV = {
   apiUrl: "TEAMKB_API_URL",
   apiToken: "TEAMKB_API_TOKEN",
@@ -42837,17 +42910,17 @@ function teamKbBasePath(env) {
   if (base) return base;
   const home = env["TEAMKB_HOME"]?.trim();
   if (home) return home;
-  return (0, import_node_path26.join)((0, import_node_os5.homedir)(), ".teamkb");
+  return (0, import_node_path27.join)((0, import_node_os5.homedir)(), ".teamkb");
 }
 function teamConfigPath(env = process.env) {
-  return (0, import_node_path26.join)(teamKbBasePath(env), "team.json");
+  return (0, import_node_path27.join)(teamKbBasePath(env), "team.json");
 }
 function loadTeamConfig(env = process.env) {
   const path2 = teamConfigPath(env);
-  const openFlags = typeof import_node_fs25.constants.O_NOFOLLOW === "number" ? import_node_fs25.constants.O_RDONLY | import_node_fs25.constants.O_NOFOLLOW : import_node_fs25.constants.O_RDONLY;
+  const openFlags = typeof import_node_fs26.constants.O_NOFOLLOW === "number" ? import_node_fs26.constants.O_RDONLY | import_node_fs26.constants.O_NOFOLLOW : import_node_fs26.constants.O_RDONLY;
   let fd;
   try {
-    fd = (0, import_node_fs25.openSync)(path2, openFlags);
+    fd = (0, import_node_fs26.openSync)(path2, openFlags);
   } catch (e) {
     const err2 = e;
     if (err2.code === "ENOENT") return { present: false, path: path2 };
@@ -42861,7 +42934,7 @@ function loadTeamConfig(env = process.env) {
   try {
     let mode;
     try {
-      const stat = (0, import_node_fs25.fstatSync)(fd);
+      const stat = (0, import_node_fs26.fstatSync)(fd);
       if (!stat.isFile()) {
         throw new TeamConfigError(
           `${path2} is not a regular file \u2014 it holds a bearer token and must be a plain file.`
@@ -42880,7 +42953,7 @@ function loadTeamConfig(env = process.env) {
     }
     let text3;
     try {
-      text3 = (0, import_node_fs25.readFileSync)(fd, "utf8");
+      text3 = (0, import_node_fs26.readFileSync)(fd, "utf8");
     } catch (e) {
       throw new TeamConfigError(`cannot read ${path2}: ${e.message}`);
     }
@@ -42917,13 +42990,13 @@ function loadTeamConfig(env = process.env) {
     }
     return { present: true, config, path: path2 };
   } finally {
-    (0, import_node_fs25.closeSync)(fd);
+    (0, import_node_fs26.closeSync)(fd);
   }
 }
 
 // src/write-lock.ts
-var import_node_fs26 = require("node:fs");
-var import_node_path27 = require("node:path");
+var import_node_fs27 = require("node:fs");
+var import_node_path28 = require("node:path");
 var import_fs_ext = require("fs-ext");
 var LOCK_FILENAME = ".write.lock";
 var DEFAULT_TIMEOUT_MS = 8e3;
@@ -42948,9 +43021,9 @@ function isContention(err2) {
   return err2.code === "EAGAIN" || err2.code === "EWOULDBLOCK";
 }
 async function acquireWriteLock(basePath, timeoutMs = DEFAULT_TIMEOUT_MS) {
-  (0, import_node_fs26.mkdirSync)(basePath, { recursive: true });
-  const lockPath = (0, import_node_path27.join)(basePath, LOCK_FILENAME);
-  const fd = (0, import_node_fs26.openSync)(lockPath, "a");
+  (0, import_node_fs27.mkdirSync)(basePath, { recursive: true });
+  const lockPath = (0, import_node_path28.join)(basePath, LOCK_FILENAME);
+  const fd = (0, import_node_fs27.openSync)(lockPath, "a");
   const deadline = Date.now() + Math.max(0, timeoutMs);
   for (; ; ) {
     const err2 = await tryFlockExclusive(fd);
@@ -42962,7 +43035,7 @@ async function acquireWriteLock(basePath, timeoutMs = DEFAULT_TIMEOUT_MS) {
           } catch {
           } finally {
             try {
-              (0, import_node_fs26.closeSync)(fd);
+              (0, import_node_fs27.closeSync)(fd);
             } catch {
             }
           }
@@ -42971,14 +43044,14 @@ async function acquireWriteLock(basePath, timeoutMs = DEFAULT_TIMEOUT_MS) {
     }
     if (!isContention(err2)) {
       try {
-        (0, import_node_fs26.closeSync)(fd);
+        (0, import_node_fs27.closeSync)(fd);
       } catch {
       }
       throw err2;
     }
     if (Date.now() >= deadline) {
       try {
-        (0, import_node_fs26.closeSync)(fd);
+        (0, import_node_fs27.closeSync)(fd);
       } catch {
       }
       throw new WriteLockBusyError();
@@ -43017,19 +43090,19 @@ function sameFile(left, right) {
   return left.isFile() && right.isFile() && left.dev === right.dev && left.ino === right.ino;
 }
 function openExisting(config, readonly) {
-  if (!(0, import_node_path28.isAbsolute)(config.dbPath)) throw new LocalReviewError("store_unavailable");
+  if (!(0, import_node_path29.isAbsolute)(config.dbPath)) throw new LocalReviewError("store_unavailable");
   let fd;
   let connection;
   try {
-    fd = (0, import_node_fs27.openSync)(
+    fd = (0, import_node_fs28.openSync)(
       config.dbPath,
-      import_node_fs27.constants.O_RDONLY | (import_node_fs27.constants.O_NOFOLLOW ?? 0) | (import_node_fs27.constants.O_NONBLOCK ?? 0)
+      import_node_fs28.constants.O_RDONLY | (import_node_fs28.constants.O_NOFOLLOW ?? 0) | (import_node_fs28.constants.O_NONBLOCK ?? 0)
     );
-    const witness = (0, import_node_fs27.fstatSync)(fd);
-    if (!sameFile(witness, (0, import_node_fs27.lstatSync)(config.dbPath)))
+    const witness = (0, import_node_fs28.fstatSync)(fd);
+    if (!sameFile(witness, (0, import_node_fs28.lstatSync)(config.dbPath)))
       throw new LocalReviewError("store_unavailable");
     connection = new import_better_sqlite39.default(config.dbPath, { readonly, fileMustExist: true });
-    if (!sameFile(witness, (0, import_node_fs27.lstatSync)(config.dbPath)) || !sameFile(witness, (0, import_node_fs27.fstatSync)(fd))) {
+    if (!sameFile(witness, (0, import_node_fs28.lstatSync)(config.dbPath)) || !sameFile(witness, (0, import_node_fs28.fstatSync)(fd))) {
       throw new LocalReviewError("store_unavailable");
     }
     if (!readonly) {
@@ -43041,7 +43114,7 @@ function openExisting(config, readonly) {
     connection?.close();
     throw new LocalReviewError("store_unavailable");
   } finally {
-    if (fd !== void 0) (0, import_node_fs27.closeSync)(fd);
+    if (fd !== void 0) (0, import_node_fs28.closeSync)(fd);
   }
 }
 var safeTriggers = /* @__PURE__ */ new Set([
@@ -43121,7 +43194,7 @@ function releaseOptions(config) {
     },
     get importExclusions() {
       exclusions ??= loadBrainignoreRuleset({
-        path: process.env[BRAINIGNORE_PATH_ENV]?.trim() || (0, import_node_path28.join)(config.basePath, "brainignore"),
+        path: process.env[BRAINIGNORE_PATH_ENV]?.trim() || (0, import_node_path29.join)(config.basePath, "brainignore"),
         onWarn: () => void 0
       });
       return exclusions;

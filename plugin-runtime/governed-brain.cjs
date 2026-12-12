@@ -42,6 +42,20 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// src/mode.ts
+function isConfigured(rawValue) {
+  const v = rawValue?.trim();
+  return v !== void 0 && v !== "" && !v.startsWith("${");
+}
+function resolveMode(rawTeamkbApiUrl) {
+  return isConfigured(rawTeamkbApiUrl) ? { mode: "team", apiUrl: rawTeamkbApiUrl.trim() } : { mode: "local" };
+}
+var init_mode = __esm({
+  "src/mode.ts"() {
+    "use strict";
+  }
+});
+
 // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v3/helpers/util.cjs
 var require_util = __commonJS({
   "node_modules/.pnpm/zod@4.6.7/node_modules/zod/v3/helpers/util.cjs"(exports2) {
@@ -60320,30 +60334,107 @@ var init_dist6 = __esm({
   }
 });
 
+// src/local-config.ts
+function isRecordableTenant(value) {
+  return value.length >= 1 && value.length <= 128 && value !== "." && value !== ".." && !FORBIDDEN_IN_TENANT.test(value);
+}
+function localConfigPath(basePath) {
+  return (0, import_node_path25.join)(basePath, "local.json");
+}
+function readLocalTenant(basePath) {
+  const path2 = localConfigPath(basePath);
+  let text3;
+  try {
+    text3 = (0, import_node_fs23.readFileSync)(path2, "utf8");
+  } catch (e) {
+    const err2 = e;
+    if (err2.code === "ENOENT" || err2.code === "ENOTDIR") return void 0;
+    throw new LocalConfigError(`cannot read ${path2}: ${err2.code ?? err2.message}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text3);
+  } catch {
+    throw new LocalConfigError(
+      `${path2} is not valid JSON. It should look like { "tenantId": "my-team" }.`
+    );
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new LocalConfigError(`${path2} must be a JSON object like { "tenantId": "my-team" }.`);
+  }
+  const obj = parsed;
+  if (!("tenantId" in obj)) {
+    const found = Object.keys(obj);
+    if (found.length > 0) {
+      throw new LocalConfigError(
+        `${path2} has no "tenantId" key (camelCase). Found keys: ${found.join(", ")}. Fix the spelling, or remove the file to use the default tenant.`
+      );
+    }
+    return void 0;
+  }
+  const value = obj["tenantId"];
+  if (typeof value !== "string" || !isRecordableTenant(value.trim())) {
+    throw new LocalConfigError(
+      `${path2}: "tenantId" must be a single name of 1-128 characters with no slash, backslash or control character.`
+    );
+  }
+  return value.trim();
+}
+function resolveLocalTenant(rawEnvTenant, basePath) {
+  if (isConfigured(rawEnvTenant)) {
+    return { tenantId: rawEnvTenant.trim(), source: "env" };
+  }
+  const fromFile = readLocalTenant(basePath);
+  if (fromFile !== void 0) return { tenantId: fromFile, source: "local.json" };
+  return { tenantId: DEFAULT_LOCAL_TENANT, source: "default" };
+}
+var import_node_fs23, import_node_path25, LocalConfigError, FORBIDDEN_IN_TENANT, DEFAULT_LOCAL_TENANT;
+var init_local_config = __esm({
+  "src/local-config.ts"() {
+    "use strict";
+    import_node_fs23 = require("node:fs");
+    import_node_path25 = require("node:path");
+    init_mode();
+    LocalConfigError = class extends Error {
+      constructor(message) {
+        super(message);
+        this.name = "LocalConfigError";
+      }
+    };
+    FORBIDDEN_IN_TENANT = /[/\\\u0000-\u001f\u007f]/;
+    DEFAULT_LOCAL_TENANT = "local";
+  }
+});
+
 // src/config.ts
 function resolveQmdIndexPath(basePath, tenantId2) {
-  return (0, import_node_path25.join)(basePath, "qmd-index", tenantId2);
+  return (0, import_node_path26.join)(basePath, "qmd-index", tenantId2);
 }
 function resolveConfig() {
-  const tenantId2 = (process.env["TEAMKB_TENANT_ID"] ?? "local").trim() || "local";
   const basePath = getTeamKbBasePath();
+  const { tenantId: tenantId2, source: tenantSource } = resolveLocalTenant(
+    process.env["TEAMKB_TENANT_ID"],
+    basePath
+  );
   const envExport = process.env["TEAMKB_EXPORT_DIR"]?.trim();
   return {
     tenantId: tenantId2,
+    tenantSource,
     basePath,
-    spoolPath: (0, import_node_path25.join)(basePath, "spool"),
-    dbPath: (0, import_node_path25.join)(basePath, "teamkb.db"),
-    feedbackPath: (0, import_node_path25.join)(basePath, "feedback"),
-    exportDir: envExport && envExport.length > 0 ? envExport : (0, import_node_path25.join)(basePath, "kb-export"),
+    spoolPath: (0, import_node_path26.join)(basePath, "spool"),
+    dbPath: (0, import_node_path26.join)(basePath, "teamkb.db"),
+    feedbackPath: (0, import_node_path26.join)(basePath, "feedback"),
+    exportDir: envExport && envExport.length > 0 ? envExport : (0, import_node_path26.join)(basePath, "kb-export"),
     qmdIndexPath: resolveQmdIndexPath(basePath, tenantId2)
   };
 }
-var import_node_path25;
+var import_node_path26;
 var init_config3 = __esm({
   "src/config.ts"() {
     "use strict";
-    import_node_path25 = require("node:path");
+    import_node_path26 = require("node:path");
     init_dist2();
+    init_local_config();
   }
 });
 
@@ -63308,23 +63399,23 @@ async function ingestFromSpoolDetailed(candidateRepo, spoolDir, opts) {
 async function archiveIngestedFile(spoolFilePath, archiveDir) {
   try {
     await (0, import_promises4.mkdir)(archiveDir, { recursive: true });
-    const dest = (0, import_node_path26.join)(archiveDir, (0, import_node_path26.basename)(spoolFilePath));
+    const dest = (0, import_node_path27.join)(archiveDir, (0, import_node_path27.basename)(spoolFilePath));
     await (0, import_promises4.rename)(spoolFilePath, dest);
     try {
       await (0, import_promises4.rename)(`${spoolFilePath}.manifest.json`, `${dest}.manifest.json`);
     } catch {
     }
   } catch (e) {
-    process.stderr.write(`[spool-intake] archive skipped for ${(0, import_node_path26.basename)(spoolFilePath)}: ${e instanceof Error ? e.message : String(e)}
+    process.stderr.write(`[spool-intake] archive skipped for ${(0, import_node_path27.basename)(spoolFilePath)}: ${e instanceof Error ? e.message : String(e)}
 `);
   }
 }
 async function quarantineTamperedFile(spoolFilePath, spoolDir, quarantineDirOverride, expected, actual) {
   try {
-    const baseDir = quarantineDirOverride ?? (0, import_node_path26.join)(spoolDir ?? ".", "quarantine");
+    const baseDir = quarantineDirOverride ?? (0, import_node_path27.join)(spoolDir ?? ".", "quarantine");
     await (0, import_promises4.mkdir)(baseDir, { recursive: true });
-    const name = (0, import_node_path26.basename)(spoolFilePath);
-    const dest = (0, import_node_path26.join)(baseDir, name);
+    const name = (0, import_node_path27.basename)(spoolFilePath);
+    const dest = (0, import_node_path27.join)(baseDir, name);
     const evidence = {
       spoolFile: name,
       detectedAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -63343,13 +63434,13 @@ async function quarantineTamperedFile(spoolFilePath, spoolDir, quarantineDirOver
     return null;
   }
 }
-var import_promises4, import_node_path26, DEFAULT_BROAD_IMPORT_CANDIDATE_LIMIT;
+var import_promises4, import_node_path27, DEFAULT_BROAD_IMPORT_CANDIDATE_LIMIT;
 var init_spool_intake = __esm({
   "../bobs-big-brain-registrar/apps/curator/dist/intake/spool-intake.js"() {
     "use strict";
     init_dist();
     import_promises4 = require("node:fs/promises");
-    import_node_path26 = require("node:path");
+    import_node_path27 = require("node:path");
     init_dist6();
     init_dist2();
     DEFAULT_BROAD_IMPORT_CANDIDATE_LIMIT = 100;
@@ -64383,7 +64474,7 @@ var init_sensitivity = __esm({
 // ../bobs-big-brain-registrar/apps/git-exporter/dist/diff/stale-files.js
 function readFileTenant(filePath) {
   try {
-    const text3 = (0, import_node_fs23.readFileSync)(filePath, "utf8");
+    const text3 = (0, import_node_fs24.readFileSync)(filePath, "utf8");
     if (!text3.startsWith("---"))
       return null;
     const end = text3.indexOf("\n---", 3);
@@ -64413,12 +64504,12 @@ function findStaleFiles(outputDir, memories, quarantinedIds, tenantId2, maxOrpha
   const relocated = [];
   const orphans = [];
   for (const dir of EXPORT_DIRS) {
-    const absDir = (0, import_node_path27.join)(outputDir, dir);
-    if (!(0, import_node_fs23.existsSync)(absDir))
+    const absDir = (0, import_node_path28.join)(outputDir, dir);
+    if (!(0, import_node_fs24.existsSync)(absDir))
       continue;
     let names;
     try {
-      names = (0, import_node_fs23.readdirSync)(absDir);
+      names = (0, import_node_fs24.readdirSync)(absDir);
     } catch {
       continue;
     }
@@ -64430,7 +64521,7 @@ function findStaleFiles(outputDir, memories, quarantinedIds, tenantId2, maxOrpha
       if (quarantinedIds.has(id2))
         continue;
       const rel = `${dir}/${name}`;
-      const abs = (0, import_node_path27.join)(absDir, name);
+      const abs = (0, import_node_path28.join)(absDir, name);
       if (known.has(id2)) {
         if (!desired.has(id2))
           continue;
@@ -64456,12 +64547,12 @@ function findStaleFiles(outputDir, memories, quarantinedIds, tenantId2, maxOrpha
   }
   return { toRemove: [...relocated, ...orphans] };
 }
-var import_node_fs23, import_node_path27, EXPORT_DIRS, MEMORY_FILE;
+var import_node_fs24, import_node_path28, EXPORT_DIRS, MEMORY_FILE;
 var init_stale_files = __esm({
   "../bobs-big-brain-registrar/apps/git-exporter/dist/diff/stale-files.js"() {
     "use strict";
-    import_node_fs23 = require("node:fs");
-    import_node_path27 = require("node:path");
+    import_node_fs24 = require("node:fs");
+    import_node_path28 = require("node:path");
     init_directory_mapper();
     init_sensitivity();
     EXPORT_DIRS = ["decisions", "curated", "guides", "archive", "bulk"];
@@ -64499,11 +64590,11 @@ function detectChanges(memoryRepo, exportStateRepo, config2) {
     try {
       if (getDirectory(memory) === "archive") {
         const activeDir = getActiveDirectory(memory);
-        const fromPath = (0, import_node_path28.join)(config2.outputDir, activeDir, `${memory.id}.md`);
-        const toPath = (0, import_node_path28.join)(config2.outputDir, getRelativePath2(memory));
+        const fromPath = (0, import_node_path29.join)(config2.outputDir, activeDir, `${memory.id}.md`);
+        const toPath = (0, import_node_path29.join)(config2.outputDir, getRelativePath2(memory));
         toArchive.push({ memory, fromPath, toPath });
       } else {
-        const filePath = (0, import_node_path28.join)(config2.outputDir, getRelativePath2(memory));
+        const filePath = (0, import_node_path29.join)(config2.outputDir, getRelativePath2(memory));
         toWrite.push({ memory, filePath });
       }
     } catch (err2) {
@@ -64526,12 +64617,12 @@ function detectChanges(memoryRepo, exportStateRepo, config2) {
     ...stale.removalBlocked !== void 0 ? { removalBlocked: stale.removalBlocked } : {}
   };
 }
-var import_node_path28, DEFAULT_MAX_ORPHAN_REMOVALS;
+var import_node_path29, DEFAULT_MAX_ORPHAN_REMOVALS;
 var init_change_detector = __esm({
   "../bobs-big-brain-registrar/apps/git-exporter/dist/diff/change-detector.js"() {
     "use strict";
     init_directory_mapper();
-    import_node_path28 = require("node:path");
+    import_node_path29 = require("node:path");
     init_stale_files();
     DEFAULT_MAX_ORPHAN_REMOVALS = 50;
   }
@@ -64547,8 +64638,8 @@ function assertPathSafe(filePath, allowedRoot) {
     throw new Error("Unsafe file path: Path contains directory traversal (..)");
   }
   if (allowedRoot !== void 0) {
-    const resolved = (0, import_node_path29.resolve)(filePath);
-    const resolvedRoot = (0, import_node_path29.resolve)(allowedRoot);
+    const resolved = (0, import_node_path30.resolve)(filePath);
+    const resolvedRoot = (0, import_node_path30.resolve)(allowedRoot);
     if (!resolved.startsWith(resolvedRoot + "/") && resolved !== resolvedRoot) {
       throw new Error(`Path traversal rejected: ${filePath} is outside ${allowedRoot}`);
     }
@@ -64556,36 +64647,36 @@ function assertPathSafe(filePath, allowedRoot) {
 }
 function writeFile3(filePath, content, exportRoot) {
   assertPathSafe(filePath, exportRoot);
-  (0, import_node_fs24.mkdirSync)((0, import_node_path29.dirname)(filePath), { recursive: true });
-  (0, import_node_fs24.writeFileSync)(filePath, content, "utf8");
+  (0, import_node_fs25.mkdirSync)((0, import_node_path30.dirname)(filePath), { recursive: true });
+  (0, import_node_fs25.writeFileSync)(filePath, content, "utf8");
 }
 function archiveFile(fromPath, toPath, content, exportRoot) {
   assertPathSafe(toPath, exportRoot);
   if (exportRoot !== void 0) {
     assertPathSafe(fromPath, exportRoot);
   }
-  (0, import_node_fs24.mkdirSync)((0, import_node_path29.dirname)(toPath), { recursive: true });
-  if ((0, import_node_fs24.existsSync)(fromPath)) {
-    (0, import_node_fs24.unlinkSync)(fromPath);
+  (0, import_node_fs25.mkdirSync)((0, import_node_path30.dirname)(toPath), { recursive: true });
+  if ((0, import_node_fs25.existsSync)(fromPath)) {
+    (0, import_node_fs25.unlinkSync)(fromPath);
   }
-  (0, import_node_fs24.writeFileSync)(toPath, content, "utf8");
+  (0, import_node_fs25.writeFileSync)(toPath, content, "utf8");
 }
 function removeFile(filePath, exportRoot) {
   if (exportRoot !== void 0) {
     assertPathSafe(filePath, exportRoot);
   }
-  if ((0, import_node_fs24.existsSync)(filePath)) {
-    (0, import_node_fs24.unlinkSync)(filePath);
+  if ((0, import_node_fs25.existsSync)(filePath)) {
+    (0, import_node_fs25.unlinkSync)(filePath);
     return true;
   }
   return false;
 }
-var import_node_fs24, import_node_path29;
+var import_node_fs25, import_node_path30;
 var init_file_writer = __esm({
   "../bobs-big-brain-registrar/apps/git-exporter/dist/writer/file-writer.js"() {
     "use strict";
-    import_node_fs24 = require("node:fs");
-    import_node_path29 = require("node:path");
+    import_node_fs25 = require("node:fs");
+    import_node_path30 = require("node:path");
   }
 });
 
@@ -64606,8 +64697,8 @@ function runExport(memoryRepo, exportStateRepo, config2, nowFn = () => (/* @__PU
     }
     try {
       const content = formatMemoryAsMarkdown(item.memory);
-      if ((0, import_node_fs25.existsSync)(item.filePath)) {
-        const existing = (0, import_node_fs25.readFileSync)(item.filePath, "utf8");
+      if ((0, import_node_fs26.existsSync)(item.filePath)) {
+        const existing = (0, import_node_fs26.readFileSync)(item.filePath, "utf8");
         if (existing === content) {
           unchanged++;
           continue;
@@ -64630,7 +64721,7 @@ function runExport(memoryRepo, exportStateRepo, config2, nowFn = () => (/* @__PU
     }
     try {
       const content = formatMemoryAsMarkdown(item.memory);
-      if (!(0, import_node_fs25.existsSync)(item.fromPath) && (0, import_node_fs25.existsSync)(item.toPath) && (0, import_node_fs25.readFileSync)(item.toPath, "utf8") === content) {
+      if (!(0, import_node_fs26.existsSync)(item.fromPath) && (0, import_node_fs26.existsSync)(item.toPath) && (0, import_node_fs26.readFileSync)(item.toPath, "utf8") === content) {
         unchanged++;
         continue;
       }
@@ -64661,7 +64752,7 @@ function runExport(memoryRepo, exportStateRepo, config2, nowFn = () => (/* @__PU
     ...changeset.removalBlocked !== void 0 ? { removalBlocked: changeset.removalBlocked } : {}
   };
 }
-var import_node_fs25;
+var import_node_fs26;
 var init_exporter = __esm({
   "../bobs-big-brain-registrar/apps/git-exporter/dist/exporter.js"() {
     "use strict";
@@ -64669,7 +64760,7 @@ var init_exporter = __esm({
     init_change_detector();
     init_markdown_formatter();
     init_file_writer();
-    import_node_fs25 = require("node:fs");
+    import_node_fs26 = require("node:fs");
   }
 });
 
@@ -64812,7 +64903,7 @@ function classifyPushFailure(err2, stderr) {
 }
 function readWitnessPush(basePath) {
   try {
-    const parsed = JSON.parse((0, import_node_fs26.readFileSync)((0, import_node_path30.join)(basePath, WITNESS_PUSH_FILE), "utf8"));
+    const parsed = JSON.parse((0, import_node_fs27.readFileSync)((0, import_node_path31.join)(basePath, WITNESS_PUSH_FILE), "utf8"));
     return typeof parsed?.ok === "boolean" && typeof parsed?.lastAttemptAt === "string" ? parsed : void 0;
   } catch {
     return void 0;
@@ -64838,11 +64929,11 @@ function recordWitnessPush(basePath, outcome, now = /* @__PURE__ */ new Date()) 
       firstFailedAt: previous && !previous.ok && previous.firstFailedAt ? previous.firstFailedAt : at,
       reason: outcome.reason
     };
-    const target = (0, import_node_path30.join)(basePath, WITNESS_PUSH_FILE);
+    const target = (0, import_node_path31.join)(basePath, WITNESS_PUSH_FILE);
     const temporary = `${target}.${process.pid}.tmp`;
-    (0, import_node_fs26.writeFileSync)(temporary, `${JSON.stringify(status2)}
+    (0, import_node_fs27.writeFileSync)(temporary, `${JSON.stringify(status2)}
 `, { mode: 384 });
-    (0, import_node_fs26.renameSync)(temporary, target);
+    (0, import_node_fs27.renameSync)(temporary, target);
   } catch {
   }
 }
@@ -64856,12 +64947,12 @@ function commitAnchor(auditDir) {
   };
   const git = (args) => (0, import_node_child_process3.execFileSync)("git", args, { cwd: auditDir, stdio: "ignore", env });
   try {
-    if (!(0, import_node_fs26.existsSync)((0, import_node_path30.join)(auditDir, ".git"))) git(["init", "-q"]);
+    if (!(0, import_node_fs27.existsSync)((0, import_node_path31.join)(auditDir, ".git"))) git(["init", "-q"]);
     git(["add", "anchors.jsonl"]);
     git(["commit", "-q", "-m", `anchor ${(/* @__PURE__ */ new Date()).toISOString()}`]);
     try {
       (0, import_node_child_process3.execFileSync)("git", ["remote", "get-url", "origin"], { cwd: auditDir, stdio: "ignore" });
-      const basePath = (0, import_node_path30.dirname)(auditDir);
+      const basePath = (0, import_node_path31.dirname)(auditDir);
       (0, import_node_child_process3.execFile)("git", ["push", "-q", "origin", "HEAD"], { cwd: auditDir, timeout: 15e3, env }, (error, _stdout, stderr) => {
         recordWitnessPush(
           basePath,
@@ -64877,9 +64968,9 @@ function commitAnchor(auditDir) {
 }
 function anchorChainHead(auditRepo, basePath, tenantId2) {
   try {
-    const auditDir = (0, import_node_path30.join)(basePath, "audit");
-    (0, import_node_fs26.mkdirSync)(auditDir, { recursive: true });
-    const rec = appendAnchor(auditRepo, (0, import_node_path30.join)(auditDir, "anchors.jsonl"), { tenantId: tenantId2 });
+    const auditDir = (0, import_node_path31.join)(basePath, "audit");
+    (0, import_node_fs27.mkdirSync)(auditDir, { recursive: true });
+    const rec = appendAnchor(auditRepo, (0, import_node_path31.join)(auditDir, "anchors.jsonl"), { tenantId: tenantId2 });
     return {
       chainHead: rec.chainHead,
       chainedRows: rec.chainedRows,
@@ -64889,14 +64980,14 @@ function anchorChainHead(auditRepo, basePath, tenantId2) {
     return void 0;
   }
 }
-var import_node_child_process3, import_node_fs26, import_node_path30, WITNESS_PUSH_FILE;
+var import_node_child_process3, import_node_fs27, import_node_path31, WITNESS_PUSH_FILE;
 var init_anchor = __esm({
   "src/anchor.ts"() {
     "use strict";
     init_dist3();
     import_node_child_process3 = require("node:child_process");
-    import_node_fs26 = require("node:fs");
-    import_node_path30 = require("node:path");
+    import_node_fs27 = require("node:fs");
+    import_node_path31 = require("node:path");
     WITNESS_PUSH_FILE = "audit-witness-push.json";
   }
 });
@@ -64915,9 +65006,9 @@ function isContention(err2) {
   return err2.code === "EAGAIN" || err2.code === "EWOULDBLOCK";
 }
 async function acquireWriteLock(basePath, timeoutMs = DEFAULT_TIMEOUT_MS) {
-  (0, import_node_fs27.mkdirSync)(basePath, { recursive: true });
-  const lockPath = (0, import_node_path31.join)(basePath, LOCK_FILENAME);
-  const fd = (0, import_node_fs27.openSync)(lockPath, "a");
+  (0, import_node_fs28.mkdirSync)(basePath, { recursive: true });
+  const lockPath = (0, import_node_path32.join)(basePath, LOCK_FILENAME);
+  const fd = (0, import_node_fs28.openSync)(lockPath, "a");
   const deadline = Date.now() + Math.max(0, timeoutMs);
   for (; ; ) {
     const err2 = await tryFlockExclusive(fd);
@@ -64929,7 +65020,7 @@ async function acquireWriteLock(basePath, timeoutMs = DEFAULT_TIMEOUT_MS) {
           } catch {
           } finally {
             try {
-              (0, import_node_fs27.closeSync)(fd);
+              (0, import_node_fs28.closeSync)(fd);
             } catch {
             }
           }
@@ -64938,14 +65029,14 @@ async function acquireWriteLock(basePath, timeoutMs = DEFAULT_TIMEOUT_MS) {
     }
     if (!isContention(err2)) {
       try {
-        (0, import_node_fs27.closeSync)(fd);
+        (0, import_node_fs28.closeSync)(fd);
       } catch {
       }
       throw err2;
     }
     if (Date.now() >= deadline) {
       try {
-        (0, import_node_fs27.closeSync)(fd);
+        (0, import_node_fs28.closeSync)(fd);
       } catch {
       }
       throw new WriteLockBusyError();
@@ -64953,12 +65044,12 @@ async function acquireWriteLock(basePath, timeoutMs = DEFAULT_TIMEOUT_MS) {
     await sleep2(RETRY_INTERVAL_MS);
   }
 }
-var import_node_fs27, import_node_path31, import_fs_ext, LOCK_FILENAME, DEFAULT_TIMEOUT_MS, RETRY_INTERVAL_MS, WriteLockBusyError, sleep2;
+var import_node_fs28, import_node_path32, import_fs_ext, LOCK_FILENAME, DEFAULT_TIMEOUT_MS, RETRY_INTERVAL_MS, WriteLockBusyError, sleep2;
 var init_write_lock = __esm({
   "src/write-lock.ts"() {
     "use strict";
-    import_node_fs27 = require("node:fs");
-    import_node_path31 = require("node:path");
+    import_node_fs28 = require("node:fs");
+    import_node_path32 = require("node:path");
     import_fs_ext = require("fs-ext");
     LOCK_FILENAME = ".write.lock";
     DEFAULT_TIMEOUT_MS = 8e3;
@@ -64999,7 +65090,7 @@ async function runGovernLocked(config2) {
       );
     }
     const ingestResult = await ingestFromSpoolDetailed(candidateRepo, config2.spoolPath, {
-      archiveIngestedDir: (0, import_node_path32.join)(config2.spoolPath, "ingested")
+      archiveIngestedDir: (0, import_node_path33.join)(config2.spoolPath, "ingested")
     });
     const intake = ingestResult.ok ? summarizeSpoolIntake(ingestResult.value) : null;
     const ingested = intake?.ingestedCandidates ?? 0;
@@ -65178,12 +65269,12 @@ function sweepInbox(config2, deps) {
 function isMemberAuthored(candidate) {
   return candidate.metadata?.proposedByRole === "member";
 }
-var import_node_crypto15, import_node_path32, import_node_util8, SWEEP_RECEIPT_MEMORY_ID;
+var import_node_crypto15, import_node_path33, import_node_util8, SWEEP_RECEIPT_MEMORY_ID;
 var init_govern = __esm({
   "src/govern.ts"() {
     "use strict";
     import_node_crypto15 = require("node:crypto");
-    import_node_path32 = require("node:path");
+    import_node_path33 = require("node:path");
     import_node_util8 = require("node:util");
     init_dist8();
     init_dist2();
@@ -65285,6 +65376,7 @@ function localConfigReceipt() {
   return {
     mode: "local",
     tenantId: config.tenantId,
+    tenantSource: config.tenantSource,
     basePath: config.basePath,
     exportDir: config.exportDir,
     qmdIndexPath: config.qmdIndexPath
@@ -65297,11 +65389,11 @@ function isMissingNativeDep(e) {
   );
 }
 function manifestPath(basePath) {
-  return (0, import_node_path33.join)(basePath, "audit", "exceptions.manifest.json");
+  return (0, import_node_path34.join)(basePath, "audit", "exceptions.manifest.json");
 }
 function loadExceptionManifest(basePath) {
   const p = manifestPath(basePath);
-  if (!(0, import_node_fs28.existsSync)(p)) return null;
+  if (!(0, import_node_fs29.existsSync)(p)) return null;
   try {
     return readManifest(p);
   } catch (e) {
@@ -65351,16 +65443,16 @@ async function startLocalServer() {
 `
   );
 }
-var import_node_crypto16, import_node_fs28, import_zod36, import_node_path33, VERSION2, config, CATEGORIES2, NATIVE_DEP_HINT, server2;
+var import_node_crypto16, import_node_fs29, import_zod36, import_node_path34, VERSION2, config, CATEGORIES2, NATIVE_DEP_HINT, server2;
 var init_local_server = __esm({
   "src/local-server.ts"() {
     "use strict";
     import_node_crypto16 = require("node:crypto");
-    import_node_fs28 = require("node:fs");
+    import_node_fs29 = require("node:fs");
     init_mcp();
     init_stdio2();
     import_zod36 = __toESM(require_zod(), 1);
-    import_node_path33 = require("node:path");
+    import_node_path34 = require("node:path");
     init_dist3();
     init_qmd_command();
     init_dist2();
@@ -65501,7 +65593,7 @@ var init_local_server = __esm({
         }
         try {
           const auditRepo = new AuditRepository(db);
-          const result = verifyAnchors(auditRepo, (0, import_node_path33.join)(config.basePath, "audit", "anchors.jsonl"));
+          const result = verifyAnchors(auditRepo, (0, import_node_path34.join)(config.basePath, "audit", "anchors.jsonl"));
           const manifest = loadExceptionManifest(config.basePath);
           const rowsById = buildRowsById(auditRepo);
           const classified = classifyChainBreaks(result.chain.breaks, manifest, rowsById);
@@ -65746,19 +65838,14 @@ var init_local_server = __esm({
   }
 });
 
-// src/mode.ts
-function isConfigured(rawValue) {
-  const v = rawValue?.trim();
-  return v !== void 0 && v !== "" && !v.startsWith("${");
-}
-function resolveMode(rawTeamkbApiUrl) {
-  return isConfigured(rawTeamkbApiUrl) ? { mode: "team", apiUrl: rawTeamkbApiUrl.trim() } : { mode: "local" };
-}
+// src/index.ts
+init_mode();
 
 // src/team-config.ts
 var import_node_fs = require("node:fs");
 var import_node_os = require("node:os");
 var import_node_path = require("node:path");
+init_mode();
 var KEY_TO_ENV = {
   apiUrl: "TEAMKB_API_URL",
   apiToken: "TEAMKB_API_TOKEN",
@@ -65905,7 +65992,21 @@ async function main() {
     const { startRemoteServer: startRemoteServer2 } = await Promise.resolve().then(() => (init_remote_server(), remote_server_exports));
     await startRemoteServer2();
   } else {
-    const { startLocalServer: startLocalServer2 } = await Promise.resolve().then(() => (init_local_server(), local_server_exports));
+    let startLocalServer2;
+    try {
+      ({ startLocalServer: startLocalServer2 } = await Promise.resolve().then(() => (init_local_server(), local_server_exports)));
+    } catch (e) {
+      if (e instanceof Error && e.name === "LocalConfigError") {
+        process.stderr.write(
+          `[governed-brain] REFUSING TO START \u2014 the local tenant setting is unusable:
+  ${e.message}
+  Fix the file, remove it to use the default tenant, or set TEAMKB_TENANT_ID.
+`
+        );
+        process.exit(1);
+      }
+      throw e;
+    }
     await startLocalServer2();
   }
 }
