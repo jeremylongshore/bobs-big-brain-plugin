@@ -73,8 +73,24 @@ async function main(): Promise<void> {
     const { startRemoteServer } = await import('./remote-server.js');
     await startRemoteServer();
   } else {
-    // Local mode — in-process governed brain (default).
-    const { startLocalServer } = await import('./local-server.js');
+    // Local mode — in-process governed brain (default). The local server resolves
+    // its tenant while loading; a present-but-unusable local.json refuses here with
+    // one clear line instead of an unhandled stack trace (and instead of silently
+    // opening the default tenant).
+    let startLocalServer: () => Promise<void>;
+    try {
+      ({ startLocalServer } = await import('./local-server.js'));
+    } catch (e) {
+      if (e instanceof Error && e.name === 'LocalConfigError') {
+        process.stderr.write(
+          `[governed-brain] REFUSING TO START — the local tenant setting is unusable:\n` +
+            `  ${e.message}\n` +
+            `  Fix the file, remove it to use the default tenant, or set TEAMKB_TENANT_ID.\n`,
+        );
+        process.exit(1);
+      }
+      throw e;
+    }
     await startLocalServer();
   }
 }

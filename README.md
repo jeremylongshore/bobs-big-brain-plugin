@@ -286,8 +286,33 @@ npx governed-second-brain init "$HOME/my-notes" \
   --tenant "my-fork"
 ```
 
+#### The tenant travels with the brain: `local.json`
+
+Some hosts pass the plugin no environment at all. Packages installed from the
+Agent Plugins manifest (Codex, Copilot, Cursor, Hermes as a package) expand only
+the plugin's own paths, so `TEAMKB_TENANT_ID` never arrives and the brain would
+open as tenant `local`: searches come back empty and captures land in a tenant
+nobody reads. To stop that, the tenant can be recorded beside the brain:
+
+```json
+{ "tenantId": "my-fork" }
+```
+
+saved as `local.json` in the brain root (`~/.teamkb/local.json` by default).
+
+- Order: a set `TEAMKB_TENANT_ID` wins, then `local.json`, then `local`. An empty
+  value or an unexpanded `${TEAMKB_TENANT_ID}` placeholder counts as unset.
+- `init --tenant <id>` writes the file for any tenant other than `local`, and a
+  later `init` without `--tenant` builds into the recorded tenant.
+- A `local.json` that is present but unusable (not JSON, a misspelt key, a value
+  containing a slash, backslash or control character) makes local mode refuse to start, and makes
+  `init` and the review command refuse, instead of quietly opening `local`.
+- The file holds no secret and is read only in local mode. It is separate from
+  `team.json`, whose tenant never applies to local mode.
+
 For an existing brain, set the two path components so the derived qmd path
 matches the index you want to use. `brain_status` reports `mode`, `tenantId`,
+`tenantSource` (`env`, `local.json` or `default`),
 `basePath`, `exportDir`, and `qmdIndexPath`; then `/brain "a few distinctive
 keywords"` should return a `qmd://` citation. A non-empty `TEAMKB_API_URL`
 switches to team mode, so do not set it for BYO/local grounding.

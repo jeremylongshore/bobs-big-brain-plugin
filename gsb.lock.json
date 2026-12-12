@@ -24,9 +24,9 @@
       "commit": "63c9444f4090320eda7413d424d56967b596893b",
       "registry": "bundled",
       "role": "INTKB \u2014 deterministic dedupe -> policy -> promote + the SHA-256 hash-chained audit + external anchor; dense retrieval default-on (#328/#334). Public monorepo; compiled into plugin-runtime/governed-brain.cjs, never published to a registry.",
-      "bundleSha256": "d8575ad29076bd2d1de98f32fcdb27b22c91fb816d833be1d8f1ef7ad590a690",
+      "bundleSha256": "c25ef1bdc77563e31bbd779779cadb72e25985416eebcd7e729ff33b94211d45",
       "qmdCommandHelperSha256": "dd655ec1d7fab3d517aec7c5c597e6eecd6ca502ed537d00befab86e77b77235",
-      "localReviewHelperSha256": "e16654f38853273cb4612a69db0edfc0bb07c7cee053c52e594837c8be4baff5",
+      "localReviewHelperSha256": "ab1d48664ac2c11ae495a0db9f139ddff68912fb012f73466bbd7b9984736f4d",
       "localRecoveryHelperSha256": "48c60db09ebc44c828a74e43e5300307c92b235be333cae5888939e3f7f74aca"
     },
     "retrieve": {

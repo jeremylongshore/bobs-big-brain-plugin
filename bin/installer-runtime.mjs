@@ -1,5 +1,108 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
+
+const FORBIDDEN_IN_TENANT = /[/\\\u0000-\u001f\u007f]/;
+/** Same rule as src/local-config.ts: one path segment, nothing narrower.
+ * @param {string} value */
+export function isRecordableTenant(value) {
+  return (
+    value.length >= 1 &&
+    value.length <= 128 &&
+    value !== '.' &&
+    value !== '..' &&
+    !FORBIDDEN_IN_TENANT.test(value)
+  );
+}
+
+/**
+ * The tenant recorded in `<base>/local.json`, or undefined when there is none.
+ * Mirrors src/local-config.ts (the runtime reader); a present-but-unusable file
+ * throws, so the installer never builds one tenant while the runtime opens another.
+ * @param {string} base
+ * @returns {string | undefined}
+ */
+export function readLocalTenantFile(base) {
+  const path = join(base, 'local.json');
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return undefined;
+    throw new Error(`cannot read ${path}: ${error?.code ?? 'unknown error'}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(`${path} is not valid JSON. It should look like { "tenantId": "my-team" }.`);
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error(`${path} must be a JSON object like { "tenantId": "my-team" }.`);
+  }
+  if (!('tenantId' in parsed)) {
+    const found = Object.keys(parsed);
+    if (found.length > 0) {
+      throw new Error(`${path} has no "tenantId" key (camelCase). Found keys: ${found.join(', ')}.`);
+    }
+    return undefined;
+  }
+  const value = parsed.tenantId;
+  if (typeof value !== 'string' || !isRecordableTenant(value.trim())) {
+    throw new Error(
+      `${path}: "tenantId" must be a single name of 1-128 characters with no slash, backslash or control character.`,
+    );
+  }
+  return value.trim();
+}
+
+/**
+ * The tenant an install uses: --tenant, then the brain's own local.json, then "local".
+ * @param {{base: string, tenant?: string}} args
+ * @returns {{tenant: string, source: 'flag' | 'local.json' | 'default'}}
+ */
+export function resolveInstallerTenant(args) {
+  if (args.tenant !== undefined) {
+    // The flag keeps its long-standing freedom (any non-empty value); only an
+    // empty tenant is refused. Whether it can be recorded is a separate question.
+    const tenant = String(args.tenant).trim();
+    if (tenant === '') throw new Error('--tenant needs a value.');
+    return { tenant, source: 'flag' };
+  }
+  const recorded = readLocalTenantFile(args.base);
+  if (recorded !== undefined) return { tenant: recorded, source: 'local.json' };
+  return { tenant: 'local', source: 'default' };
+}
+
+/**
+ * Record the tenant beside the brain so every host opens the same one, including
+ * hosts that pass no environment to the plugin. The default tenant needs no file;
+ * an existing file is kept in step. Other keys in the file are preserved.
+ * @param {{base: string, tenant: string}} args
+ * A tenant the runtime reader would refuse (it contains a path separator) is
+ * not written: such an install keeps relying on TEAMKB_TENANT_ID, as before.
+ * @returns {'written' | 'unchanged' | 'not-needed' | 'not-recordable'}
+ */
+export function recordLocalTenant(args) {
+  const path = join(args.base, 'local.json');
+  let current = {};
+  let exists = false;
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8'));
+    exists = true;
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) current = parsed;
+  } catch (error) {
+    if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') exists = true;
+  }
+  if (!exists && args.tenant === 'local') return 'not-needed';
+  if (!isRecordableTenant(args.tenant)) return 'not-recordable';
+  if (exists && current.tenantId === args.tenant) return 'unchanged';
+  const temporary = `${path}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify({ ...current, tenantId: args.tenant }, null, 2)}\n`, {
+    mode: 0o644,
+  });
+  renameSync(temporary, path);
+  return 'written';
+}
 
 /** @param {{base: string, tenant: string}} args
  * @param {NodeJS.ProcessEnv} [env]
