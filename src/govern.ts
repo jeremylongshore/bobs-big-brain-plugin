@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -163,6 +164,17 @@ async function runGovernLocked(config: BrainConfig): Promise<GovernSummary> {
     // 1. Ingest the spool → inbox candidates in SQLite. Best-effort archiving
     // retains the raw file, including refused content. If a source remains,
     // refusals may be observed again; existing candidate IDs prevent re-inserts.
+    // A brain that has never had a local capture (a team server, whose captures
+    // arrive through the API) has no spool directory; that is an empty intake,
+    // not a failed one. Only an absent path is created: anything else already at
+    // that path (a file, an unreadable entry) stays a real intake failure.
+    if (!existsSync(config.spoolPath)) {
+      try {
+        mkdirSync(config.spoolPath, { recursive: true });
+      } catch {
+        // left to the intake below, which reports it as unavailable
+      }
+    }
     const ingestResult = await ingestFromSpoolDetailed(candidateRepo, config.spoolPath, {
       archiveIngestedDir: join(config.spoolPath, 'ingested'),
     });

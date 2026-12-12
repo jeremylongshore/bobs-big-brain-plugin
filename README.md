@@ -449,6 +449,20 @@ local tools listed, `brain_status` answered); it has not been installed in Claud
 registry entry is valid to publish only after the bundle is attached to the matching GitHub
 release.
 
+#### Governing a team server's captures
+
+```bash
+TEAMKB_BASE_PATH=/var/lib/brain TEAMKB_TENANT_ID=your-team node plugin-runtime/bootstrap.cjs govern
+```
+
+The team API records each teammate's capture but does not govern it. This command runs one
+governance pass against the brain's own data directory, without an agent: the same dedupe, policy,
+secret checks, promotion and receipts as `brain_govern`. Admin captures are promoted; member captures
+go to the review queue, where a person on the server decides with `brain-admin candidates` (registrar
+deploy README). It prints the pass as JSON and exits 0 on success, 1 on failure, and 2 without
+`TEAMKB_TENANT_ID` or when team mode is configured: it runs on the server host, never through the API.
+Schedule it with cron or a systemd timer.
+
 #### Remote MCP over HTTP (for clients that only take a URL)
 
 ```bash

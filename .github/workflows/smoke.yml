@@ -93,6 +93,12 @@ jobs:
       - name: Smoke — B1 auto-govern inbox sweep (quarantine + idempotency)
         run: node smoke/b1-inbox-sweep.mjs
 
+      # `bootstrap.cjs govern`: the agent-free governance pass a team server runs on a
+      # timer. Refusals (no tenant, team mode), a brain with no spool directory, remote-
+      # shape admin/member captures, and an idle second run.
+      - name: Smoke — govern command (team-server governance pass)
+        run: node smoke/govern-command.mjs
+
       # 39z.14 / 39z.4: brain_govern reconciles the export tree (lifecycle-only changes,
       # crash repair, mass-delete guard), resolves qmd without it on PATH (actionable
       # error when absent), and brain_capture `subjects` reach the promoted memory
