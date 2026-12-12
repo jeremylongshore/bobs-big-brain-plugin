@@ -325,7 +325,7 @@ whole team queries and contributes to **one** governed brain. Set the API URL, p
 
 - **`TEAMKB_API_URL`** — your team brain's API base (e.g. `http://localhost:3847`)
 - **`TEAMKB_API_TOKEN`** — your personal bearer token (issued by the brain's operator)
-- **`TEAMKB_TENANT_ID`** — the operator-provided tenant (the code defaults to `intent-solutions`; an explicit value prevents accidental routing)
+- **`TEAMKB_TENANT_ID`** — optional. Unset, team mode uses the tenant the brain reports for your token (`GET /api/auth/whoami`); a brain too old to report one, or a token allowed several tenants, needs it set. There is no built-in tenant.
 
 You need network reachability to that API — typically a private network / VPN such as **Tailscale**
 (the brain is meant to stay off the public internet). The dispatcher auto-detects mode from
@@ -429,9 +429,9 @@ bundle below), then register one server:
 ```
 
 That runs local mode over `~/.teamkb`. For team mode add an `env` block with `TEAMKB_API_URL`,
-`TEAMKB_API_TOKEN` and **`TEAMKB_TENANT_ID`** (always set the tenant: without it team mode falls back to
-the server's built-in default tenant, and the team API refuses a tenant your token is not allowed with
-HTTP 403), or put them in `~/.teamkb/team.json`. Where each client keeps this block differs
+`TEAMKB_API_TOKEN` and, when the brain does not report your token's tenant, **`TEAMKB_TENANT_ID`**
+(without either, team tools answer with an error naming the setting; the team API refuses a tenant your
+token is not allowed with HTTP 403), or put them in `~/.teamkb/team.json`. Where each client keeps this block differs
 (Zed, Continue, Cline, Devin Desktop, Junie, Warp, Kilo, Amp and others); use that client's MCP
 settings. None of these clients has been tested with this server. Skills and auto-capture are
 not available on them; `/brain-save` behaviour is reached by asking the model to call `brain_capture`.

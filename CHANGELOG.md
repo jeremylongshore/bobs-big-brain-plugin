@@ -203,6 +203,11 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Changed
 
+- Team mode no longer defaults to the company tenant. With `TEAMKB_TENANT_ID` unset it uses the
+  tenant the team brain reports for the token (`GET /api/auth/whoami` field `tenant`, or the token's
+  only `tenants` entry on an older brain); when neither names one, team tools answer with an error
+  naming `TEAMKB_TENANT_ID` instead of writing anywhere. Needs a registrar API that reports `tenant`
+  for unscoped tokens. Refs #104.
 - Add `node build.mjs --bundle-only` for a clean Registrar rebuild and bundle
   provenance refresh without native npm provisioning. Native compatibility needs
   separate runtime verification; the default build still provisions natives.

@@ -42988,8 +42988,30 @@ __export(remote_server_exports, {
   rejectCandidate: () => rejectCandidate,
   search: () => search,
   startRemoteServer: () => startRemoteServer,
-  status: () => status
+  status: () => status,
+  teamTenant: () => teamTenant
 });
+async function teamTenant(timeoutMs = 3e3) {
+  if (CONFIGURED_TENANT !== void 0) return CONFIGURED_TENANT;
+  if (API_URL === void 0 || API_URL === "") return void 0;
+  reportedTenant ??= (async () => {
+    const res = await fetch(`${API_URL.replace(/\/+$/, "")}/api/auth/whoami`, {
+      method: "GET",
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    if (!res.ok) return void 0;
+    const who = await res.json();
+    if (typeof who.tenant === "string" && who.tenant.trim() !== "") return who.tenant.trim();
+    if (Array.isArray(who.tenants) && who.tenants.length === 1 && typeof who.tenants[0] === "string") {
+      return who.tenants[0];
+    }
+    return void 0;
+  })().catch(() => void 0);
+  const tenant = await reportedTenant;
+  if (tenant === void 0) reportedTenant = void 0;
+  return tenant;
+}
 function mintOriginToken(secret, candidateId, tenantId2, capturedAt) {
   const payload = [candidateId, tenantId2, capturedAt].join(String.fromCharCode(0));
   return (0, import_node_crypto.createHmac)("sha256", secret).update(payload, "utf8").digest("hex");
@@ -43135,6 +43157,8 @@ async function search(query, scope, limit) {
   if (API_URL === void 0 || API_URL === "") {
     return jsonResult({ ok: false, error: "unconfigured \u2014 set TEAMKB_API_URL to your team brain" });
   }
+  const tenantId2 = await teamTenant();
+  if (tenantId2 === void 0) return jsonResult({ ok: false, error: NO_TENANT });
   const url = `${API_URL.replace(/\/+$/, "")}/api/search`;
   let res;
   try {
@@ -43143,9 +43167,9 @@ async function search(query, scope, limit) {
       headers: authHeaders(),
       // Send the tenant — the API's /api/search scopes qmd by tenantId and returns
       // ZERO hits without it (unlike capture, which carried tenantId in the candidate).
-      // TENANT_ID defaults to the shared 'intent-solutions' tenant; a scoped teammate
-      // token still has its tenantId validated server-side by the tenancy guard.
-      body: JSON.stringify({ query, scope, tenantId: TENANT_ID, pagination: { page: 1, pageSize: limit } })
+      // A scoped teammate token still has its tenantId validated server-side by the
+      // tenancy guard.
+      body: JSON.stringify({ query, scope, tenantId: tenantId2, pagination: { page: 1, pageSize: limit } })
     });
   } catch (e) {
     return jsonResult({
@@ -43240,7 +43264,9 @@ async function capture(title, content, category, filePaths, sessionId, learningI
   }
   const subjectCheck = validateSubjects(subjects);
   if (!subjectCheck.ok) return jsonResult({ ok: false, error: subjectCheck.error });
-  const candidateId = deriveCandidateId(TENANT_ID, title, content, sessionId, learningIndex);
+  const tenantId2 = await teamTenant();
+  if (tenantId2 === void 0) return jsonResult({ ok: false, error: NO_TENANT });
+  const candidateId = deriveCandidateId(tenantId2, title, content, sessionId, learningIndex);
   const capturedAt = (/* @__PURE__ */ new Date()).toISOString();
   const candidate = {
     id: candidateId,
@@ -43251,7 +43277,7 @@ async function capture(title, content, category, filePaths, sessionId, learningI
     category: category ?? "reference",
     trustLevel: "medium",
     author: { type: "ai", id: "governed-brain" },
-    tenantId: TENANT_ID,
+    tenantId: tenantId2,
     metadata: {
       filePaths: filePaths ?? [],
       tags: [],
@@ -43270,7 +43296,7 @@ async function capture(title, content, category, filePaths, sessionId, learningI
     // Unset → no origin field at all (unattested; identical to pre-H1 bodies).
     ...ORIGIN_SECRET !== void 0 ? {
       origin: {
-        tokenHmac: mintOriginToken(ORIGIN_SECRET, candidateId, TENANT_ID, capturedAt),
+        tokenHmac: mintOriginToken(ORIGIN_SECRET, candidateId, tenantId2, capturedAt),
         channel: TEAM_ORIGIN_CHANNEL,
         mintedAt: capturedAt
       }
@@ -43290,7 +43316,7 @@ async function capture(title, content, category, filePaths, sessionId, learningI
       ok: queued,
       queued,
       candidateId: candidate.id,
-      tenantId: TENANT_ID,
+      tenantId: tenantId2,
       message: queued ? `Could not reach the brain (${e instanceof Error ? e.message : String(e)}). Queued to the durable outbox \u2014 it will be sent on the next successful capture. Nothing was lost.` : `Could not reach the brain (${e instanceof Error ? e.message : String(e)}) AND could not write the durable outbox \u2014 this capture was NOT saved. Please retry.`
     });
   }
@@ -43301,7 +43327,7 @@ async function capture(title, content, category, filePaths, sessionId, learningI
         ok: queued,
         queued,
         candidateId: candidate.id,
-        tenantId: TENANT_ID,
+        tenantId: tenantId2,
         message: queued ? `The brain returned ${res.status}. Queued to the durable outbox \u2014 it will be retried on the next successful capture. Nothing was lost.` : `The brain returned ${res.status} AND the durable outbox write failed \u2014 this capture was NOT saved. Please retry.`
       });
     }
@@ -43324,22 +43350,23 @@ async function capture(title, content, category, filePaths, sessionId, learningI
   return jsonResult({
     ok: true,
     candidateId: candidate.id,
-    tenantId: TENANT_ID,
+    tenantId: tenantId2,
     intake: known,
     alreadyExists: already,
     ...drained > 0 ? { outboxDrained: drained } : {},
     message: already ? "Idempotent: this proposal already exists in the team brain inbox (same session slot or same content). Safe to retry; not a new capture." : known === "unknown" ? "Proposed to the team brain inbox (server did not report created vs already_exists). This is a PROPOSAL \u2014 not durable memory until promoted." : "Proposed to the team brain inbox. This is a PROPOSAL \u2014 the deterministic govern pipeline decides if/when it is promoted (an admin governs, or auto-govern once enabled). It is not durable memory yet."
   });
 }
-function resolveTenant(tenantId2) {
+async function resolveTenant(tenantId2) {
   const t = tenantId2?.trim();
-  return t !== void 0 && t !== "" ? t : TENANT_ID;
+  return t !== void 0 && t !== "" ? t : teamTenant();
 }
 async function listInbox(tenantId2, limit) {
   if (API_URL === void 0 || API_URL === "") {
     return jsonResult({ ok: false, error: "unconfigured \u2014 set TEAMKB_API_URL to your team brain" });
   }
-  const tenant = resolveTenant(tenantId2);
+  const tenant = await resolveTenant(tenantId2);
+  if (tenant === void 0) return jsonResult({ ok: false, error: NO_TENANT });
   const url = `${API_URL.replace(/\/+$/, "")}/api/candidates?status=quarantined&tenantId=${encodeURIComponent(tenant)}`;
   let res;
   try {
@@ -43367,7 +43394,8 @@ async function approveCandidate(candidateId, tenantId2, reason) {
   if (API_URL === void 0 || API_URL === "") {
     return jsonResult({ ok: false, error: "unconfigured \u2014 set TEAMKB_API_URL to your team brain" });
   }
-  const tenant = resolveTenant(tenantId2);
+  const tenant = await resolveTenant(tenantId2);
+  if (tenant === void 0) return jsonResult({ ok: false, error: NO_TENANT });
   let res;
   try {
     res = await fetch(
@@ -43402,7 +43430,8 @@ async function rejectCandidate(candidateId, tenantId2, reason) {
   if (API_URL === void 0 || API_URL === "") {
     return jsonResult({ ok: false, error: "unconfigured \u2014 set TEAMKB_API_URL to your team brain" });
   }
-  const tenant = resolveTenant(tenantId2);
+  const tenant = await resolveTenant(tenantId2);
+  if (tenant === void 0) return jsonResult({ ok: false, error: NO_TENANT });
   let res;
   try {
     res = await fetch(
@@ -43428,7 +43457,8 @@ async function listHolds(tenantId2, limit) {
   if (API_URL === void 0 || API_URL === "") {
     return jsonResult({ ok: false, error: "unconfigured \u2014 set TEAMKB_API_URL to your team brain" });
   }
-  const tenant = resolveTenant(tenantId2);
+  const tenant = await resolveTenant(tenantId2);
+  if (tenant === void 0) return jsonResult({ ok: false, error: NO_TENANT });
   let res;
   try {
     res = await fetch(
@@ -43475,7 +43505,8 @@ async function recommendOnHold(candidateId, tenantId2, verdict, audience, reason
   if (API_URL === void 0 || API_URL === "") {
     return jsonResult({ ok: false, error: "unconfigured \u2014 set TEAMKB_API_URL to your team brain" });
   }
-  const tenant = resolveTenant(tenantId2);
+  const tenant = await resolveTenant(tenantId2);
+  if (tenant === void 0) return jsonResult({ ok: false, error: NO_TENANT });
   const body = { verdict, reasoning, actorType: "ai" };
   if (audience !== void 0) body["audience"] = audience;
   let res;
@@ -43539,7 +43570,7 @@ async function startRemoteServer() {
 `
   );
 }
-var import_node_crypto, import_promises, import_node_os2, import_node_path2, import_zod3, VERSION, API_URL, API_TOKEN, TENANT_ID, ORIGIN_SECRET, TEAM_ORIGIN_CHANNEL, CATEGORIES, CANDIDATE_ID_NAMESPACE, draining, reportedForeignOutbox, server, adminTools, AUDIENCES;
+var import_node_crypto, import_promises, import_node_os2, import_node_path2, import_zod3, VERSION, API_URL, API_TOKEN, CONFIGURED_TENANT, NO_TENANT, reportedTenant, ORIGIN_SECRET, TEAM_ORIGIN_CHANNEL, CATEGORIES, CANDIDATE_ID_NAMESPACE, draining, reportedForeignOutbox, server, adminTools, AUDIENCES;
 var init_remote_server = __esm({
   "src/remote-server.ts"() {
     "use strict";
@@ -43554,7 +43585,8 @@ var init_remote_server = __esm({
     VERSION = "1.2.0";
     API_URL = process.env["TEAMKB_API_URL"];
     API_TOKEN = process.env["TEAMKB_API_TOKEN"];
-    TENANT_ID = process.env["TEAMKB_TENANT_ID"]?.trim() || "intent-solutions";
+    CONFIGURED_TENANT = process.env["TEAMKB_TENANT_ID"]?.trim() || void 0;
+    NO_TENANT = "no team tenant: set TEAMKB_TENANT_ID, or use a team brain that reports your token's tenant (GET /api/auth/whoami)";
     ORIGIN_SECRET = process.env["TEAMKB_ORIGIN_SECRET"]?.trim() || void 0;
     TEAM_ORIGIN_CHANNEL = "team-mcp";
     CATEGORIES = [
