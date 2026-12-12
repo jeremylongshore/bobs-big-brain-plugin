@@ -10,6 +10,17 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Added
 
+- Add `node plugin-runtime/bootstrap.cjs govern`: one governance pass (dedupe, policy, secret checks,
+  promotion, receipts) over the spool and every candidate waiting in the inbox, without an agent. A
+  team server runs it on a timer, because its API records teammates' captures but never governs them.
+  Member captures go to the review queue, never straight to memory. It refuses without
+  `TEAMKB_TENANT_ID` and in team mode (exit 2), and it exits 1 when the pass fails.
+
+### Fixed
+
+- `brain_govern` no longer reports "Spool intake failed" on a brain that has never had a local
+  capture (a team server): a missing spool directory is an empty intake.
+
 - Add `node plugin-runtime/bootstrap.cjs http [--port <n>]`: the same MCP server over loopback MCP
   Streamable HTTP, as a zero-dependency bridge to the stdio server. Loopback-only binding,
   required bearer token (`TEAMKB_HTTP_TOKEN` or an owner-only `~/.teamkb/http-token`), and refusal

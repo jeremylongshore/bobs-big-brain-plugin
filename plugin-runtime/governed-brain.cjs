@@ -65121,6 +65121,7 @@ async function runGovernLocked(config2) {
 `
       );
     }
+    (0, import_node_fs29.mkdirSync)(config2.spoolPath, { recursive: true });
     const ingestResult = await ingestFromSpoolDetailed(candidateRepo, config2.spoolPath, {
       archiveIngestedDir: (0, import_node_path33.join)(config2.spoolPath, "ingested")
     });
@@ -65301,11 +65302,12 @@ function sweepInbox(config2, deps) {
 function isMemberAuthored(candidate) {
   return candidate.metadata?.proposedByRole === "member";
 }
-var import_node_crypto15, import_node_path33, import_node_util8, SWEEP_RECEIPT_MEMORY_ID;
+var import_node_crypto15, import_node_fs29, import_node_path33, import_node_util8, SWEEP_RECEIPT_MEMORY_ID;
 var init_govern = __esm({
   "src/govern.ts"() {
     "use strict";
     import_node_crypto15 = require("node:crypto");
+    import_node_fs29 = require("node:fs");
     import_node_path33 = require("node:path");
     import_node_util8 = require("node:util");
     init_dist8();
@@ -65425,7 +65427,7 @@ function manifestPath(basePath) {
 }
 function loadExceptionManifest(basePath) {
   const p = manifestPath(basePath);
-  if (!(0, import_node_fs29.existsSync)(p)) return null;
+  if (!(0, import_node_fs30.existsSync)(p)) return null;
   try {
     return readManifest(p);
   } catch (e) {
@@ -65475,12 +65477,12 @@ async function startLocalServer() {
 `
   );
 }
-var import_node_crypto16, import_node_fs29, import_zod36, import_node_path34, VERSION2, config, CATEGORIES2, NATIVE_DEP_HINT, server2;
+var import_node_crypto16, import_node_fs30, import_zod36, import_node_path34, VERSION2, config, CATEGORIES2, NATIVE_DEP_HINT, server2;
 var init_local_server = __esm({
   "src/local-server.ts"() {
     "use strict";
     import_node_crypto16 = require("node:crypto");
-    import_node_fs29 = require("node:fs");
+    import_node_fs30 = require("node:fs");
     init_mcp();
     init_stdio2();
     import_zod36 = __toESM(require_zod(), 1);

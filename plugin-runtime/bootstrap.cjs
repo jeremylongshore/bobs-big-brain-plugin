@@ -123,6 +123,12 @@ if (require.main === module) {
     require('./capture.cjs').main({ argv: process.argv.slice(3) });
     return;
   }
+  // `bootstrap.cjs govern`: one governance pass over the spool and the inbox,
+  // without an agent (see govern.cjs). Team servers run it on a timer.
+  if (process.argv[2] === 'govern') {
+    require('./govern.cjs').main({ teamModeRequested });
+    return;
+  }
   // `bootstrap.cjs http [--port <n>] [--host <loopback>]`: serve this same server over
   // loopback MCP Streamable HTTP with a bearer token (see http.cjs).
   if (process.argv[2] === 'http') {

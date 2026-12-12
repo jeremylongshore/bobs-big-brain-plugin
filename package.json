@@ -79,6 +79,7 @@
     "anchor-conformance:test": "node --test scripts/anchor-conformance.test.mjs",
     "subjects-conformance:test": "node --test scripts/subjects-conformance.test.mjs",
     "govern-reconcile:test": "node smoke/govern-reconcile.mjs",
+    "govern-command:test": "node smoke/govern-command.mjs",
     "bootstrap-clean-install:test": "node smoke/bootstrap-clean-install.mjs"
   },
   "dependencies": {
