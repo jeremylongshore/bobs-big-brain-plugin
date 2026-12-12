@@ -19,6 +19,7 @@ async function loadFresh(env: { url?: string; token?: string }) {
   vi.resetModules();
   vi.stubEnv('TEAMKB_API_URL', env.url ?? '');
   vi.stubEnv('TEAMKB_API_TOKEN', env.token ?? '');
+  vi.stubEnv('TEAMKB_TENANT_ID', 'team-default');
   return import('../src/remote-server.ts');
 }
 

@@ -14,7 +14,10 @@ import { join } from 'node:path';
 async function load(env: Record<string, string | undefined> = {}) {
   vi.resetModules();
   vi.unstubAllEnvs();
-  for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+  // A fixed test tenant, so these scenarios exercise their own behaviour rather
+  // than the whoami lookup (covered in its own describe block below). Pass
+  // TEAMKB_TENANT_ID: undefined to test the lookup.
+  for (const [k, v] of Object.entries({ TEAMKB_TENANT_ID: 'team-default', ...env })) vi.stubEnv(k, v);
   return import('./remote-server.js');
 }
 
@@ -186,9 +189,9 @@ describe('brain_inbox / brain_approve / brain_reject — the admin review surfac
       }),
     );
     const out = payload(await listInbox(undefined, 1));
-    // Hits the quarantined filter on the default team tenant.
+    // Hits the quarantined filter on the configured team tenant.
     expect(capturedUrl[0]).toContain('status=quarantined');
-    expect(capturedUrl[0]).toContain('tenantId=intent-solutions');
+    expect(capturedUrl[0]).toContain('tenantId=team-default');
     // limit=1 → only the first valid row; the id-less row is dropped.
     expect(out['ok']).toBe(true);
     expect(out['count']).toBe(1);
@@ -723,7 +726,7 @@ describe('brain_holds / brain_hold_recommend — the human-escalation hold surfa
       }),
     );
     const out = payload(await listHolds(undefined, 1));
-    expect(capturedUrl[0]).toBe('http://brain:3847/api/holds?tenantId=intent-solutions');
+    expect(capturedUrl[0]).toBe('http://brain:3847/api/holds?tenantId=team-default');
     expect(out).toMatchObject({ ok: true, count: 1, maxActive: 100, hiddenAboveStanding: 2 });
     expect(out['holds']).toEqual([
       {
@@ -953,5 +956,70 @@ describe('team mode hides admin-only tools from a member token (gy905.13)', () =
       expect(await mod.applyRoleToolVisibility()).toBe('unchanged');
       expect(enabled(mod.adminTools)).toHaveLength(6);
     }
+  });
+});
+
+describe('team tenant — from the environment, else from the brain, never a built-in one', () => {
+  const env = { TEAMKB_API_URL: 'http://brain:3847', TEAMKB_API_TOKEN: 'tok', TEAMKB_TENANT_ID: undefined };
+
+  function brain(whoami: () => Response) {
+    const urls: string[] = [];
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        urls.push(url);
+        if (url.endsWith('/api/auth/whoami')) return whoami();
+        bodies.push(String(init?.body ?? ''));
+        return new Response(JSON.stringify({ results: [] }), { status: 200 });
+      }),
+    );
+    return { urls, bodies };
+  }
+
+  it('uses the tenant the brain reports for this token, and asks only once', async () => {
+    const { search } = await load(env);
+    const seen = brain(() => new Response(JSON.stringify({ role: 'member', tenants: [], tenant: 'acme' })));
+    await search('q', 'curated', 5);
+    await search('q', 'curated', 5);
+    expect(seen.urls.filter((u) => u.endsWith('/api/auth/whoami'))).toHaveLength(1);
+    expect(seen.bodies.map((b) => JSON.parse(b).tenantId)).toEqual(['acme', 'acme']);
+  });
+
+  it("falls back to a token's only tenant on a brain that does not report `tenant`", async () => {
+    const { listHolds } = await load(env);
+    const seen = brain(() => new Response(JSON.stringify({ role: 'admin', tenants: ['team-b'] })));
+    await listHolds(undefined, 5);
+    expect(seen.urls.at(-1)).toBe('http://brain:3847/api/holds?tenantId=team-b');
+  });
+
+  it('refuses, naming the setting, when neither the environment nor the brain names a tenant', async () => {
+    const { search, capture } = await load(env);
+    const seen = brain(() => new Response(JSON.stringify({ role: 'admin', tenants: [] })));
+    const out = payload(await search('q', 'curated', 5));
+    expect(out).toMatchObject({ ok: false });
+    expect(String(out['error'])).toContain('TEAMKB_TENANT_ID');
+    const cap = payload(await capture('title', 'content', undefined, undefined));
+    expect(cap).toMatchObject({ ok: false });
+    expect(seen.bodies).toEqual([]);
+  });
+
+  it('asks again after a failed lookup instead of caching the failure', async () => {
+    const { search } = await load(env);
+    let calls = 0;
+    const seen = brain(() =>
+      ++calls === 1 ? new Response('down', { status: 503 }) : new Response(JSON.stringify({ tenant: 'acme' })),
+    );
+    expect(payload(await search('q', 'curated', 5))).toMatchObject({ ok: false });
+    await search('q', 'curated', 5);
+    expect(seen.bodies.map((b) => JSON.parse(b).tenantId)).toEqual(['acme']);
+  });
+
+  it('never asks the brain when TEAMKB_TENANT_ID is set', async () => {
+    const { search } = await load({ ...env, TEAMKB_TENANT_ID: 'explicit' });
+    const seen = brain(() => new Response(JSON.stringify({ tenant: 'acme' })));
+    await search('q', 'curated', 5);
+    expect(seen.urls.some((u) => u.endsWith('/api/auth/whoami'))).toBe(false);
+    expect(JSON.parse(seen.bodies[0]!).tenantId).toBe('explicit');
   });
 });

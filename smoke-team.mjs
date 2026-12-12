@@ -16,12 +16,22 @@ let seenCaptureAuth = null;
 let seenCaptureBody = null;
 let seenTransitionBody = null;
 let seenAuditAuth = null;
+let whoamiCalls = 0;
 
 // 1. Stub brain API: search → one cited hit (200); candidates → 201; transition → 403 (admin-gated).
 const api = createServer((req, res) => {
   let raw = '';
   req.on('data', (c) => (raw += c));
   req.on('end', () => {
+    if (req.method === 'GET' && req.url === '/api/auth/whoami') {
+      // The plugin sets no TEAMKB_TENANT_ID here: team mode must take its tenant from
+      // this answer (an unscoped token gets the server's tenant). role admin keeps
+      // every tool visible, as before this route existed in the stub.
+      whoamiCalls += 1;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ actor: 'smoke', role: 'admin', agent: false, tenants: [], tenant: 'smoke-tenant' }));
+      return;
+    }
     if (req.method === 'GET' && req.url === '/api/health') {
       seenStatusAuth = req.headers['authorization'] ?? null;
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -150,17 +160,20 @@ if (out.count !== 1) fail(`expected count=1, got ${out.count}`);
 if (!out.results?.[0]?.citation?.startsWith('qmd://')) fail('missing qmd:// citation in proxied result');
 if (seenSearchAuth !== 'Bearer smoke-token') fail(`search token not forwarded (saw: ${seenSearchAuth})`);
 if (!seenSearchBody?.includes('"query":"doctrine"')) fail('query not forwarded to the API');
+if (!seenSearchBody?.includes('"tenantId":"smoke-tenant"')) fail('search did not carry the tenant the brain reported');
+// One whoami for role visibility at startup, one for the tenant (then cached).
+if (whoamiCalls < 1 || whoamiCalls > 2) fail(`expected 1-2 whoami calls, saw ${whoamiCalls}`);
 
-// 6. brain_capture POSTs a full candidate to /api/candidates: tenant=intent-solutions, status=inbox, source=mcp, default category, bearer forwarded.
+// 6. brain_capture POSTs a full candidate to /api/candidates: tenant from whoami (smoke-tenant), status=inbox, source=mcp, default category, bearer forwarded.
 const cap = JSON.parse(
   text(await client.callTool({ name: 'brain_capture', arguments: { title: 'Smoke fact', content: 'A captured proposal from the team smoke.' } })),
 );
 console.log('CAPTURE:', JSON.stringify(cap, null, 2));
 if (cap.ok !== true) fail(`capture not ok: ${JSON.stringify(cap)}`);
-if (cap.tenantId !== 'intent-solutions') fail(`capture result tenantId expected intent-solutions, got ${cap.tenantId}`);
+if (cap.tenantId !== 'smoke-tenant') fail(`capture result tenantId expected smoke-tenant (from whoami), got ${cap.tenantId}`);
 if (seenCaptureAuth !== 'Bearer smoke-token') fail(`capture token not forwarded (saw: ${seenCaptureAuth})`);
 const capBody = JSON.parse(seenCaptureBody ?? '{}');
-if (capBody.tenantId !== 'intent-solutions') fail(`capture body tenantId expected intent-solutions, got ${capBody.tenantId}`);
+if (capBody.tenantId !== 'smoke-tenant') fail(`capture body tenantId expected smoke-tenant (from whoami), got ${capBody.tenantId}`);
 if (capBody.status !== 'inbox') fail(`capture status expected inbox, got ${capBody.status}`);
 if (capBody.source !== 'mcp') fail(`capture source expected mcp, got ${capBody.source}`);
 if (capBody.category !== 'reference') fail(`capture default category expected reference, got ${capBody.category}`);

@@ -112,7 +112,7 @@ behavior at runtime; a stray native import will break a marketplace install.
   not a fail-closed bootstrap guarantee. Local person-operated review uses the separate command
   described below; do not auto-promote flags or expose hold release through MCP.
 - `src/remote-server.ts` — team server (dependency-free); proxies search/capture/transition. Tenant
-  from `TEAMKB_TENANT_ID` (default `intent-solutions`). `errorResult()` maps 401/403/422 to clear
+  from `TEAMKB_TENANT_ID`, else the brain's whoami `tenant` (`teamTenant()`); no built-in tenant. `errorResult()` maps 401/403/422 to clear
   member/admin messages.
 - `src/config.ts` — local config; `tenantId` defaults to `local`.
 - `plugin-runtime/governed-brain.cjs` — the built bundle (esbuild). **Committed** (a file-copy
@@ -267,7 +267,8 @@ Build hard-facts:
   `{ ok: false, error }` and nothing is spooled/sent/queued.
 - **Tenant defaults**: do **not** hardcode `TEAMKB_TENANT_ID` in `plugin.json` / `.mcp.json` (a hardcoded
   `local` silently misroutes team writes into a tenant the team brain never reads). Local → `local`
-  (config.ts); team → `intent-solutions` (remote-server.ts); a user env override applies in either mode.
+  (config.ts); team → the tenant the brain reports for the token, or an error naming `TEAMKB_TENANT_ID`
+  (remote-server.ts); a user env override applies in either mode.
 
 ### Forker/local BYO-brain contract
 

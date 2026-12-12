@@ -42,10 +42,42 @@ import { SUBJECTS_PARAM, validateSubjects } from './subjects.js';
 const VERSION = '1.2.0';
 const API_URL = process.env['TEAMKB_API_URL'];
 const API_TOKEN = process.env['TEAMKB_API_TOKEN'];
-// The team brain's tenant. Defaults to the real shared tenant; an env override
-// lets a teammate target another tenant. NEVER hardcode 'local' here (that would
-// silently route team writes into a tenant the team brain never reads).
-const TENANT_ID = process.env['TEAMKB_TENANT_ID']?.trim() || 'intent-solutions';
+// The team brain's tenant. TEAMKB_TENANT_ID when set; otherwise the tenant the
+// brain reports for this token (GET /api/auth/whoami `tenant`, or its only
+// `tenants` entry on an older server). There is no built-in tenant: a public
+// plugin must not send anyone's writes into ours. NEVER hardcode 'local' here
+// (that would silently route team writes into a tenant the team brain never reads).
+const CONFIGURED_TENANT = process.env['TEAMKB_TENANT_ID']?.trim() || undefined;
+const NO_TENANT =
+  'no team tenant: set TEAMKB_TENANT_ID, or use a team brain that reports your token\'s tenant (GET /api/auth/whoami)';
+let reportedTenant: Promise<string | undefined> | undefined;
+
+/**
+ * The team tenant, or undefined when neither the environment nor the brain names
+ * one. The brain's answer is cached for the process; a failed lookup is retried on
+ * the next call (the brain may have been unreachable).
+ */
+export async function teamTenant(timeoutMs = 3000): Promise<string | undefined> {
+  if (CONFIGURED_TENANT !== undefined) return CONFIGURED_TENANT;
+  if (API_URL === undefined || API_URL === '') return undefined;
+  reportedTenant ??= (async () => {
+    const res = await fetch(`${API_URL.replace(/\/+$/, '')}/api/auth/whoami`, {
+      method: 'GET',
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return undefined;
+    const who = (await res.json()) as { tenant?: unknown; tenants?: unknown };
+    if (typeof who.tenant === 'string' && who.tenant.trim() !== '') return who.tenant.trim();
+    if (Array.isArray(who.tenants) && who.tenants.length === 1 && typeof who.tenants[0] === 'string') {
+      return who.tenants[0];
+    }
+    return undefined;
+  })().catch(() => undefined);
+  const tenant = await reportedTenant;
+  if (tenant === undefined) reportedTenant = undefined;
+  return tenant;
+}
 // H1 write-time provenance: the ADMIN-DISTRIBUTED origin secret (see header).
 // Env-only by design — no ~/.teamkb/origin-secret fallback in team mode: a box
 // that also ran LOCAL mode has its own auto-generated local secret there, and
@@ -323,6 +355,8 @@ export async function search(
   if (API_URL === undefined || API_URL === '') {
     return jsonResult({ ok: false, error: 'unconfigured — set TEAMKB_API_URL to your team brain' });
   }
+  const tenantId = await teamTenant();
+  if (tenantId === undefined) return jsonResult({ ok: false, error: NO_TENANT });
   const url = `${API_URL.replace(/\/+$/, '')}/api/search`;
   let res: Response;
   try {
@@ -331,9 +365,9 @@ export async function search(
       headers: authHeaders(),
       // Send the tenant — the API's /api/search scopes qmd by tenantId and returns
       // ZERO hits without it (unlike capture, which carried tenantId in the candidate).
-      // TENANT_ID defaults to the shared 'intent-solutions' tenant; a scoped teammate
-      // token still has its tenantId validated server-side by the tenancy guard.
-      body: JSON.stringify({ query, scope, tenantId: TENANT_ID, pagination: { page: 1, pageSize: limit } }),
+      // A scoped teammate token still has its tenantId validated server-side by the
+      // tenancy guard.
+      body: JSON.stringify({ query, scope, tenantId, pagination: { page: 1, pageSize: limit } }),
     });
   } catch (e) {
     // fetch() itself threw — dead API, off-tailnet, DNS failure. Surface it.
@@ -535,7 +569,9 @@ export async function capture(
   // The H1 origin token binds (id, tenantId, capturedAt); freezing the body means
   // an outbox replay re-sends the SAME identity tuple + token, so the attestation
   // stays valid across retries.
-  const candidateId = deriveCandidateId(TENANT_ID, title, content, sessionId, learningIndex);
+  const tenantId = await teamTenant();
+  if (tenantId === undefined) return jsonResult({ ok: false, error: NO_TENANT });
+  const candidateId = deriveCandidateId(tenantId, title, content, sessionId, learningIndex);
   const capturedAt = new Date().toISOString();
   const candidate = {
     id: candidateId,
@@ -546,7 +582,7 @@ export async function capture(
     category: category ?? 'reference',
     trustLevel: 'medium',
     author: { type: 'ai', id: 'governed-brain' },
-    tenantId: TENANT_ID,
+    tenantId,
     metadata: {
       filePaths: filePaths ?? [],
       tags: [] as string[],
@@ -570,7 +606,7 @@ export async function capture(
     ...(ORIGIN_SECRET !== undefined
       ? {
           origin: {
-            tokenHmac: mintOriginToken(ORIGIN_SECRET, candidateId, TENANT_ID, capturedAt),
+            tokenHmac: mintOriginToken(ORIGIN_SECRET, candidateId, tenantId, capturedAt),
             channel: TEAM_ORIGIN_CHANNEL,
             mintedAt: capturedAt,
           },
@@ -592,7 +628,7 @@ export async function capture(
       ok: queued,
       queued,
       candidateId: candidate.id,
-      tenantId: TENANT_ID,
+      tenantId,
       message: queued
         ? `Could not reach the brain (${e instanceof Error ? e.message : String(e)}). Queued to the durable outbox — it will be sent on the next successful capture. Nothing was lost.`
         : `Could not reach the brain (${e instanceof Error ? e.message : String(e)}) AND could not write the durable outbox — this capture was NOT saved. Please retry.`,
@@ -608,7 +644,7 @@ export async function capture(
         ok: queued,
         queued,
         candidateId: candidate.id,
-        tenantId: TENANT_ID,
+        tenantId,
         message: queued
           ? `The brain returned ${res.status}. Queued to the durable outbox — it will be retried on the next successful capture. Nothing was lost.`
           : `The brain returned ${res.status} AND the durable outbox write failed — this capture was NOT saved. Please retry.`,
@@ -642,7 +678,7 @@ export async function capture(
   return jsonResult({
     ok: true,
     candidateId: candidate.id,
-    tenantId: TENANT_ID,
+    tenantId,
     intake: known,
     alreadyExists: already,
     ...(drained > 0 ? { outboxDrained: drained } : {}),
@@ -751,12 +787,12 @@ adminTools['brain_transition'] = server.tool(
 // decision is a hash-chained receipt naming the acting token as the actor.
 //
 // Handlers are exported (like search/status) so they are unit-testable against a
-// stubbed fetch. Tenant defaults to TENANT_ID; an explicit tenantId overrides.
+// stubbed fetch. Tenant defaults to teamTenant(); an explicit tenantId overrides.
 
 /** Resolve the target tenant: an explicit non-empty override, else the team tenant. */
-function resolveTenant(tenantId: string | undefined): string {
+async function resolveTenant(tenantId: string | undefined): Promise<string | undefined> {
   const t = tenantId?.trim();
-  return t !== undefined && t !== '' ? t : TENANT_ID;
+  return t !== undefined && t !== '' ? t : teamTenant();
 }
 
 /** List the quarantined review queue (admin). Returns a compact per-candidate view. */
@@ -767,7 +803,8 @@ export async function listInbox(
   if (API_URL === undefined || API_URL === '') {
     return jsonResult({ ok: false, error: 'unconfigured — set TEAMKB_API_URL to your team brain' });
   }
-  const tenant = resolveTenant(tenantId);
+  const tenant = await resolveTenant(tenantId);
+  if (tenant === undefined) return jsonResult({ ok: false, error: NO_TENANT });
   const url =
     `${API_URL.replace(/\/+$/, '')}/api/candidates` +
     `?status=quarantined&tenantId=${encodeURIComponent(tenant)}`;
@@ -814,7 +851,8 @@ export async function approveCandidate(
   if (API_URL === undefined || API_URL === '') {
     return jsonResult({ ok: false, error: 'unconfigured — set TEAMKB_API_URL to your team brain' });
   }
-  const tenant = resolveTenant(tenantId);
+  const tenant = await resolveTenant(tenantId);
+  if (tenant === undefined) return jsonResult({ ok: false, error: NO_TENANT });
   let res: Response;
   try {
     res = await fetch(
@@ -859,7 +897,8 @@ export async function rejectCandidate(
   if (API_URL === undefined || API_URL === '') {
     return jsonResult({ ok: false, error: 'unconfigured — set TEAMKB_API_URL to your team brain' });
   }
-  const tenant = resolveTenant(tenantId);
+  const tenant = await resolveTenant(tenantId);
+  if (tenant === undefined) return jsonResult({ ok: false, error: NO_TENANT });
   let res: Response;
   try {
     res = await fetch(
@@ -942,7 +981,8 @@ export async function listHolds(
   if (API_URL === undefined || API_URL === '') {
     return jsonResult({ ok: false, error: 'unconfigured — set TEAMKB_API_URL to your team brain' });
   }
-  const tenant = resolveTenant(tenantId);
+  const tenant = await resolveTenant(tenantId);
+  if (tenant === undefined) return jsonResult({ ok: false, error: NO_TENANT });
   let res: Response;
   try {
     res = await fetch(
@@ -1003,7 +1043,8 @@ export async function recommendOnHold(
   if (API_URL === undefined || API_URL === '') {
     return jsonResult({ ok: false, error: 'unconfigured — set TEAMKB_API_URL to your team brain' });
   }
-  const tenant = resolveTenant(tenantId);
+  const tenant = await resolveTenant(tenantId);
+  if (tenant === undefined) return jsonResult({ ok: false, error: NO_TENANT });
   const body: Record<string, unknown> = { verdict, reasoning, actorType: 'ai' };
   if (audience !== undefined) body['audience'] = audience;
   let res: Response;
