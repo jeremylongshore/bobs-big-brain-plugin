@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+# Activate once per clone: git config core.hooksPath .githooks
+#
+# Runs the unit tests before a branch push unless the change is docs only.
+# Not for main, tags or deletions. Instant when this exact tree already passed.
+zero=0000000000000000000000000000000000000000
+if awk -v zero="$zero" '
+    $1 ~ /^refs\/heads\// && $1 != "refs/heads/main" && $2 != zero { found = 1 }
+    END { exit found ? 0 : 1 }'; then
+  bash scripts/check-changed.sh
+fi

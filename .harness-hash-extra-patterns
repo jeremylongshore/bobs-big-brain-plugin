@@ -10,3 +10,6 @@ eslint.config.mjs
 tsconfig.ci.json
 .github/workflows/ci.yml
 tests/TESTING.md
+# The pre-push check and its rules: loosening either skips tests locally.
+scripts/check-changed.sh
+.githooks/pre-push

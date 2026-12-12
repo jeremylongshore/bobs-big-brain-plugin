@@ -60,6 +60,7 @@
     "typecheck:ci": "tsc --noEmit -p tsconfig.ci.json",
     "lint": "eslint src",
     "test": "vitest run",
+    "check:changed": "bash scripts/check-changed.sh",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:plugin": "node scripts/test-plugin.mjs",
