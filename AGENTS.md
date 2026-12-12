@@ -273,7 +273,10 @@ Build hard-facts:
 
 Local mode is the sovereignty path: keep `TEAMKB_API_URL` unset, set
 `TEAMKB_BASE_PATH` to the fork's private brain root, and set
-`TEAMKB_TENANT_ID` to the fork's namespace. The qmd adapter derives its
+`TEAMKB_TENANT_ID` to the fork's namespace (or record it in the brain's
+`local.json` as `{ "tenantId": "…" }`, which hosts that pass no environment
+read: env wins, then `local.json`, then `local`; a broken file refuses, see
+`src/local-config.ts`). The qmd adapter derives its
 tenant-scoped registry/cache at `<base>/qmd-index/<tenant>` and the runtime
 reports that resolved path through `brain_status` and the local boot receipt.
 `TEAMKB_EXPORT_DIR` is optional and points to the governed Markdown source tree

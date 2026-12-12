@@ -16,7 +16,8 @@
  *   --yes          Skip the consent prompt (non-interactive).
  *   --clean        Retain the old brain in a sibling backup, then rebuild fresh.
  *   --base <dir>   Brain location (default ~/.teamkb). Must be under $HOME.
- *   --tenant <id>  Tenant/namespace (default "local").
+ *   --tenant <id>  Tenant/namespace (default: the tenant recorded in the brain's
+ *                  local.json, else "local"). A non-default tenant is recorded there.
  *
  * This is a self-contained driver: it builds the brain by driving the plugin's
  * own bundled MCP server (the exact runtime you'll run day-to-day), so what the
@@ -34,7 +35,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { validateBrainTarget, revalidateBrainTarget } from './installer-paths.mjs';
 import { prepareCleanBrain } from './installer-cleanup.mjs';
-import { installerChildEnv, effectiveInstallerEnv, assertLocalInstallerMode, selectedQmdEnvironment, qmdAvailabilityOutcome, shellQuote, mcpRegistrationArgs } from './installer-runtime.mjs';
+import { installerChildEnv, effectiveInstallerEnv, assertLocalInstallerMode, resolveInstallerTenant, recordLocalTenant, selectedQmdEnvironment, qmdAvailabilityOutcome, shellQuote, mcpRegistrationArgs } from './installer-runtime.mjs';
 
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RUNTIME = join(PLUGIN_ROOT, 'plugin-runtime', 'governed-brain.cjs');
@@ -57,7 +58,7 @@ const die = (msg) => { console.error(C.red(`✗ ${msg}`)); process.exit(1); };
 
 function parseArgs(argv) {
   const a = { _: [], indexOnly: false, yes: false, clean: false, register: true, scope: 'user',
-    base: join(homedir(), '.teamkb'), tenant: 'local' };
+    base: join(homedir(), '.teamkb'), tenant: undefined };
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (t === '--index-only') a.indexOnly = true;
@@ -101,7 +102,7 @@ async function preflight(folder, args, fileCount) {
   log('  ' + C.dim('─'.repeat(58)));
   log(`  Mode        ${args.indexOnly ? C.green('index-only (no LLM egress)') : C.yellow('full compile (egresses to Anthropic)')}`);
   log(`  Source      ${folder}  ${C.dim(`(${fileCount} text file${fileCount === 1 ? '' : 's'})`)}`);
-  log(`  Brain       ${args.base}  ${C.dim(`(tenant: ${args.tenant})`)}`);
+  log(`  Brain       ${args.base}  ${C.dim(`(tenant: ${args.tenant}${args.tenantSource === 'local.json' ? ', from local.json' : ''})`)}`);
   log(`  qmd index   ${qmdIndexPath(args)}  ${C.dim('(derived, tenant-scoped)')}`);
   log('');
   log('  This will:');
@@ -306,6 +307,12 @@ async function main() {
   });
   const folder = target.inputFolder;
   args.base = target.basePath;
+  // --tenant, then the tenant this brain already records, then "local".
+  try {
+    ({ tenant: args.tenant, source: args.tenantSource } = resolveInstallerTenant(args));
+  } catch (e) {
+    die(e instanceof Error ? e.message : String(e));
+  }
   assertLocalInstallerMode(effectiveInstallerEnv(args), bootstrap);
   if (!existsSync(RUNTIME)) die(`bundled runtime missing at ${RUNTIME} — run "pnpm build" in the plugin repo first.`);
 
@@ -347,6 +354,16 @@ async function main() {
       `${gov.rejected ?? 0} rejected, ${gov.duplicates ?? 0} duplicate` +
       (gov.indexUpdated ? '' : C.yellow('  (index not refreshed — qmd?)')));
   log(`  brain now holds ${C.bold(status.total ?? 0)} governed memor${(status.total ?? 0) === 1 ? 'y' : 'ies'}`);
+
+  // Record the tenant beside the brain, after the build (so --clean cannot drop it):
+  // hosts that pass the plugin no environment read it from there.
+  const recorded = recordLocalTenant(args);
+  if (recorded === 'written') {
+    log(C.dim(`  tenant "${args.tenant}" recorded in ${join(args.base, 'local.json')}`));
+  } else if (recorded === 'not-recordable') {
+    log(C.yellow('  this tenant name cannot be recorded in local.json (it contains a path separator);'));
+    log(C.yellow('  hosts that pass no environment will open tenant "local". Set TEAMKB_TENANT_ID there.'));
+  }
 
   let registered = false;
   if (args.register && hasClaude()) registered = registerMcp(args);

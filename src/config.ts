@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { getTeamKbBasePath } from '@qmd-team-intent-kb/common';
+import { resolveLocalTenant, type LocalTenantSource } from './local-config.js';
 
 /**
  * Resolved configuration for the local governed brain.
@@ -8,7 +9,10 @@ import { getTeamKbBasePath } from '@qmd-team-intent-kb/common';
  * resolution (which is not exported from its package). Differences from the
  * team server, by design:
  *   - tenantId defaults to "local" (the team server requires it and throws);
- *     a single owner collapses every repo/cwd to one brain.
+ *     a single owner collapses every repo/cwd to one brain. It comes from
+ *     TEAMKB_TENANT_ID when that is genuinely set, otherwise from the brain's
+ *     own `local.json` (src/local-config.ts), so hosts that pass no environment
+ *     still open the same tenant as hosts that do.
  *   - role is always the owner ("admin"): local mode is a single trust domain,
  *     so write tools are always available. There is no server to re-enforce a
  *     role boundary, and there is no boundary to protect on a personal machine.
@@ -17,6 +21,8 @@ import { getTeamKbBasePath } from '@qmd-team-intent-kb/common';
  */
 export interface BrainConfig {
   tenantId: string;
+  /** Where the tenant came from; reported by brain_status so a wrong tenant is diagnosable. */
+  tenantSource: LocalTenantSource;
   basePath: string;
   spoolPath: string;
   dbPath: string;
@@ -39,11 +45,17 @@ export function resolveQmdIndexPath(basePath: string, tenantId: string): string 
 }
 
 export function resolveConfig(): BrainConfig {
-  const tenantId = (process.env['TEAMKB_TENANT_ID'] ?? 'local').trim() || 'local';
   const basePath = getTeamKbBasePath();
+  // Throws LocalConfigError on a present-but-unusable local.json: refuse rather
+  // than open a different tenant from the one its author asked for.
+  const { tenantId, source: tenantSource } = resolveLocalTenant(
+    process.env['TEAMKB_TENANT_ID'],
+    basePath,
+  );
   const envExport = process.env['TEAMKB_EXPORT_DIR']?.trim();
   return {
     tenantId,
+    tenantSource,
     basePath,
     spoolPath: join(basePath, 'spool'),
     dbPath: join(basePath, 'teamkb.db'),

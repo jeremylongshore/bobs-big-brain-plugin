@@ -76,6 +76,7 @@ function localConfigReceipt() {
   return {
     mode: 'local' as const,
     tenantId: config.tenantId,
+    tenantSource: config.tenantSource,
     basePath: config.basePath,
     exportDir: config.exportDir,
     qmdIndexPath: config.qmdIndexPath,

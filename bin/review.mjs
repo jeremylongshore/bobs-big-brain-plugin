@@ -14,7 +14,7 @@ const HELP = `Usage: governed-second-brain-review <command> [options]
 
 Options:
   --base PATH                    Existing local brain (default: configured base)
-  --tenant ID                    Tenant (default: configured tenant or local)
+  --tenant ID                    Tenant (default: TEAMKB_TENANT_ID, then the brain's local.json, then local)
   --limit N                      Entries per list queue, 1–100 (default: 25)
   --role owner|admin             Declared local standing (default: owner)
   --candidate UUID               Candidate for a write command
@@ -99,9 +99,14 @@ async function main() {
       process.env.TEAMKB_HOME?.trim() ||
       join(homedir(), '.teamkb'),
   );
-  const tenant = (values.tenant ?? process.env.TEAMKB_TENANT_ID ?? 'local').trim();
-  if (!tenant) return refuse('invalid_arguments', 'A tenant is required.');
-  const effective = { ...process.env, TEAMKB_BASE_PATH: base, TEAMKB_TENANT_ID: tenant };
+  // --tenant wins. Without it the runtime resolves the tenant itself: a set
+  // TEAMKB_TENANT_ID, then the brain's own local.json, then "local".
+  const tenant = values.tenant?.trim();
+  if (values.tenant !== undefined && !tenant) {
+    return refuse('invalid_arguments', 'A tenant is required.');
+  }
+  const effective = { ...process.env, TEAMKB_BASE_PATH: base };
+  if (tenant) effective.TEAMKB_TENANT_ID = tenant;
   const require = createRequire(import.meta.url);
   const bootstrap = require('../plugin-runtime/bootstrap.cjs');
   if (bootstrap.teamModeRequested(effective)) {
@@ -122,9 +127,18 @@ async function main() {
     );
   }
   process.env.TEAMKB_BASE_PATH = base;
-  process.env.TEAMKB_TENANT_ID = tenant;
+  if (tenant) process.env.TEAMKB_TENANT_ID = tenant;
   const helper = require('../plugin-runtime/local-review.cjs');
-  const config = helper.localReviewConfig();
+  let config;
+  try {
+    config = helper.localReviewConfig();
+  } catch (error) {
+    if (error instanceof Error && error.name === 'LocalConfigError') {
+      // The message names only the file path and the rule it broke.
+      return refuse('local_config_invalid', error.message);
+    }
+    throw error;
+  }
   const result =
     operation === 'list'
       ? helper.listLocalReview(config, { limit, role })
