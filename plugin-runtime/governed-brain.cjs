@@ -65121,7 +65121,12 @@ async function runGovernLocked(config2) {
 `
       );
     }
-    (0, import_node_fs29.mkdirSync)(config2.spoolPath, { recursive: true });
+    if (!(0, import_node_fs29.existsSync)(config2.spoolPath)) {
+      try {
+        (0, import_node_fs29.mkdirSync)(config2.spoolPath, { recursive: true });
+      } catch {
+      }
+    }
     const ingestResult = await ingestFromSpoolDetailed(candidateRepo, config2.spoolPath, {
       archiveIngestedDir: (0, import_node_path33.join)(config2.spoolPath, "ingested")
     });
