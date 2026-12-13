@@ -2,7 +2,8 @@
 #
 #  Bob's Big Brain — team onboarding, one double-click.
 #  ─────────────────────────────────────────────────────────────────────────────
-#  You were handed this file and a token over the same trusted channel. On a Mac,
+#  Your brain admin fills in API_URL and TENANT_ID below, then hands you this file
+#  and a token over a trusted channel. On a Mac,
 #  double-click it in Finder — it opens in Terminal and walks you through:
 #     1) checking you can reach the team brain over Tailscale,
 #     2) taking your token (typed in hidden — never shown, never saved to history),
@@ -17,17 +18,16 @@
 #
 set -euo pipefail
 
-# ── Admin pre-fill (optional) ────────────────────────────────────────────────
-# Jeremy may fill these two in before handing the file over, so the teammate just
-# double-clicks. Leave TOKEN empty to be prompted — the safe default: the token is
-# then never stored in this file, never in shell history, never on a command line.
-NAME=""    # e.g. "Max" — cosmetic, used only in the final greeting
-TOKEN=""   # leave empty → you'll be asked to paste it (recommended)
-
-# ── Fixed team brain endpoint ────────────────────────────────────────────────
-# The tailnet IP, deliberately NOT the flaky 'dev' DNS name.
-API_URL="http://100.109.119.103:3847"
-TENANT_ID="intent-solutions"
+# ── Admin pre-fill ───────────────────────────────────────────────────────────
+# The brain admin fills API_URL and TENANT_ID in before handing the file over, so
+# the teammate just double-clicks; anything left empty is asked for at run time.
+# Prefer the server's stable address (e.g. its tailnet IP) over a flaky DNS name.
+# Leave TOKEN empty to be prompted — the safe default: the token is then never
+# stored in this file, never in shell history, never on a command line.
+API_URL=""     # e.g. "http://100.x.y.z:3847" — your team brain's API base
+TENANT_ID=""   # the exact tenant id your admin created
+NAME=""        # e.g. "Max" — cosmetic, used only in the final greeting
+TOKEN=""       # leave empty → you'll be asked to paste it (recommended)
 TEAMKB_DIR="$HOME/.teamkb"
 TEAM_JSON="$TEAMKB_DIR/team.json"
 
@@ -41,6 +41,21 @@ bold "  Bob's Big Brain — connecting you to the team brain"
 say  "  ──────────────────────────────────────────────────"
 say ""
 
+# 0) Endpoint and tenant: asked for only when the admin did not pre-fill them.
+if [ -z "$API_URL" ]; then
+  printf '  Team brain API URL (from your brain admin): '
+  read -r API_URL
+fi
+if [ -z "$TENANT_ID" ]; then
+  printf '  Tenant id (from your brain admin): '
+  read -r TENANT_ID
+fi
+API_URL="${API_URL%/}"
+if [ -z "$API_URL" ] || [ -z "$TENANT_ID" ]; then
+  red "  ✗ The API URL and tenant id are both needed — nothing written. Ask your brain admin for them."
+  exit 1
+fi
+
 # 1) Reachability. Any HTTP reply (even 401) means we reached the brain over the
 #    tailnet; only a connection failure (empty / code 000) means Tailscale trouble.
 say "  1) Checking the tailnet connection to the brain…"
@@ -50,12 +65,11 @@ if [ -z "$code" ] || [ "$code" = "000" ]; then
   say ""
   say "  This is almost always Tailscale. Check, in order:"
   say "    • Tailscale is running and the menu-bar icon shows you connected."
-  say "    • Accept your one-time team invite in a private browser window. You can"
-  say "      use a passkey or your current identity provider; no Gmail account is needed."
-  say "    • Run  tailscale switch  and select the team tailnet labeled"
-  say "      intentsolutions.io (tail70fc2c). Your login email may be different."
+  say "    • Accept your one-time team invite in a private browser window."
+  say "    • Run  tailscale switch  and select the team tailnet your admin named."
+  say "      Your login email may be different from your work address."
   say "    • If you just joined, your device may be pending admin approval — ping"
-  say "      Jeremy, then Quit and reopen Tailscale to re-sync."
+  say "      your brain admin, then Quit and reopen Tailscale to re-sync."
   say "    • Quit and reopen the Tailscale app once to refresh the network map."
   say ""
   exit 1
@@ -66,7 +80,7 @@ green "  ✓ Brain is reachable (HTTP $code)."
 #    written to shell history, never passed as a command-line argument.
 if [ -z "$TOKEN" ]; then
   say ""
-  say "  2) Paste the token Jeremy emailed you, then press Return."
+  say "  2) Paste the token your brain admin sent you, then press Return."
   say "     (it stays hidden as you paste — that's expected)"
   printf '     token: '
   read -r -s TOKEN
@@ -116,7 +130,7 @@ if command -v claude >/dev/null 2>&1; then
     say "    Claude Code you can finish it yourself with these two commands:"
     say "        /plugin marketplace add jeremylongshore/bobs-big-brain-plugin"
     say "        /plugin install governed-second-brain@governed-second-brain"
-    say "    …or ask Jeremy to finish it."
+    say "    …or ask your brain admin to finish it."
   fi
 else
   say "  • The 'claude' command isn't on your PATH yet. Install Claude Code, then"

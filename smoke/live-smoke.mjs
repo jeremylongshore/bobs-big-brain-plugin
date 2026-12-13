@@ -6,17 +6,22 @@
  * Never prints the full token. Safe defaults: health-only when no token.
  *
  * Env:
- *   TEAMKB_API_URL     default http://100.109.119.103:3847
+ *   TEAMKB_API_URL     required: your team brain's API base
  *   TEAMKB_API_TOKEN   optional bearer (or TEAMKB_SMOKE_TOKEN)
- *   TEAMKB_TENANT_ID   default intent-solutions
+ *   TEAMKB_TENANT_ID   required: the tenant to check
  *   LIVE_SMOKE_REQUIRE_TOKEN=1  fail if no token (for scheduled dogfood)
  *
  *   node smoke/live-smoke.mjs
  */
-const API = (process.env.TEAMKB_API_URL || 'http://100.109.119.103:3847').replace(/\/$/, '');
+const API = (process.env.TEAMKB_API_URL || '').replace(/\/$/, '');
 const TOKEN = process.env.TEAMKB_API_TOKEN || process.env.TEAMKB_SMOKE_TOKEN || '';
-const TENANT = process.env.TEAMKB_TENANT_ID || 'intent-solutions';
+const TENANT = process.env.TEAMKB_TENANT_ID || '';
 const REQUIRE_TOKEN = process.env.LIVE_SMOKE_REQUIRE_TOKEN === '1';
+
+if (!API || !TENANT) {
+  console.error('✗ live-smoke: set TEAMKB_API_URL and TEAMKB_TENANT_ID to the team brain you want to check');
+  process.exit(2);
+}
 
 let failed = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);

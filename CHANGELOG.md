@@ -20,6 +20,11 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Changed
 
+- The macOS team installer (`onboarding/install-bobs-big-brain.command`) is now a template: the brain admin
+  fills in `API_URL` and `TENANT_ID`, or the teammate is asked for them, instead of the file shipping one
+  team's tailnet address, tenant and admin name. `smoke/live-smoke.mjs` likewise requires `TEAMKB_API_URL`
+  and `TEAMKB_TENANT_ID` and exits 2 without them, rather than defaulting to a specific server.
+
 - Bundle registrar `a1c14c8`, which pins qmd 2.9.0 (was 2.5.3): the redaction scrub now cleans
   qmd 2.9.0's per-document tables, and the owned-runtime and recovery checks expect 2.9.0. The
   lock's qmd version, the smoke workflow's qmd install and the recovery help text follow. qmd's
