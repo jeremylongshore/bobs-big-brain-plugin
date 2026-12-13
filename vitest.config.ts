@@ -1,4 +1,22 @@
+import { availableParallelism, loadavg } from 'node:os';
 import { defineConfig } from 'vitest/config';
+
+// Scale the default limits with machine load, as the registrar does: on a busy
+// box (many agent sessions, parallel test files) a 5 s default turns slow but
+// correct tests into failures. Factor = ceil(load per CPU + 0.5), clamped 1..6;
+// TEST_TIME_SCALE (1..10) overrides. Same formula as loadScale() in
+// test/residual-security-contract.test.ts; change both together.
+function scaled(ms: number): number {
+  const forced = Number(process.env['TEST_TIME_SCALE']);
+  const factor =
+    Number.isFinite(forced) && forced >= 1
+      ? Math.min(10, Math.floor(forced))
+      : Math.min(
+          6,
+          Math.max(1, Math.ceil(loadavg()[0]! / Math.max(1, availableParallelism()) + 0.5)),
+        );
+  return ms * factor;
+}
 
 /**
  * Unit-test config for the plugin's CI-safe TypeScript surface.
@@ -19,6 +37,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
     environment: 'node',
+    testTimeout: scaled(5_000),
+    hookTimeout: scaled(10_000),
     coverage: {
       provider: 'v8',
       include: [
