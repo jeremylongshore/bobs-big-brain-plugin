@@ -39467,6 +39467,11 @@ function findOnPath(name, env, isExecutable) {
 var import_node_crypto13 = require("node:crypto");
 var import_node_fs11 = require("node:fs");
 var import_node_path12 = require("node:path");
+
+// ../bobs-big-brain-registrar/packages/qmd-adapter/dist/qmd-pin.js
+var PINNED_QMD_VERSION = "2.9.0";
+
+// ../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/resolve-command.js
 var QMD_RUNTIME_ENV = "TEAMKB_QMD_RUNTIME";
 var MANIFEST_LIMIT = 8 * 1024 * 1024;
 var SOURCE_LIMIT = 128 * 1024;
@@ -39578,12 +39583,13 @@ function dependencyVersions(manifest) {
     return result;
   };
   const qmd = node(projection["root"], "@tobilu/qmd");
-  if (qmd["version"] !== "2.5.3")
-    throw new OwnedQmdRuntimeError("qmd 2.5.3 is required");
+  if (qmd["version"] !== PINNED_QMD_VERSION)
+    throw new OwnedQmdRuntimeError(`qmd ${PINNED_QMD_VERSION} is required`);
   const deps = record2(qmd["dependencies"], "qmd dependency edges");
   return {
-    qmdVersion: "2.5.3",
-    sdkVersion: text2(node(deps["@modelcontextprotocol/sdk"], "@modelcontextprotocol/sdk")["version"], "SDK version"),
+    qmdVersion: PINNED_QMD_VERSION,
+    // qmd 2.9 serves MCP through @modelcontextprotocol/server (2.5 used /sdk).
+    mcpServerVersion: text2(node(deps["@modelcontextprotocol/server"], "@modelcontextprotocol/server")["version"], "MCP server version"),
     zodVersion: text2(node(deps["zod"], "zod")["version"], "Zod version")
   };
 }
@@ -40286,8 +40292,8 @@ function inspectRecoveryQmdRegistry(options) {
   if (options.qmdRuntime === void 0)
     throw new Error("Explicit owned runtime required");
   const selected = resolveQmdCommand({ ownedRuntime: options.qmdRuntime });
-  if (selected.provenance.source !== "owned" || selected.provenance.runtime?.qmdVersion !== "2.5.3")
-    throw new Error("Strict recovery requires the owned qmd2.5.3 profile");
+  if (selected.provenance.source !== "owned" || selected.provenance.runtime?.qmdVersion !== PINNED_QMD_VERSION)
+    throw new Error(`Strict recovery requires the owned qmd ${PINNED_QMD_VERSION} profile`);
   const bindings = {};
   bindDirectory(options.basePath, bindings, true);
   bindDirectory(options.exportDir, bindings, true);
@@ -40328,7 +40334,7 @@ function inspectRecoveryQmdRegistry(options) {
       throw new Error("Recovery registry path changed during inspection");
   }
   return {
-    profile: "qmd-2.5.3",
+    profile: `qmd-${PINNED_QMD_VERSION}`,
     state: complete ? "complete" : "partial",
     tenantId: options.tenantId,
     registryPath,

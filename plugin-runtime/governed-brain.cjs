@@ -47791,6 +47791,15 @@ var init_resolve_binary = __esm({
   }
 });
 
+// ../bobs-big-brain-registrar/packages/qmd-adapter/dist/qmd-pin.js
+var PINNED_QMD_VERSION;
+var init_qmd_pin = __esm({
+  "../bobs-big-brain-registrar/packages/qmd-adapter/dist/qmd-pin.js"() {
+    "use strict";
+    PINNED_QMD_VERSION = "2.9.0";
+  }
+});
+
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/resolve-command.js
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -47893,12 +47902,13 @@ function dependencyVersions(manifest) {
     return result;
   };
   const qmd = node(projection["root"], "@tobilu/qmd");
-  if (qmd["version"] !== "2.5.3")
-    throw new OwnedQmdRuntimeError("qmd 2.5.3 is required");
+  if (qmd["version"] !== PINNED_QMD_VERSION)
+    throw new OwnedQmdRuntimeError(`qmd ${PINNED_QMD_VERSION} is required`);
   const deps = record2(qmd["dependencies"], "qmd dependency edges");
   return {
-    qmdVersion: "2.5.3",
-    sdkVersion: text(node(deps["@modelcontextprotocol/sdk"], "@modelcontextprotocol/sdk")["version"], "SDK version"),
+    qmdVersion: PINNED_QMD_VERSION,
+    // qmd 2.9 serves MCP through @modelcontextprotocol/server (2.5 used /sdk).
+    mcpServerVersion: text(node(deps["@modelcontextprotocol/server"], "@modelcontextprotocol/server")["version"], "MCP server version"),
     zodVersion: text(node(deps["zod"], "zod")["version"], "Zod version")
   };
 }
@@ -48003,6 +48013,7 @@ var init_resolve_command = __esm({
     import_node_fs9 = require("node:fs");
     import_node_path8 = require("node:path");
     init_resolve_binary();
+    init_qmd_pin();
     QMD_RUNTIME_ENV = "TEAMKB_QMD_RUNTIME";
     MANIFEST_LIMIT = 8 * 1024 * 1024;
     SOURCE_LIMIT = 128 * 1024;
@@ -49887,8 +49898,8 @@ var init_weights_manifest = __esm({
     "use strict";
     QMD_WEIGHTS_MANIFEST = {
       schemaVersion: 1,
-      qmd: { npmPackage: "@tobilu/qmd", version: "2.5.3" },
-      note: "Embedding + query-expansion hashes captured under qmd 2.0.1; re-confirm against the canonical 2.5.3 model set before the semantic path ships (bead 0t9.3). The reranker hash was re-verified against the on-disk GGUF on 2026-07-19 (B1) and is actively served by bbb-reranker.service.",
+      qmd: { npmPackage: "@tobilu/qmd", version: "2.9.0" },
+      note: "Embedding + query-expansion hashes captured under qmd 2.0.1; re-confirm against the canonical 2.9.0 model set before the semantic path ships (bead 0t9.3). The reranker hash was re-verified against the on-disk GGUF on 2026-07-19 (B1) and is actively served by bbb-reranker.service.",
       models: [
         {
           id: "embedding",
@@ -50842,20 +50853,37 @@ function checkTable(db, shape) {
       problems.push(`${shape.table} is an external-content or contentless FTS5 table`);
     }
   }
+  if (shape.mustBeEmpty === true) {
+    const row2 = db.prepare(`SELECT count(*) AS n FROM "${shape.table}"`).get();
+    if (row2.n > 0) {
+      problems.push(`${shape.table} holds ${row2.n} row(s); the scrub does not clean it`);
+    }
+  }
   const actual = columnsOf(db, shape.table);
   if (!sameSet(actual, shape.columns)) {
     problems.push(`${shape.table} columns are [${[...actual].sort().join(", ")}], expected [${[...shape.columns].sort().join(", ")}]`);
   }
   return problems;
 }
-function checkSchema(db, expected) {
-  return expected.flatMap((shape) => checkTable(db, shape));
+function checkSchema(db, expected, strict) {
+  const problems = expected.flatMap((shape) => checkTable(db, shape));
+  if (strict !== void 0) {
+    const known = new Set(expected.map((shape) => shape.table));
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
+    for (const { name } of tables) {
+      if (known.has(name) || strict.allowed.some((pattern) => pattern.test(name)))
+        continue;
+      problems.push(`table ${name} is not known to the scrub`);
+    }
+  }
+  return problems;
 }
-var PINNED_QMD_VERSION, QMD_INDEX_SCHEMA, NATIVE_INDEX_SCHEMA, DENSE_INDEX_SCHEMA;
+var QMD_TRANSIENT_FTS_TABLE, QMD_INDEX_SCHEMA, QMD_INDEX_STRICT, NATIVE_INDEX_SCHEMA, DENSE_INDEX_SCHEMA;
 var init_schema_guard = __esm({
   "../bobs-big-brain-registrar/packages/qmd-adapter/dist/scrub/schema-guard.js"() {
     "use strict";
-    PINNED_QMD_VERSION = "2.5.3";
+    init_qmd_pin();
+    QMD_TRANSIENT_FTS_TABLE = /^documents_fts_(rebuild|snapshot)(_|$)/;
     QMD_INDEX_SCHEMA = [
       {
         table: "documents",
@@ -50868,8 +50896,88 @@ var init_schema_guard = __esm({
         columns: ["hash", "seq", "pos", "model", "embedded_at", "embed_fingerprint", "total_chunks"],
         optional: true
       },
-      { table: "llm_cache", columns: ["hash", "result", "created_at"], optional: true }
+      { table: "llm_cache", columns: ["hash", "result", "created_at"], optional: true },
+      // Added in qmd 2.9.0 and filled on every update, even keyword-only: the
+      // document's front matter as JSON, its values one per row, and its path and
+      // hash. The scrub deletes these rows for every document it removes.
+      {
+        table: "document_metadata",
+        columns: [
+          "document_id",
+          "metadata_json",
+          "extraction_version",
+          "extraction_error",
+          "extracted_at"
+        ],
+        optional: true
+      },
+      {
+        table: "document_metadata_values",
+        columns: [
+          "document_id",
+          "key",
+          "ordinal",
+          "value_type",
+          "text_value",
+          "number_value",
+          "boolean_value"
+        ],
+        optional: true
+      },
+      {
+        table: "file_sync_state",
+        columns: ["collection", "relative_path", "mtime_ms", "size", "content_hash", "document_id"],
+        optional: true
+      },
+      // qmd 2.9.0 vector layout (empty unless `qmd embed` runs; this system never
+      // runs it). Rows are removed with their content hash.
+      { table: "vector_rows", columns: ["id", "hash", "seq", "collection_id"], optional: true },
+      { table: "vector_collection_ids", columns: ["id", "name"], optional: true },
+      // Collection registry and settings: names, paths and globs, no document text.
+      {
+        table: "store_collections",
+        columns: [
+          "name",
+          "path",
+          "pattern",
+          "ignore_patterns",
+          "include_by_default",
+          "update_command",
+          "context"
+        ],
+        optional: true
+      },
+      { table: "store_config", columns: ["key", "value"], optional: true },
+      // qmd document processors: never enabled here, so never cleaned. Any row is a refusal.
+      { table: "processor_modes", columns: ["collection"], optional: true, mustBeEmpty: true },
+      {
+        table: "processor_outputs",
+        columns: ["collection", "source", "path", "hash", "current"],
+        optional: true,
+        mustBeEmpty: true
+      },
+      {
+        table: "processor_sources",
+        columns: ["collection", "source", "fingerprint", "output_count"],
+        optional: true,
+        mustBeEmpty: true
+      },
+      {
+        table: "processor_specs",
+        columns: ["collection", "spec"],
+        optional: true,
+        mustBeEmpty: true
+      }
     ];
+    QMD_INDEX_STRICT = {
+      allowed: [
+        /^sqlite_/,
+        /^documents_fts_(config|content|data|docsize|idx)$/,
+        /^vectors_vec(_|$)/,
+        /^vectors_by_collection(_|$)/,
+        QMD_TRANSIENT_FTS_TABLE
+      ]
+    };
     NATIVE_INDEX_SCHEMA = [
       { table: "docs", columns: ["id", "collection", "content"], fts5: true },
       { table: "files", columns: ["path", "doc_id", "mtime_ms"], optional: true }
@@ -50894,7 +51002,10 @@ function emptyCounts() {
     orphanContent: 0,
     orphanVectors: 0,
     cacheRows: 0,
-    fileRows: 0
+    fileRows: 0,
+    metadataRows: 0,
+    syncRows: 0,
+    transientTables: 0
   };
 }
 function totalRemovals(counts) {
@@ -50943,6 +51054,21 @@ function planQmd(db, ctx) {
   counts.orphanContent = orphanHashes.length;
   const orphanVectors = hasTable(db, "content_vectors") ? db.prepare("SELECT hash, seq FROM content_vectors").all().filter((row) => !keepHashes.has(row.hash)) : [];
   counts.orphanVectors = orphanVectors.length;
+  const orphanByDocument = (table) => hasTable(db, table) ? db.prepare(`SELECT rowid AS r, document_id AS d FROM "${table}"`).all().filter((row) => row.d === null || !keepIds.has(row.d)).map((row) => row.r) : [];
+  const metadataRowids = orphanByDocument("document_metadata");
+  const metadataValueRowids = orphanByDocument("document_metadata_values");
+  const syncRowids = orphanByDocument("file_sync_state");
+  counts.metadataRows = metadataRowids.length + metadataValueRowids.length;
+  counts.syncRows = syncRowids.length;
+  const orphanVectorRows = hasTable(db, "vector_rows") ? db.prepare("SELECT id, hash FROM vector_rows").all().filter((row) => !keepHashes.has(row.hash)).map((row) => row.id) : [];
+  counts.orphanVectors += orphanVectorRows.length;
+  const transientAll = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name).filter((name) => QMD_TRANSIENT_FTS_TABLE.test(name));
+  const transientSet = new Set(transientAll);
+  const transientTables = transientAll.filter((name) => {
+    const shadow = /^(.*)_(config|content|data|docsize|idx)$/.exec(name);
+    return shadow === null || !transientSet.has(shadow[1]);
+  });
+  counts.transientTables = transientTables.length;
   const hasCache = hasTable(db, "llm_cache");
   counts.cacheRows = hasCache ? db.prepare("SELECT count(*) AS n FROM llm_cache").get().n : 0;
   return {
@@ -50960,6 +51086,17 @@ function planQmd(db, ctx) {
         delVector.run(row.hash, row.seq);
       if (hasCache)
         target.exec("DELETE FROM llm_cache");
+      runDeletes(target, "DELETE FROM document_metadata WHERE rowid = ?", metadataRowids);
+      runDeletes(target, "DELETE FROM document_metadata_values WHERE rowid = ?", metadataValueRowids);
+      runDeletes(target, "DELETE FROM file_sync_state WHERE rowid = ?", syncRowids);
+      if (hasTable(target, "vectors_by_collection")) {
+        runDeletes(target, "DELETE FROM vectors_by_collection WHERE rowid = ?", orphanVectorRows.map((id2) => BigInt(id2)));
+      }
+      runDeletes(target, "DELETE FROM vector_rows WHERE id = ?", orphanVectorRows);
+      for (const name of transientTables) {
+        if (hasTable(target, name))
+          target.exec(`DROP TABLE "${name.replaceAll('"', '""')}"`);
+      }
       target.exec("INSERT INTO documents_fts(documents_fts) VALUES ('rebuild')");
       target.exec("INSERT INTO documents_fts(documents_fts) VALUES ('optimize')");
     }
@@ -51034,8 +51171,9 @@ function planDense(db, ctx) {
   };
 }
 function prepareVec(db, kind) {
-  if (kind.vecTable !== null)
-    loadVecIfNeeded(db, kind.vecTable);
+  for (const table of kind.vecTables)
+    if (loadVecIfNeeded(db, table))
+      return;
 }
 var INDEX_FILE_KINDS;
 var init_index_files = __esm({
@@ -51049,21 +51187,22 @@ var init_index_files = __esm({
         kind: "qmd",
         relativePath: "cache/qmd/index.sqlite",
         schema: QMD_INDEX_SCHEMA,
-        vecTable: "vectors_vec",
+        strict: QMD_INDEX_STRICT,
+        vecTables: ["vectors_vec", "vectors_by_collection"],
         plan: planQmd
       },
       {
         kind: "native",
         relativePath: "native-fts5.sqlite",
         schema: NATIVE_INDEX_SCHEMA,
-        vecTable: null,
+        vecTables: [],
         plan: planNative
       },
       {
         kind: "dense",
         relativePath: "dense-vec.sqlite",
         schema: DENSE_INDEX_SCHEMA,
-        vecTable: "dense_vec",
+        vecTables: ["dense_vec"],
         plan: planDense
       }
     ];
@@ -51109,7 +51248,7 @@ function dryRunFile(path2, kind, ctx, report) {
   const db = openForDryRun(path2);
   try {
     prepareVec(db, kind);
-    const problems = checkSchema(db, kind.schema);
+    const problems = checkSchema(db, kind.schema, kind.strict);
     if (problems.length > 0) {
       report.status = "schema_refused";
       report.errors.push(...problems);
@@ -51165,7 +51304,7 @@ function liveScrubFile(path2, kind, ctx, report, opts) {
   const db = openForScrub(path2, opts.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS);
   try {
     prepareVec(db, kind);
-    const problems = checkSchema(db, kind.schema);
+    const problems = checkSchema(db, kind.schema, kind.strict);
     if (problems.length > 0) {
       report.status = "schema_refused";
       report.errors.push(...problems);
@@ -51295,7 +51434,10 @@ function countsJson(counts) {
     orphan_content: counts.orphanContent,
     orphan_vectors: counts.orphanVectors,
     cache_rows: counts.cacheRows,
-    file_rows: counts.fileRows
+    file_rows: counts.fileRows,
+    metadata_rows: counts.metadataRows,
+    sync_rows: counts.syncRows,
+    transient_tables: counts.transientTables
   };
 }
 function fileJson(file) {
@@ -58867,8 +59009,8 @@ function inspectRecoveryQmdRegistry(options) {
   if (options.qmdRuntime === void 0)
     throw new Error("Explicit owned runtime required");
   const selected = resolveQmdCommand({ ownedRuntime: options.qmdRuntime });
-  if (selected.provenance.source !== "owned" || selected.provenance.runtime?.qmdVersion !== "2.5.3")
-    throw new Error("Strict recovery requires the owned qmd2.5.3 profile");
+  if (selected.provenance.source !== "owned" || selected.provenance.runtime?.qmdVersion !== PINNED_QMD_VERSION)
+    throw new Error(`Strict recovery requires the owned qmd ${PINNED_QMD_VERSION} profile`);
   const bindings = {};
   bindDirectory(options.basePath, bindings, true);
   bindDirectory(options.exportDir, bindings, true);
@@ -58909,7 +59051,7 @@ function inspectRecoveryQmdRegistry(options) {
       throw new Error("Recovery registry path changed during inspection");
   }
   return {
-    profile: "qmd-2.5.3",
+    profile: `qmd-${PINNED_QMD_VERSION}`,
     state: complete ? "complete" : "partial",
     tenantId: options.tenantId,
     registryPath,
@@ -58953,6 +59095,7 @@ var init_registry = __esm({
     init_real_executor();
     init_resolve_command();
     init_registry_files();
+    init_qmd_pin();
   }
 });
 

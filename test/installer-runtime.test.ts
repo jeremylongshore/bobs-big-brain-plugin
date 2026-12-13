@@ -45,8 +45,8 @@ function owned(root: string): QmdCommandProvenance {
       declaredRoot: root,
       root,
       manifestSha256: 'a'.repeat(64),
-      qmdVersion: '2.5.3',
-      sdkVersion: '1.32.2',
+      qmdVersion: '2.9.0',
+      mcpServerVersion: '2.4.0',
       zodVersion: '4.6.7',
       nodeAbi: '127',
       lockSha256: 'b'.repeat(64),
@@ -199,7 +199,7 @@ console.log(JSON.stringify(selectedQmdEnvironment({source:'env',executable:'tool
       prefix: [],
     };
     expect(
-      qmdAvailabilityOutcome(checked(0, selected, 'qmd 2.5.3'), {
+      qmdAvailabilityOutcome(checked(0, selected, 'qmd 2.9.0'), {
         TEAMKB_QMD_BIN: '/selected/qmd',
         TEAMKB_QMD_RUNTIME: 'broken unused declaration',
       }).available,
@@ -222,7 +222,7 @@ console.log(JSON.stringify(selectedQmdEnvironment({source:'env',executable:'tool
     const f = fixture();
     const timedOut = {
       provenance: owned(f.root),
-      result: { exitCode: 124, stdout: 'qmd 2.5.3\n', stderr: '' },
+      result: { exitCode: 124, stdout: 'qmd 2.9.0\n', stderr: '' },
     };
     expect(() => qmdAvailabilityOutcome(timedOut, {})).toThrow(/exited with code 124/);
     expect(qmdAvailabilityOutcome({ ...timedOut, provenance: null }, {})).toMatchObject({

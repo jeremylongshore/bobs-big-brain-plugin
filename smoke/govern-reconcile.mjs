@@ -78,7 +78,7 @@ const byTitle = (t) => memories().find((m) => m.title === t);
 const fakeBin = join(WORK, 'fake-bin');
 mkdirSync(fakeBin, { recursive: true });
 const FAKE_QMD = join(fakeBin, 'qmd');
-writeFileSync(FAKE_QMD, '#!/bin/sh\n[ "$1" = "--version" ] && echo "qmd 2.5.3"\nexit 0\n');
+writeFileSync(FAKE_QMD, '#!/bin/sh\n[ "$1" = "--version" ] && echo "qmd 2.9.0"\nexit 0\n');
 chmodSync(FAKE_QMD, 0o755);
 
 // PATH for the server: a private dir holding ONLY a node symlink. Using node's own

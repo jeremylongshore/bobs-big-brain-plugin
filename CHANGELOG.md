@@ -8,6 +8,15 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ## [Unreleased]
 
+### Changed
+
+- Bundle registrar `a1c14c8`, which pins qmd 2.9.0 (was 2.5.3): the redaction scrub now cleans
+  qmd 2.9.0's per-document tables, and the owned-runtime and recovery checks expect 2.9.0. The
+  lock's qmd version, the smoke workflow's qmd install and the recovery help text follow. qmd's
+  title and full-text rules that recovery verification copies are unchanged in 2.9.0 (checked on
+  a real 2.9.0 index). Install qmd 2.9.0 alongside this build: `bun add -g @tobilu/qmd@2.9.0` or
+  `npm install -g @tobilu/qmd@2.9.0`.
+
 ### Added
 
 - Add `node plugin-runtime/bootstrap.cjs govern`: one governance pass (dedupe, policy, secret checks,

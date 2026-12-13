@@ -21,18 +21,18 @@
     "govern": {
       "name": "bobs-big-brain-registrar",
       "version": "0.8.0",
-      "commit": "c8e02032ea3e63b649db5050e8965663b7171be9",
+      "commit": "a1c14c8af0b70d16a67692f5e65483569462dac5",
       "registry": "bundled",
       "role": "INTKB \u2014 deterministic dedupe -> policy -> promote + the SHA-256 hash-chained audit + external anchor; dense retrieval default-on (#328/#334). Public monorepo; compiled into plugin-runtime/governed-brain.cjs, never published to a registry.",
-      "bundleSha256": "384869c7ce9f5582abc20671fd530a75c21ea7a6b96881aad23d35f9536836f1",
-      "qmdCommandHelperSha256": "dd655ec1d7fab3d517aec7c5c597e6eecd6ca502ed537d00befab86e77b77235",
-      "localReviewHelperSha256": "ab1d48664ac2c11ae495a0db9f139ddff68912fb012f73466bbd7b9984736f4d",
-      "localRecoveryHelperSha256": "48c60db09ebc44c828a74e43e5300307c92b235be333cae5888939e3f7f74aca"
+      "bundleSha256": "3b3ed5216258706f2fb78f2bad0481f41a362b440258ccfd91a4faa6829356a3",
+      "qmdCommandHelperSha256": "67aea2092516b79cc2927d46a98f2354c67057ffe991d999a893e1a9f1e7c790",
+      "localReviewHelperSha256": "d4966c0195125e2fc598ce59e41ea59a7404da8769a415c93eb543ef4f9a9d39",
+      "localRecoveryHelperSha256": "02494ea1499052e6768421ce75d521375b2f6f56eb8e0423d559ef68e0899b8f"
     },
     "retrieve": {
       "name": "qmd",
       "npmPackage": "@tobilu/qmd",
-      "version": "2.5.3",
+      "version": "2.9.0",
       "acceptedRange": ">=2.0.0 <3.0.0",
       "registry": "external-path",
       "role": "tobi's qmd \u2014 on-device hybrid search (BM25 + vector + LLM rerank). External PATH prerequisite; every hit is a qmd:// citation. Govern degrades gracefully if absent (capture/promote/audit still complete; only the post-promote index refresh waits)."

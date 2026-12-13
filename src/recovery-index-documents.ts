@@ -1,4 +1,4 @@
-/** Read-only qmd2.5.3 payload verification, including retained inactive content. */
+/** Read-only qmd payload verification (pinned 2.9.0), including retained inactive content. */
 import { createHash } from "node:crypto";
 import Database from "better-sqlite3";
 import { getExportableCollections } from "@qmd-team-intent-kb/qmd-adapter";
@@ -19,7 +19,7 @@ function requireTenant(text: string, tenantId: string): void {
     throw new Error("Recovery qmd retains a foreign or unattributed payload");
 }
 
-/** Pinned qmd2.5.3 Markdown extractor (including its Notes special case). */
+/** qmd's Markdown title extractor (including its Notes special case); unchanged from 2.5.3 to 2.9.0. */
 function documentTitle(text: string, path: string): string {
   const match = text.match(/^##?\s+(.+)$/m);
   if (match) {
@@ -108,7 +108,7 @@ export function verifyRecoveryIndexDocuments(
           throw new Error(
             "Recovery qmd active documents differ from canonical export",
           );
-        // qmd's pinned v2.5.3 FTS projection spaces CJK runs; check the exact projection.
+        // qmd's FTS projection spaces CJK runs (2.5.3 and 2.9.0 alike); check the exact projection.
         const normalize = (text: string) =>
           text.replace(
             /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu,

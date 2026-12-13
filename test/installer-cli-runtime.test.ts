@@ -43,8 +43,8 @@ function owned(root: string): QmdCommandProvenance {
       declaredRoot: root,
       root,
       manifestSha256: 'a'.repeat(64),
-      qmdVersion: '2.5.3',
-      sdkVersion: '1.32.2',
+      qmdVersion: '2.9.0',
+      mcpServerVersion: '2.4.0',
       zodVersion: '4.6.7',
       nodeAbi: '127',
       lockSha256: 'b'.repeat(64),
@@ -171,7 +171,7 @@ async function run(
   full = false,
   clean = false,
   exitCode = 0,
-  versionStdout = exitCode === 0 ? 'qmd 2.5.3' : '',
+  versionStdout = exitCode === 0 ? 'qmd 2.9.0' : '',
 ) {
   const child = spawn(
     process.execPath,
