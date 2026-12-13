@@ -17,7 +17,7 @@ const HELP = `Usage: governed-second-brain-recovery <apply|repair> [options]
   --plan PATH --digest SHA256       Private, reviewed Registrar recovery envelope
   --source-export PATH             Existing private source-tenant export root
   --target-export PATH             Existing private target-tenant export root
-  --qmd-root PATH --qmd-sha256 SHA   Explicit owned qmd2.5.3 runtime and manifest pin
+  --qmd-root PATH --qmd-sha256 SHA   Explicit owned qmd 2.9.0 runtime and manifest pin
   --origin-secret-file PATH        Explicit apply key; forbidden for repair
   --exception-manifest PATH         Optional canonical migration exceptions
   --exception-sha256 SHA            Independently expected canonical manifest hash

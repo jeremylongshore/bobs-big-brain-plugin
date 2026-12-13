@@ -142,7 +142,7 @@ No MCP review tool or general policy-flag approval override is added.
 `bin/recovery.mjs` exposes `governed-second-brain-recovery apply|repair` for a
 private Registrar recovery envelope and independently reviewed digest. It refuses
 effective team configuration before native/helper loading, requires Linux Node22,
-and never installs dependencies. The explicit owned qmd2.5.3 manifest pin and
+and never installs dependencies. The explicit owned qmd 2.9.0 manifest pin and
 existing private source/target export and tenant index roots are prerequisites.
 The source roots need the five canonical export directories before execution.
 

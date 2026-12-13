@@ -16,7 +16,7 @@ const state = vi.hoisted<State>(() => ({
   instances: [],
   passedExecutors: [],
   commands: [],
-  result: { stdout: 'qmd 2.5.3', stderr: '', exitCode: 0 },
+  result: { stdout: 'qmd 2.9.0', stderr: '', exitCode: 0 },
   provenance: null,
 }));
 const dense = vi.hoisted(() => ({ token: 'shared dense config' }));
@@ -54,7 +54,7 @@ beforeEach(() => {
   state.instances = [];
   state.passedExecutors = [];
   state.commands = [];
-  state.result = { stdout: 'qmd 2.5.3', stderr: '', exitCode: 0 };
+  state.result = { stdout: 'qmd 2.9.0', stderr: '', exitCode: 0 };
   state.provenance = null;
 });
 afterEach(() => vi.restoreAllMocks());
@@ -140,8 +140,8 @@ describe('shared local qmd binding', () => {
         declaredRoot: '/owned-alias',
         root: '/owned',
         manifestSha256: 'a'.repeat(64),
-        qmdVersion: '2.5.3',
-        sdkVersion: '1.32.2',
+        qmdVersion: '2.9.0',
+        mcpServerVersion: '2.4.0',
         zodVersion: '4.6.7',
         nodeAbi: '127',
         lockSha256: 'b'.repeat(64),

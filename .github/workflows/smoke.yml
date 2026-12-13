@@ -50,7 +50,7 @@ jobs:
 
       - name: Install pinned qmd (best-effort — enables the search assertion)
         continue-on-error: true
-        run: npm install -g @tobilu/qmd@2.5.3
+        run: npm install -g @tobilu/qmd@2.9.0
 
       - name: Smoke — capture -> govern -> audit-verify -> search
         run: node smoke/smoke.mjs

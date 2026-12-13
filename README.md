@@ -104,7 +104,7 @@ remote durability. Existing policies are preserved without automatic approval.
 `governed-second-brain-recovery apply|repair` completes maintenance for an
 explicitly reviewed Registrar recovery plan. Use `--help` for required paths and
 independent digest pins. This separate command requires Linux Node22, existing
-native setup, an owned qmd2.5.3 runtime, and separate existing private export and
+native setup, an owned qmd 2.9.0 runtime, and separate existing private export and
 index roots for the source and target tenants. Each export root must contain
 `curated`, `decisions`, `guides`, `archive`, and `bulk` directories.
 
