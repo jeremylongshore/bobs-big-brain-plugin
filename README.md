@@ -368,9 +368,11 @@ In team mode the tool surface is **`brain_search`** + **`brain_status`** (read),
 **`brain_capture`** (propose), **`brain_inbox`** / **`brain_approve`** / **`brain_reject`** /
 **`brain_transition`** (admin review and lifecycle), and **`brain_holds`** /
 **`brain_hold_recommend`** (see the human-escalation hold queue and attach a recommendation;
-resolving a hold is a person's decision and is not a tool). Govern runs server-side, so there's no client
-`brain_govern`: **the model proposes, the server disposes**, and each promotion gets a hash-chained
-receipt. A member token can read + propose; admin actions return a clear 403 otherwise.
+resolving a hold is a person's decision and is not a tool). There is no client `brain_govern`:
+governance runs on the server host, as a scheduled `govern` pass the server's operator sets up (see
+"Governing a team server's captures" below). Until a pass runs, a capture waits and search does not show
+it. **The model proposes, the server disposes**, and each promotion gets a hash-chained receipt. A
+member token can read + propose; admin actions return a clear 403 otherwise.
 
 > Team mode has **no native-store dependency** — its built-ins, SDK and schemas are bundled, so it
 > runs straight from a marketplace clone with zero build.
@@ -461,7 +463,9 @@ secret checks, promotion and receipts as `brain_govern`. Admin captures are prom
 go to the review queue, where a person on the server decides with `brain-admin candidates` (registrar
 deploy README). It prints the pass as JSON and exits 0 on success, 1 on failure, and 2 without
 `TEAMKB_TENANT_ID` or when team mode is configured: it runs on the server host, never through the API.
-Schedule it with cron or a systemd timer.
+Schedule it with cron or a systemd timer. Its promotions become searchable at the team API's next
+stale-index check (`TEAMKB_INDEX_REFRESH_INTERVAL_SECONDS`; the registrar's container image and
+bare-Linux unit set 60 seconds).
 
 #### Remote MCP over HTTP (for clients that only take a URL)
 
