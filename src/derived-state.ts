@@ -5,6 +5,7 @@ import type {
   IndexStateRepository,
 } from '@qmd-team-intent-kb/store';
 import type {
+  DenseIndexReport,
   ResolvedQmdBinary,
   QmdCommandProvenance,
   QmdError,
@@ -44,6 +45,13 @@ export interface DerivedSummary {
    * tenant, clearing the derived staleness gauge up to the pre-chain watermark.
    */
   indexRecorded?: boolean;
+  /**
+   * The embedding (dense) index sync that follows a successful keyword update.
+   * Absent when dense is off or the keyword update failed. `serviceDown: true`
+   * means the embedder was unreachable and the dense index stays behind; it
+   * never fails the pass.
+   */
+  dense?: DenseIndexReport;
   qmdBinary?: ResolvedQmdBinary;
   qmdCommand?: QmdCommandProvenance;
 }
@@ -111,6 +119,7 @@ export async function refreshDerivedState(
   // Governance/export/audit still complete when the refresh fails.
   let indexUpdated = false;
   let indexError: string | undefined;
+  let dense: DenseIndexReport | undefined;
   let qmdCommand: QmdCommandProvenance | undefined;
   let qmdBinary: ResolvedQmdBinary | undefined;
   try {
@@ -121,6 +130,12 @@ export async function refreshDerivedState(
       const upd = await binding.adapter.update();
       if (!upd.ok) throw new Error(describeQmdError(upd.error));
       indexUpdated = true;
+      // Bring the embedding index along, as the registrar's reindex() does.
+      // Without it the keyword index is marked current, the heal's staleness
+      // gate never runs a full reindex, and the dense index silently freezes
+      // (it did, from 2026-10-23 to 2026-12-13). Never throws; an embedder
+      // outage comes back as serviceDown.
+      dense = (await binding.adapter.denseSync()) ?? undefined;
     } finally {
       qmdCommand = binding.provenance() ?? undefined;
       qmdBinary = legacyQmdBinary(qmdCommand ?? null);
@@ -152,6 +167,7 @@ export async function refreshDerivedState(
     indexUpdated,
     indexError,
     ...(indexRecorded !== undefined ? { indexRecorded } : {}),
+    ...(dense !== undefined ? { dense } : {}),
     ...(qmdBinary !== undefined ? { qmdBinary } : {}),
     ...(qmdCommand !== undefined ? { qmdCommand } : {}),
   };

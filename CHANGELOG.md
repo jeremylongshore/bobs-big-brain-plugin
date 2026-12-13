@@ -8,6 +8,16 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ## [Unreleased]
 
+### Fixed
+
+- **Govern now keeps the embedding (dense) index current.** The refresh after a
+  govern pass updated only the keyword index and then marked the tenant
+  indexed, so the nightly heal never ran the full reindex that syncs dense, and
+  the dense index stopped taking new memories. On our brain it held nothing
+  newer than 2026-10-23. The refresh now runs the dense sync after the keyword
+  update and reports it as `dense` in the pass summary. An unreachable embedder
+  is reported (`serviceDown: true`) and never fails the pass.
+
 ### Changed
 
 - Bundle registrar `a1c14c8`, which pins qmd 2.9.0 (was 2.5.3): the redaction scrub now cleans
