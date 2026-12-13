@@ -65003,6 +65003,7 @@ async function refreshDerivedState(config2, deps) {
   }
   let indexUpdated = false;
   let indexError;
+  let dense;
   let qmdCommand;
   let qmdBinary;
   try {
@@ -65013,6 +65014,7 @@ async function refreshDerivedState(config2, deps) {
       const upd = await binding2.adapter.update();
       if (!upd.ok) throw new Error(describeQmdError(upd.error));
       indexUpdated = true;
+      dense = await binding2.adapter.denseSync() ?? void 0;
     } finally {
       qmdCommand = binding2.provenance() ?? void 0;
       qmdBinary = legacyQmdBinary(qmdCommand ?? null);
@@ -65041,6 +65043,7 @@ async function refreshDerivedState(config2, deps) {
     indexUpdated,
     indexError,
     ...indexRecorded !== void 0 ? { indexRecorded } : {},
+    ...dense !== void 0 ? { dense } : {},
     ...qmdBinary !== void 0 ? { qmdBinary } : {},
     ...qmdCommand !== void 0 ? { qmdCommand } : {}
   };
