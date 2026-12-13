@@ -3,7 +3,7 @@ import { appendFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'n
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { availableParallelism, loadavg, tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const rootRequire = createRequire(new URL('../package.json', import.meta.url));
@@ -31,12 +31,27 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
+/**
+ * The child limit catches a hang (an exponential expansion runs far past it),
+ * not slowness, so it scales with machine load the way the registrar's test
+ * limits do (registrar #504): ceil(loadavg1 / cpus + 0.5), clamped 1..6, or
+ * TEST_TIME_SCALE (1..10). A fixed 1.5 s failed at 1.6 s while the whole suite
+ * ran in parallel on a loaded box.
+ */
+function loadScale(): number {
+  const forced = Number(process.env['TEST_TIME_SCALE']);
+  if (Number.isFinite(forced) && forced >= 1) return Math.min(10, Math.floor(forced));
+  const perCpu = loadavg()[0]! / Math.max(1, availableParallelism());
+  return Math.min(6, Math.max(1, Math.ceil(perCpu + 0.5)));
+}
+const CHILD_LIMIT_MS = 1_500 * loadScale();
+
 function child(entry: string, code: string) {
   const root = fixture();
   // These children execute only the selected JS function; they create no descendants.
   return spawnSync(process.execPath, ['-e', code, entry], {
     encoding: 'utf8',
-    timeout: 1_500,
+    timeout: CHILD_LIMIT_MS,
     killSignal: 'SIGKILL',
     cwd: root,
     env: {
