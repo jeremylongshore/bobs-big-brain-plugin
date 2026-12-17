@@ -21,7 +21,7 @@
     "govern": {
       "name": "bobs-big-brain-registrar",
       "version": "0.8.0",
-      "commit": "296e5f85f6c715f1036c377d712f7fc9fdd144af",
+      "commit": "52d2276e506d6c08e926c70fb4dca252abf5947f",
       "registry": "bundled",
       "role": "INTKB \u2014 deterministic dedupe -> policy -> promote + the SHA-256 hash-chained audit + external anchor; dense retrieval default-on (#328/#334). Public monorepo; compiled into plugin-runtime/governed-brain.cjs, never published to a registry.",
       "bundleSha256": "d7291013b2b6b7c817eca65b3cfdde250147b95f01820b90a0aba199295c1ba8",
