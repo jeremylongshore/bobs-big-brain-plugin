@@ -10,15 +10,12 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Fixed
 
-- **Flagged captures now reach the review queue instead of waiting forever.** When a
-  policy rule flagged a capture for a reason no hold covers (internal references such
-  as home paths or a hostname, a contradiction), govern left it in the inbox. No review
-  surface lists the inbox, so it was re-evaluated every night and never decided: our
-  brain had nine such captures, the oldest from July. Govern now moves them to
-  `quarantined`, the queue `brain_inbox` lists, where an admin or the review agent
-  rejects them or a person re-captures a cleaned copy. The batch receipt records each
-  one's flagged outcome. A capture that only missed a hold because the hold queue was
-  full still stays in the inbox and is retried.
+- **Team-mode `brain_inbox` shows the candidates a rule flagged.** It listed only
+  `quarantined` candidates, but the govern sweep leaves a flagged candidate (an internal
+  path or hostname, a contradiction) in the `inbox`, where local review lists it as pending
+  and no team reviewer ever saw it. It now reads both statuses, quarantined first, and
+  tags each row with its `status`; either read failing fails the whole list. The API
+  already promotes and rejects both statuses, and approval still re-runs the rules.
 
 - **Govern now keeps the embedding (dense) index current.** The refresh after a
   govern pass updated only the keyword index and then marked the tenant

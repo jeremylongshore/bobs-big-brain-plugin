@@ -43367,28 +43367,36 @@ async function listInbox(tenantId2, limit) {
   }
   const tenant = await resolveTenant(tenantId2);
   if (tenant === void 0) return jsonResult({ ok: false, error: NO_TENANT });
-  const url = `${API_URL.replace(/\/+$/, "")}/api/candidates?status=quarantined&tenantId=${encodeURIComponent(tenant)}`;
-  let res;
-  try {
-    res = await fetch(url, { method: "GET", headers: authHeaders() });
-  } catch (e) {
-    return jsonResult({ ok: false, error: `could not reach the brain API: ${e instanceof Error ? e.message : String(e)}` });
+  const candidates = [];
+  for (const status2 of ["quarantined", "inbox"]) {
+    const url = `${API_URL.replace(/\/+$/, "")}/api/candidates?status=${status2}&tenantId=${encodeURIComponent(tenant)}`;
+    let res;
+    try {
+      res = await fetch(url, { method: "GET", headers: authHeaders() });
+    } catch (e) {
+      return jsonResult({ ok: false, error: `could not reach the brain API: ${e instanceof Error ? e.message : String(e)}` });
+    }
+    if (!res.ok) return errorResult(res);
+    let rows;
+    try {
+      rows = await res.json();
+    } catch {
+      return jsonResult({ ok: false, error: "the brain returned an unreadable (non-JSON) inbox response" });
+    }
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (typeof r.id !== "string" || r.id.length === 0) continue;
+      candidates.push({
+        id: r.id,
+        status: status2,
+        title: typeof r.title === "string" ? r.title : "",
+        category: typeof r.category === "string" ? r.category : "",
+        author: typeof r.author === "object" && r.author !== null ? r.author.id ?? "" : r.author ?? "",
+        capturedAt: typeof r.capturedAt === "string" ? r.capturedAt : ""
+      });
+    }
   }
-  if (!res.ok) return errorResult(res);
-  let rows;
-  try {
-    rows = await res.json();
-  } catch {
-    return jsonResult({ ok: false, error: "the brain returned an unreadable (non-JSON) inbox response" });
-  }
-  const candidates = (Array.isArray(rows) ? rows : []).filter((r) => typeof r.id === "string" && r.id.length > 0).slice(0, limit).map((r) => ({
-    id: r.id,
-    title: typeof r.title === "string" ? r.title : "",
-    category: typeof r.category === "string" ? r.category : "",
-    author: typeof r.author === "object" && r.author !== null ? r.author.id ?? "" : r.author ?? "",
-    capturedAt: typeof r.capturedAt === "string" ? r.capturedAt : ""
-  }));
-  return jsonResult({ ok: true, tenantId: tenant, count: candidates.length, candidates });
+  const shown = candidates.slice(0, limit);
+  return jsonResult({ ok: true, tenantId: tenant, count: shown.length, candidates: shown });
 }
 async function approveCandidate(candidateId, tenantId2, reason) {
   if (API_URL === void 0 || API_URL === "") {
@@ -43696,7 +43704,7 @@ var init_remote_server = __esm({
     );
     adminTools["brain_inbox"] = server.tool(
       "brain_inbox",
-      "List your team brain's quarantined capture queue \u2014 member proposals held for review, awaiting an admin's promote/reject. ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, title, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
+      "List your team brain's review queue, awaiting an admin's promote/reject: quarantined candidates (member proposals and holds) first, then inbox candidates the govern sweep left because a rule flagged them (an internal path, hostname or contradiction; approval is refused until a cleaned copy is captured). ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, status, title, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
       {
         tenantId: import_zod3.z.string().optional().describe("Tenant to inspect (default: the team tenant)"),
         limit: import_zod3.z.number().int().min(1).max(200).optional().describe("Max candidates to return (default 50)")
@@ -65421,7 +65429,6 @@ function sweepInbox(config2, deps) {
   const existingHashes = new Set(memoryRepo.getContentHashesByTenant(config2.tenantId));
   const outcomes = [];
   const pendingFlips = [];
-  let flaggedToReview = 0;
   const pendingRejections = [];
   for (const candidate of inbox) {
     try {
@@ -65451,12 +65458,7 @@ function sweepInbox(config2, deps) {
           break;
         case "flagged":
           res.flagged++;
-          if (result.hold?.status === "cap_reached") {
-            res.holdCapBlocked++;
-          } else {
-            pendingFlips.push({ id: candidate.id, status: "quarantined" });
-            flaggedToReview++;
-          }
+          if (result.hold?.status === "cap_reached") res.holdCapBlocked++;
           outcomes.push({ candidateId: candidate.id, outcome: "flagged" });
           break;
         case "rejected":
@@ -65477,7 +65479,7 @@ function sweepInbox(config2, deps) {
       );
     }
   }
-  const leftInbox = res.promoted + res.duplicates + res.quarantined + res.held + res.rejected + flaggedToReview;
+  const leftInbox = res.promoted + res.duplicates + res.quarantined + res.held + res.rejected;
   if (leftInbox > 0) {
     memoryRepo.connection.transaction(() => {
       for (const pending of pendingRejections) {

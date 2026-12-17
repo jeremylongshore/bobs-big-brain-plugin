@@ -284,14 +284,8 @@ function expireOverdueHolds(config: BrainConfig, deps: SweepDeps): number {
  *         the inbox for a bounded hold that a person resolves.
  *       - rejected → retained as a terminal candidate, with the canonical
  *         per-candidate rejection receipt and batch receipt committed together.
- *       - flagged → a rule flagged it for a reason no hold covers (internal
- *         references, a contradiction). Marked `quarantined`, which is the review
- *         queue (`brain_inbox` lists it; an admin or the review agent rejects it, or a
- *         person re-captures a cleaned copy). It used to stay in the inbox, where no
- *         review surface lists it, so it was re-evaluated every sweep and never
- *         decided. The batch receipt records the flagged outcome per candidate. A
- *         candidate that only missed a hold because the hold queue was full stays in
- *         the inbox and is retried once holds are resolved.
+ *       - flagged → LEFT in the inbox for human review. Repeated evaluations
+ *         suppress rejection receipts so review leftovers do not grow the chain.
  *
  * Per-candidate evaluation errors are caught, skipped and counted (paired with
  * the tolerant `findByStatus` mapper). Deferred settlement is a separate boundary:
@@ -303,8 +297,8 @@ function expireOverdueHolds(config: BrainConfig, deps: SweepDeps): number {
  * Emits exactly ONE batch-level `governed` audit receipt — but ONLY when ≥1
  * candidate actually LEFT the inbox this run (including terminal rejections).
  * That condition is what makes a re-run over unchanged input a genuine no-op: a
- * sweep that only re-encounters candidates waiting on a full hold queue writes
- * nothing. The receipt records the per-candidate outcomes (ids + outcome),
+ * sweep that only re-encounters candidates already left in the inbox for review
+ * writes nothing. The receipt records the per-candidate outcomes (ids + outcome),
  * never any content. Runs under the caller's flock + on the shared connection;
  * each promotion is atomic (R9) and the receipt is a single append.
  */
@@ -362,7 +356,6 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
   // rolls their flips back too — so those candidates stay `inbox` and are retried next
   // run, instead of leaving the inbox with NO on-chain record of why.
   const pendingFlips: Array<{ id: string; status: 'quarantined' | 'duplicate' }> = [];
-  let flaggedToReview = 0;
   const pendingRejections: Array<{
     candidate: MemoryCandidate;
     pipelineResult: CurationResult['pipelineResult'];
@@ -400,15 +393,9 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
           outcomes.push({ candidateId: candidate.id, outcome: 'held' });
           break;
         case 'flagged':
-          // To the review queue (row + content survive), unless only a full hold
-          // queue kept it from a hold: that one is retried next sweep.
+          // LEFT in the inbox for human review (row + content survive).
           res.flagged++;
-          if (result.hold?.status === 'cap_reached') {
-            res.holdCapBlocked++;
-          } else {
-            pendingFlips.push({ id: candidate.id, status: 'quarantined' });
-            flaggedToReview++;
-          }
+          if (result.hold?.status === 'cap_reached') res.holdCapBlocked++;
           outcomes.push({ candidateId: candidate.id, outcome: 'flagged' });
           break;
         case 'rejected':
@@ -434,10 +421,9 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
   }
 
   // ONE batch receipt — only when durable state changed (a candidate left the
-  // inbox). A no-op sweep (only hold-cap retries) writes nothing, keeping a
+  // inbox). A no-op sweep (only review-queue leftovers) writes nothing, keeping a
   // re-run idempotent. Content is NEVER included (ids + outcomes only).
-  const leftInbox =
-    res.promoted + res.duplicates + res.quarantined + res.held + res.rejected + flaggedToReview;
+  const leftInbox = res.promoted + res.duplicates + res.quarantined + res.held + res.rejected;
   if (leftInbox > 0) {
     // ATOMIC: settle rejected candidates with canonical receipts, apply the
     // deferred quarantine/duplicate marker flips, AND
