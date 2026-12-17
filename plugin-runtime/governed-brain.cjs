@@ -43367,28 +43367,36 @@ async function listInbox(tenantId2, limit) {
   }
   const tenant = await resolveTenant(tenantId2);
   if (tenant === void 0) return jsonResult({ ok: false, error: NO_TENANT });
-  const url = `${API_URL.replace(/\/+$/, "")}/api/candidates?status=quarantined&tenantId=${encodeURIComponent(tenant)}`;
-  let res;
-  try {
-    res = await fetch(url, { method: "GET", headers: authHeaders() });
-  } catch (e) {
-    return jsonResult({ ok: false, error: `could not reach the brain API: ${e instanceof Error ? e.message : String(e)}` });
+  const candidates = [];
+  for (const status2 of ["quarantined", "inbox"]) {
+    const url = `${API_URL.replace(/\/+$/, "")}/api/candidates?status=${status2}&tenantId=${encodeURIComponent(tenant)}`;
+    let res;
+    try {
+      res = await fetch(url, { method: "GET", headers: authHeaders() });
+    } catch (e) {
+      return jsonResult({ ok: false, error: `could not reach the brain API: ${e instanceof Error ? e.message : String(e)}` });
+    }
+    if (!res.ok) return errorResult(res);
+    let rows;
+    try {
+      rows = await res.json();
+    } catch {
+      return jsonResult({ ok: false, error: "the brain returned an unreadable (non-JSON) inbox response" });
+    }
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (typeof r.id !== "string" || r.id.length === 0) continue;
+      candidates.push({
+        id: r.id,
+        status: status2,
+        title: typeof r.title === "string" ? r.title : "",
+        category: typeof r.category === "string" ? r.category : "",
+        author: typeof r.author === "object" && r.author !== null ? r.author.id ?? "" : r.author ?? "",
+        capturedAt: typeof r.capturedAt === "string" ? r.capturedAt : ""
+      });
+    }
   }
-  if (!res.ok) return errorResult(res);
-  let rows;
-  try {
-    rows = await res.json();
-  } catch {
-    return jsonResult({ ok: false, error: "the brain returned an unreadable (non-JSON) inbox response" });
-  }
-  const candidates = (Array.isArray(rows) ? rows : []).filter((r) => typeof r.id === "string" && r.id.length > 0).slice(0, limit).map((r) => ({
-    id: r.id,
-    title: typeof r.title === "string" ? r.title : "",
-    category: typeof r.category === "string" ? r.category : "",
-    author: typeof r.author === "object" && r.author !== null ? r.author.id ?? "" : r.author ?? "",
-    capturedAt: typeof r.capturedAt === "string" ? r.capturedAt : ""
-  }));
-  return jsonResult({ ok: true, tenantId: tenant, count: candidates.length, candidates });
+  const shown = candidates.slice(0, limit);
+  return jsonResult({ ok: true, tenantId: tenant, count: shown.length, candidates: shown });
 }
 async function approveCandidate(candidateId, tenantId2, reason) {
   if (API_URL === void 0 || API_URL === "") {
@@ -43696,7 +43704,7 @@ var init_remote_server = __esm({
     );
     adminTools["brain_inbox"] = server.tool(
       "brain_inbox",
-      "List your team brain's quarantined capture queue \u2014 member proposals held for review, awaiting an admin's promote/reject. ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, title, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
+      "List your team brain's review queue, awaiting an admin's promote/reject: quarantined candidates (member proposals and holds) first, then inbox candidates the govern sweep left because a rule flagged them (an internal path, hostname or contradiction; approval is refused until a cleaned copy is captured). ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, status, title, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
       {
         tenantId: import_zod3.z.string().optional().describe("Tenant to inspect (default: the team tenant)"),
         limit: import_zod3.z.number().int().min(1).max(200).optional().describe("Max candidates to return (default 50)")
@@ -49797,11 +49805,8 @@ var init_dense_indexer = __esm({
         }
         return null;
       }
-      /**
-       * Bring the dense index up to date with the export tree: embed new/changed
-       * docs (batched), remove vanished ones, leave unchanged ones untouched.
-       */
-      async sync() {
+      /** On-disk truth: every exportable doc, with the exact text we would embed. */
+      scanDisk() {
         const onDisk = /* @__PURE__ */ new Map();
         for (const def of getExportableCollections()) {
           const dir = (0, import_node_path15.join)(this.exportDir, def.sourceSubdir);
@@ -49825,6 +49830,30 @@ var init_dense_indexer = __esm({
             });
           }
         }
+        return onDisk;
+      }
+      /**
+       * How far the dense index is behind the export tree, without embedding or
+       * removing anything: `pending` counts docs a {@link sync} would embed (new,
+       * or text changed). Docs the embedder refused as data-poison stay pending,
+       * so callers gate on a threshold rather than zero.
+       */
+      pending() {
+        const onDisk = this.scanDisk();
+        const stored = new Map(this.index.entries().map((e) => [e.docId, e.contentHash]));
+        let pending = 0;
+        for (const [docId, info] of onDisk) {
+          if (stored.get(docId) !== info.contentHash)
+            pending++;
+        }
+        return { pending, totalDocs: onDisk.size };
+      }
+      /**
+       * Bring the dense index up to date with the export tree: embed new/changed
+       * docs (batched), remove vanished ones, leave unchanged ones untouched.
+       */
+      async sync() {
+        const onDisk = this.scanDisk();
         const stored = new Map(this.index.entries().map((e) => [e.docId, e.contentHash]));
         const toEmbed = [];
         for (const [docId, info] of onDisk) {
@@ -50039,6 +50068,10 @@ var init_adapter = __esm({
       get boundTenantId() {
         return this.tenantId;
       }
+      /** True when this adapter has a dense (embedding) arm configured. */
+      get denseEnabled() {
+        return this.dense !== null;
+      }
       constructor(config2, executor) {
         this.exportDir = config2.exportDir;
         this.tenantId = config2.tenantId;
@@ -50211,6 +50244,20 @@ var init_adapter = __esm({
             totalDocs: 0,
             serviceDown: true
           };
+        }
+      }
+      /**
+       * How far the dense index is behind the export tree, read-only (nothing is
+       * embedded or removed). `null` when the dense arm is not configured or the
+       * count could not be taken.
+       */
+      densePending() {
+        if (this.dense === null)
+          return null;
+        try {
+          return this.dense.indexer.pending();
+        } catch {
+          return null;
         }
       }
       /** Check health of qmd and index state (incl. stalenessSeconds when a probe is wired). */
@@ -50631,6 +50678,18 @@ async function runControls(adapter, controls) {
   }
   return results;
 }
+function runDenseGate(adapter, maxPending) {
+  if (maxPending === void 0 || !adapter.denseEnabled)
+    return void 0;
+  const report = adapter.densePending();
+  const pending = report?.pending ?? null;
+  return {
+    pending,
+    totalDocs: report?.totalDocs ?? null,
+    maxPending,
+    passed: pending === null || pending <= maxPending
+  };
+}
 function runStalenessGate(maxStalenessSeconds, probe) {
   let stalenessSeconds;
   try {
@@ -50662,18 +50721,27 @@ async function runSearchCanary(adapter, tenantId2, options = {}) {
     };
   }
   const firstPass = await runControls(adapter, controls);
-  const firstHealthy = firstPass.every((c) => c.passed);
+  const firstDense = runDenseGate(adapter, options.maxDensePending);
+  const firstHealthy = firstPass.every((c) => c.passed) && (firstDense?.passed ?? true);
   if (firstHealthy || !options.heal) {
-    return { healthy: firstHealthy && stalenessPassed, tenantId: tenantId2, controls: firstPass, staleness };
+    return {
+      healthy: firstHealthy && stalenessPassed,
+      tenantId: tenantId2,
+      controls: firstPass,
+      staleness,
+      ...firstDense ? { dense: firstDense } : {}
+    };
   }
   const reindexResult = await reindex(adapter);
   const secondPass = await runControls(adapter, controls);
-  const recheckHealthy = secondPass.every((c) => c.passed);
+  const secondDense = runDenseGate(adapter, options.maxDensePending);
+  const recheckHealthy = secondPass.every((c) => c.passed) && (secondDense?.passed ?? true);
   return {
     healthy: recheckHealthy && stalenessPassed,
     tenantId: tenantId2,
     controls: secondPass,
     staleness,
+    ...secondDense ? { dense: secondDense } : {},
     healed: { attempted: true, reindexOk: reindexResult.ok, recheckHealthy }
   };
 }
@@ -50689,6 +50757,12 @@ function formatCanaryReport(report) {
     const status2 = s.passed ? "OK " : "FAIL";
     const value = s.stalenessSeconds === null ? "unmeasured" : `${s.stalenessSeconds}s`;
     lines.push(`  [${status2}] index staleness -> ${value} (max ${s.maxStalenessSeconds}s)`);
+  }
+  if (report.dense) {
+    const d = report.dense;
+    const status2 = d.passed ? "OK " : "FAIL";
+    const value = d.pending === null ? "uncounted" : `${d.pending} of ${d.totalDocs} docs`;
+    lines.push(`  [${status2}] dense pending -> ${value} (max ${d.maxPending})`);
   }
   if (report.healed) {
     lines.push(`  heal: attempted, reindexOk=${report.healed.reindexOk}, recheckHealthy=${report.healed.recheckHealthy}`);

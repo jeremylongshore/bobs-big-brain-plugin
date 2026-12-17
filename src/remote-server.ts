@@ -795,7 +795,24 @@ async function resolveTenant(tenantId: string | undefined): Promise<string | und
   return t !== undefined && t !== '' ? t : teamTenant();
 }
 
-/** List the quarantined review queue (admin). Returns a compact per-candidate view. */
+type InboxRow = {
+  id?: string;
+  title?: string;
+  category?: string;
+  author?: { id?: string } | string;
+  capturedAt?: string;
+};
+
+/**
+ * The review queue (admin), in two parts, quarantined first:
+ * - `quarantined` — member proposals and holds;
+ * - `inbox` — candidates the govern sweep left in the inbox because a rule flagged
+ *   them for something no hold covers (an internal path or hostname, a contradiction).
+ *   Local review lists these as pending; without this second read a team reviewer
+ *   never saw them and they stayed undecided. The API promotes and rejects both
+ *   statuses (approve re-runs the rules, so a flagged one is refused until cleaned).
+ * Each row carries its `status`. Returns a compact per-candidate view.
+ */
 export async function listInbox(
   tenantId: string | undefined,
   limit: number,
@@ -805,41 +822,48 @@ export async function listInbox(
   }
   const tenant = await resolveTenant(tenantId);
   if (tenant === undefined) return jsonResult({ ok: false, error: NO_TENANT });
-  const url =
-    `${API_URL.replace(/\/+$/, '')}/api/candidates` +
-    `?status=quarantined&tenantId=${encodeURIComponent(tenant)}`;
-  let res: Response;
-  try {
-    res = await fetch(url, { method: 'GET', headers: authHeaders() });
-  } catch (e) {
-    return jsonResult({ ok: false, error: `could not reach the brain API: ${e instanceof Error ? e.message : String(e)}` });
+  const candidates: Array<{
+    id: string;
+    status: 'quarantined' | 'inbox';
+    title: string;
+    category: string;
+    author: string;
+    capturedAt: string;
+  }> = [];
+  for (const status of ['quarantined', 'inbox'] as const) {
+    const url =
+      `${API_URL.replace(/\/+$/, '')}/api/candidates` +
+      `?status=${status}&tenantId=${encodeURIComponent(tenant)}`;
+    let res: Response;
+    try {
+      res = await fetch(url, { method: 'GET', headers: authHeaders() });
+    } catch (e) {
+      return jsonResult({ ok: false, error: `could not reach the brain API: ${e instanceof Error ? e.message : String(e)}` });
+    }
+    // Either read failing fails the whole list: a partial queue must not look complete.
+    if (!res.ok) return errorResult(res);
+    let rows: InboxRow[];
+    try {
+      // A 2xx with an unreadable (non-JSON) body must not crash the tool — surface it.
+      rows = (await res.json()) as InboxRow[];
+    } catch {
+      return jsonResult({ ok: false, error: 'the brain returned an unreadable (non-JSON) inbox response' });
+    }
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (typeof r.id !== 'string' || r.id.length === 0) continue;
+      candidates.push({
+        id: r.id,
+        status,
+        title: typeof r.title === 'string' ? r.title : '',
+        category: typeof r.category === 'string' ? r.category : '',
+        author:
+          typeof r.author === 'object' && r.author !== null ? (r.author.id ?? '') : (r.author ?? ''),
+        capturedAt: typeof r.capturedAt === 'string' ? r.capturedAt : '',
+      });
+    }
   }
-  if (!res.ok) return errorResult(res);
-  let rows: Array<{
-    id?: string;
-    title?: string;
-    category?: string;
-    author?: { id?: string } | string;
-    capturedAt?: string;
-  }>;
-  try {
-    // A 2xx with an unreadable (non-JSON) body must not crash the tool — surface it.
-    rows = (await res.json()) as typeof rows;
-  } catch {
-    return jsonResult({ ok: false, error: 'the brain returned an unreadable (non-JSON) inbox response' });
-  }
-  const candidates = (Array.isArray(rows) ? rows : [])
-    .filter((r) => typeof r.id === 'string' && r.id.length > 0)
-    .slice(0, limit)
-    .map((r) => ({
-      id: r.id as string,
-      title: typeof r.title === 'string' ? r.title : '',
-      category: typeof r.category === 'string' ? r.category : '',
-      author:
-        typeof r.author === 'object' && r.author !== null ? (r.author.id ?? '') : (r.author ?? ''),
-      capturedAt: typeof r.capturedAt === 'string' ? r.capturedAt : '',
-    }));
-  return jsonResult({ ok: true, tenantId: tenant, count: candidates.length, candidates });
+  const shown = candidates.slice(0, limit);
+  return jsonResult({ ok: true, tenantId: tenant, count: shown.length, candidates: shown });
 }
 
 /** Promote a quarantined candidate to durable memory through the govern gate (admin). */
@@ -924,7 +948,7 @@ export async function rejectCandidate(
 
 adminTools['brain_inbox'] = server.tool(
   'brain_inbox',
-  "List your team brain's quarantined capture queue — member proposals held for review, awaiting an admin's promote/reject. ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, title, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
+  "List your team brain's review queue, awaiting an admin's promote/reject: quarantined candidates (member proposals and holds) first, then inbox candidates the govern sweep left because a rule flagged them (an internal path, hostname or contradiction; approval is refused until a cleaned copy is captured). ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, status, title, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
   {
     tenantId: z.string().optional().describe('Tenant to inspect (default: the team tenant)'),
     limit: z

@@ -10,6 +10,13 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Fixed
 
+- **Team-mode `brain_inbox` shows the candidates a rule flagged.** It listed only
+  `quarantined` candidates, but the govern sweep leaves a flagged candidate (an internal
+  path or hostname, a contradiction) in the `inbox`, where local review lists it as pending
+  and no team reviewer ever saw it. It now reads both statuses, quarantined first, and
+  tags each row with its `status`; either read failing fails the whole list. The API
+  already promotes and rejects both statuses, and approval still re-runs the rules.
+
 - **Govern now keeps the embedding (dense) index current.** The refresh after a
   govern pass updated only the keyword index and then marked the tenant
   indexed, so the nightly heal never ran the full reindex that syncs dense, and

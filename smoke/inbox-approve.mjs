@@ -51,19 +51,22 @@ const server = createServer((req, res) => {
     seen.push(rec);
     res.setHeader('content-type', 'application/json');
     if (req.method === 'GET' && url.pathname === '/api/candidates') {
-      // The quarantined queue the API would return (Author OBJECT + a sparse row).
-      res.end(
-        JSON.stringify([
-          {
-            id: 'cand-1',
-            title: 'Nightly backup window',
-            category: 'reference',
-            author: { type: 'ai', id: 'ezekiel' },
-            capturedAt: '2026-07-11T03:00:00.000Z',
-          },
-          { id: 'cand-2', title: 'no author/date', category: 'pattern' },
-        ]),
-      );
+      // quarantined: the member queue (Author OBJECT + a sparse row);
+      // inbox: one candidate the govern sweep left after a rule flagged it.
+      const rows =
+        url.searchParams.get('status') === 'quarantined'
+          ? [
+              {
+                id: 'cand-1',
+                title: 'Nightly backup window',
+                category: 'reference',
+                author: { type: 'ai', id: 'ezekiel' },
+                capturedAt: '2026-07-11T03:00:00.000Z',
+              },
+              { id: 'cand-2', title: 'no author/date', category: 'pattern' },
+            ]
+          : [{ id: 'cand-3', title: 'flagged by a rule', category: 'gotcha' }];
+      res.end(JSON.stringify(rows));
     } else if (req.method === 'POST' && /\/promote$/.test(url.pathname)) {
       res.end(JSON.stringify({ id: 'mem-42', lifecycle: 'active' }));
     } else if (req.method === 'POST' && /\/reject$/.test(url.pathname)) {
@@ -96,17 +99,24 @@ try {
     `team mode registers the admin tools (${tools.filter((t) => t.startsWith('brain_')).join(', ')})`,
   );
 
-  // ── brain_inbox — lists the quarantined queue, compacted. ──
+  // ── brain_inbox — lists quarantined then sweep-flagged inbox rows, compacted. ──
   const inbox = parse(await client.callTool({ name: 'brain_inbox', arguments: { limit: 50 } }));
-  ok(inbox.ok === true && inbox.count === 2, `brain_inbox returned the queue (count=${inbox.count})`);
+  ok(inbox.ok === true && inbox.count === 3, `brain_inbox returned the queue (count=${inbox.count})`);
   ok(
     inbox.candidates?.[0]?.author === 'ezekiel',
     'brain_inbox compacts the Author object down to its id',
   );
-  const getReq = seen.find((r) => r.method === 'GET' && r.path === '/api/candidates');
-  ok(getReq?.query.status === 'quarantined', "brain_inbox filtered on status=quarantined over the wire");
-  ok(getReq?.query.tenantId === TENANT, 'brain_inbox scoped the request to the team tenant');
-  ok(getReq?.auth === `Bearer ${TOKEN}`, 'brain_inbox sent the Bearer token over the wire');
+  ok(
+    inbox.candidates?.map((c) => c.status).join(',') === 'quarantined,quarantined,inbox',
+    'brain_inbox lists quarantined rows first, then the flagged inbox row, each with its status',
+  );
+  const getReqs = seen.filter((r) => r.method === 'GET' && r.path === '/api/candidates');
+  ok(
+    getReqs.map((r) => r.query.status).join(',') === 'quarantined,inbox',
+    'brain_inbox read status=quarantined then status=inbox over the wire',
+  );
+  ok(getReqs.every((r) => r.query.tenantId === TENANT), 'brain_inbox scoped both requests to the team tenant');
+  ok(getReqs.every((r) => r.auth === `Bearer ${TOKEN}`), 'brain_inbox sent the Bearer token over the wire');
 
   // ── brain_approve — POSTs /promote with reason + actorType:ai, parses memoryId. ──
   const appr = parse(

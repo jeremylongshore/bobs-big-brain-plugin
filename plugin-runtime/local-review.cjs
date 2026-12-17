@@ -29044,11 +29044,8 @@ var init_dense_indexer = __esm({
         }
         return null;
       }
-      /**
-       * Bring the dense index up to date with the export tree: embed new/changed
-       * docs (batched), remove vanished ones, leave unchanged ones untouched.
-       */
-      async sync() {
+      /** On-disk truth: every exportable doc, with the exact text we would embed. */
+      scanDisk() {
         const onDisk = /* @__PURE__ */ new Map();
         for (const def of getExportableCollections()) {
           const dir = (0, import_node_path19.join)(this.exportDir, def.sourceSubdir);
@@ -29072,6 +29069,30 @@ var init_dense_indexer = __esm({
             });
           }
         }
+        return onDisk;
+      }
+      /**
+       * How far the dense index is behind the export tree, without embedding or
+       * removing anything: `pending` counts docs a {@link sync} would embed (new,
+       * or text changed). Docs the embedder refused as data-poison stay pending,
+       * so callers gate on a threshold rather than zero.
+       */
+      pending() {
+        const onDisk = this.scanDisk();
+        const stored = new Map(this.index.entries().map((e) => [e.docId, e.contentHash]));
+        let pending = 0;
+        for (const [docId, info] of onDisk) {
+          if (stored.get(docId) !== info.contentHash)
+            pending++;
+        }
+        return { pending, totalDocs: onDisk.size };
+      }
+      /**
+       * Bring the dense index up to date with the export tree: embed new/changed
+       * docs (batched), remove vanished ones, leave unchanged ones untouched.
+       */
+      async sync() {
+        const onDisk = this.scanDisk();
         const stored = new Map(this.index.entries().map((e) => [e.docId, e.contentHash]));
         const toEmbed = [];
         for (const [docId, info] of onDisk) {
@@ -29286,6 +29307,10 @@ var init_adapter = __esm({
       get boundTenantId() {
         return this.tenantId;
       }
+      /** True when this adapter has a dense (embedding) arm configured. */
+      get denseEnabled() {
+        return this.dense !== null;
+      }
       constructor(config, executor) {
         this.exportDir = config.exportDir;
         this.tenantId = config.tenantId;
@@ -29458,6 +29483,20 @@ var init_adapter = __esm({
             totalDocs: 0,
             serviceDown: true
           };
+        }
+      }
+      /**
+       * How far the dense index is behind the export tree, read-only (nothing is
+       * embedded or removed). `null` when the dense arm is not configured or the
+       * count could not be taken.
+       */
+      densePending() {
+        if (this.dense === null)
+          return null;
+        try {
+          return this.dense.indexer.pending();
+        } catch {
+          return null;
         }
       }
       /** Check health of qmd and index state (incl. stalenessSeconds when a probe is wired). */
@@ -29878,6 +29917,18 @@ async function runControls(adapter, controls) {
   }
   return results;
 }
+function runDenseGate(adapter, maxPending) {
+  if (maxPending === void 0 || !adapter.denseEnabled)
+    return void 0;
+  const report = adapter.densePending();
+  const pending = report?.pending ?? null;
+  return {
+    pending,
+    totalDocs: report?.totalDocs ?? null,
+    maxPending,
+    passed: pending === null || pending <= maxPending
+  };
+}
 function runStalenessGate(maxStalenessSeconds, probe) {
   let stalenessSeconds;
   try {
@@ -29909,18 +29960,27 @@ async function runSearchCanary(adapter, tenantId2, options = {}) {
     };
   }
   const firstPass = await runControls(adapter, controls);
-  const firstHealthy = firstPass.every((c) => c.passed);
+  const firstDense = runDenseGate(adapter, options.maxDensePending);
+  const firstHealthy = firstPass.every((c) => c.passed) && (firstDense?.passed ?? true);
   if (firstHealthy || !options.heal) {
-    return { healthy: firstHealthy && stalenessPassed, tenantId: tenantId2, controls: firstPass, staleness };
+    return {
+      healthy: firstHealthy && stalenessPassed,
+      tenantId: tenantId2,
+      controls: firstPass,
+      staleness,
+      ...firstDense ? { dense: firstDense } : {}
+    };
   }
   const reindexResult = await reindex(adapter);
   const secondPass = await runControls(adapter, controls);
-  const recheckHealthy = secondPass.every((c) => c.passed);
+  const secondDense = runDenseGate(adapter, options.maxDensePending);
+  const recheckHealthy = secondPass.every((c) => c.passed) && (secondDense?.passed ?? true);
   return {
     healthy: recheckHealthy && stalenessPassed,
     tenantId: tenantId2,
     controls: secondPass,
     staleness,
+    ...secondDense ? { dense: secondDense } : {},
     healed: { attempted: true, reindexOk: reindexResult.ok, recheckHealthy }
   };
 }
@@ -29936,6 +29996,12 @@ function formatCanaryReport(report) {
     const status = s.passed ? "OK " : "FAIL";
     const value = s.stalenessSeconds === null ? "unmeasured" : `${s.stalenessSeconds}s`;
     lines.push(`  [${status}] index staleness -> ${value} (max ${s.maxStalenessSeconds}s)`);
+  }
+  if (report.dense) {
+    const d = report.dense;
+    const status = d.passed ? "OK " : "FAIL";
+    const value = d.pending === null ? "uncounted" : `${d.pending} of ${d.totalDocs} docs`;
+    lines.push(`  [${status}] dense pending -> ${value} (max ${d.maxPending})`);
   }
   if (report.healed) {
     lines.push(`  heal: attempted, reindexOk=${report.healed.reindexOk}, recheckHealthy=${report.healed.recheckHealthy}`);

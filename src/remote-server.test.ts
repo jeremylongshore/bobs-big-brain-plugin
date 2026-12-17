@@ -162,7 +162,7 @@ describe('search — proxy to the team brain (errors are SURFACED, never swallow
 });
 
 describe('brain_inbox / brain_approve / brain_reject — the admin review surface (jfv.8)', () => {
-  it('brain_inbox lists the quarantined queue, compacted + limited, id-less rows dropped', async () => {
+  it('brain_inbox lists quarantined then sweep-flagged inbox rows, compacted + limited, id-less rows dropped', async () => {
     const { listInbox } = await load({
       TEAMKB_API_URL: 'http://brain:3847',
       TEAMKB_API_TOKEN: 'admin-tok',
@@ -172,37 +172,60 @@ describe('brain_inbox / brain_approve / brain_reject — the admin review surfac
       'fetch',
       vi.fn(async (url: string) => {
         capturedUrl.push(url);
-        return new Response(
-          JSON.stringify([
-            {
-              id: 'c1',
-              title: 'T1',
-              category: 'decision',
-              author: { type: 'ai', id: 'ope' },
-              capturedAt: '2026-07-11T00:00:00.000Z',
-            },
-            { title: 'no id — must be dropped' },
-            { id: 'c2', title: 'T2', category: 'pattern', author: 'max' },
-          ]),
-          { status: 200 },
-        );
+        const rows = url.includes('status=quarantined')
+          ? [
+              {
+                id: 'c1',
+                title: 'T1',
+                category: 'decision',
+                author: { type: 'ai', id: 'ope' },
+                capturedAt: '2026-07-11T00:00:00.000Z',
+              },
+              { title: 'no id — must be dropped' },
+            ]
+          : [{ id: 'c2', title: 'T2', category: 'pattern', author: 'max' }];
+        return new Response(JSON.stringify(rows), { status: 200 });
       }),
     );
-    const out = payload(await listInbox(undefined, 1));
-    // Hits the quarantined filter on the configured team tenant.
+    const out = payload(await listInbox(undefined, 50));
+    // Both reads hit the configured team tenant, quarantined first.
+    expect(capturedUrl).toHaveLength(2);
     expect(capturedUrl[0]).toContain('status=quarantined');
-    expect(capturedUrl[0]).toContain('tenantId=team-default');
-    // limit=1 → only the first valid row; the id-less row is dropped.
+    expect(capturedUrl[1]).toContain('status=inbox');
+    for (const u of capturedUrl) expect(u).toContain('tenantId=team-default');
     expect(out['ok']).toBe(true);
-    expect(out['count']).toBe(1);
-    const candidates = out['candidates'] as Array<Record<string, unknown>>;
-    expect(candidates[0]).toEqual({
-      id: 'c1',
-      title: 'T1',
-      category: 'decision',
-      author: 'ope',
-      capturedAt: '2026-07-11T00:00:00.000Z',
-    });
+    expect(out['count']).toBe(2);
+    expect(out['candidates']).toEqual([
+      {
+        id: 'c1',
+        status: 'quarantined',
+        title: 'T1',
+        category: 'decision',
+        author: 'ope',
+        capturedAt: '2026-07-11T00:00:00.000Z',
+      },
+      { id: 'c2', status: 'inbox', title: 'T2', category: 'pattern', author: 'max', capturedAt: '' },
+    ]);
+    // limit applies across both parts: quarantined rows come first.
+    const one = payload(await listInbox(undefined, 1));
+    expect(one['count']).toBe(1);
+    expect((one['candidates'] as Array<Record<string, unknown>>)[0]?.['id']).toBe('c1');
+  });
+
+  it('brain_inbox fails the whole list when the inbox read fails, never a partial queue', async () => {
+    const { listInbox } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_API_TOKEN: 'admin-tok' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('status=quarantined')
+          ? new Response(JSON.stringify([{ id: 'c1', title: 'T1' }]), { status: 200 })
+          : new Response('err', { status: 500 }),
+      ),
+    );
+    const out = payload(await listInbox(undefined, 50));
+    expect(out['ok']).toBe(false);
+    expect(out['status']).toBe(500);
+    expect(out['candidates']).toBeUndefined();
   });
 
   it('brain_inbox surfaces a 403 for a member token (admin-only), never a silent empty list', async () => {
