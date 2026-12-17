@@ -373,7 +373,7 @@ test('hard rejection retains content, receipts its real evaluation once, then be
   }
 });
 
-test('mixed sweep preserves review flags, human holds, member quarantine and other tenants', async () => {
+test('mixed sweep queues review flags, holds and member proposals for review, and leaves other tenants', async () => {
   const f = fixture();
   try {
     policy(f);
@@ -394,7 +394,7 @@ test('mixed sweep preserves review flags, human holds, member quarantine and oth
     assert.equal(result.quarantined, 1);
     for (const [candidate, status] of [
       [rejected, 'rejected'],
-      [flagged, 'inbox'],
+      [flagged, 'quarantined'],
       [held, 'quarantined'],
       [member, 'quarantined'],
       [foreign, 'inbox'],
@@ -402,7 +402,15 @@ test('mixed sweep preserves review flags, human holds, member quarantine and oth
       assert.equal(f.candidates.findById(candidate.id).status, status);
       assert.equal(f.candidates.findById(candidate.id).content, candidate.content);
     }
+    // A flagged candidate gets no per-candidate receipt; the batch receipt records why it left.
     assert.deepEqual(f.audit.findByMemory(flagged.id), []);
+    const sweep = f.audit
+      .findByMemory('00000000-0000-4000-8000-000000000b10')
+      .filter((event) => event.action === 'governed');
+    assert.equal(sweep.length, 1);
+    assert.ok(
+      sweep[0].details.outcomes.some((o) => o.candidateId === flagged.id && o.outcome === 'flagged'),
+    );
     assert.deepEqual(f.audit.findByMemory(foreign.id), []);
     const heldEvents = f.audit.findByMemory(held.id).filter((event) => event.action === 'held');
     assert.equal(heldEvents.length, 1);
@@ -410,9 +418,10 @@ test('mixed sweep preserves review flags, human holds, member quarantine and oth
     assert.ok(heldEvents[0].details.triggerRuleIds.includes('sensitivity'));
     assertClean(f.audit);
     const before = f.audit.findAllChronological();
+    // Nothing is left to re-evaluate: the flagged candidate is in the review queue.
     const second = await runGovern(f.config);
-    assert.equal(second.processed, 1);
-    assert.equal(second.flagged, 1);
+    assert.equal(second.processed, 0);
+    assert.equal(second.flagged, 0);
     assert.deepEqual(f.audit.findAllChronological(), before);
   } finally {
     f.close();
