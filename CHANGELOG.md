@@ -10,6 +10,16 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Fixed
 
+- **The installer answers `init --help` and refuses unknown options.** `governed-second-brain init
+  --help` treated `--help` as the folder to index and failed; an unknown option such as
+  `--hepl` became a folder name. `--help`/`-h` now print usage anywhere, and an unknown option
+  stops with an error before anything is written.
+- **CI runs the packed npm installer.** npm 1.2.0 shipped a `bin/init.mjs` that does not parse
+  (an unescaped apostrophe after the rename), so `npx governed-second-brain init` fails for every
+  new user, and CI never noticed because it ran the source tree. The smoke job now packs the
+  tarball, checks every shipped JavaScript file parses, installs it with a scratch home and runs
+  `init --help`. Against the 1.2.0 installer it fails on the syntax error.
+
 - **Team-mode `brain_inbox` returns each candidate's content.** It returned metadata only,
   so the nightly review agent could not read what it was judging: on 2026-12-18 it rejected
   four duplicates by title and left five undecided for lack of a body. Rows now carry

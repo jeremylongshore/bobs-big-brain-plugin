@@ -48,6 +48,9 @@ jobs:
       - name: Smoke — clean marketplace install bootstrap
         run: npm run bootstrap-clean-install:test
 
+      - name: Smoke — packed npm installer (the tarball users get runs init --help)
+        run: bash smoke/packed-installer.sh
+
       - name: Install pinned qmd (best-effort — enables the search assertion)
         continue-on-error: true
         run: npm install -g @tobilu/qmd@2.9.0
