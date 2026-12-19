@@ -8,51 +8,7 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ## [Unreleased]
 
-### Fixed
-
-- **The installer answers `init --help` and refuses unknown options.** `governed-second-brain init
-  --help` treated `--help` as the folder to index and failed; an unknown option such as
-  `--hepl` became a folder name. `--help`/`-h` now print usage anywhere, and an unknown option
-  stops with an error before anything is written.
-- **CI runs the packed npm installer.** npm 1.2.0 shipped a `bin/init.mjs` that does not parse
-  (an unescaped apostrophe after the rename), so `npx governed-second-brain init` fails for every
-  new user, and CI never noticed because it ran the source tree. The smoke job now packs the
-  tarball, checks every shipped JavaScript file parses, installs it with a scratch home and runs
-  `init --help`. Against the 1.2.0 installer it fails on the syntax error.
-
-- **Team-mode `brain_inbox` returns each candidate's content.** It returned metadata only,
-  so the nightly review agent could not read what it was judging: on 2026-12-18 it rejected
-  four duplicates by title and left five undecided for lack of a body. Rows now carry
-  `content` (first 4000 characters) and `contentTruncated`.
-
-- **Team-mode `brain_inbox` shows the candidates a rule flagged.** It listed only
-  `quarantined` candidates, but the govern sweep leaves a flagged candidate (an internal
-  path or hostname, a contradiction) in the `inbox`, where local review lists it as pending
-  and no team reviewer ever saw it. It now reads both statuses, quarantined first, and
-  tags each row with its `status`; either read failing fails the whole list. The API
-  already promotes and rejects both statuses, and approval still re-runs the rules.
-
-- **Govern now keeps the embedding (dense) index current.** The refresh after a
-  govern pass updated only the keyword index and then marked the tenant
-  indexed, so the nightly heal never ran the full reindex that syncs dense, and
-  the dense index stopped taking new memories. On our brain it held nothing
-  newer than 2026-10-23. The refresh now runs the dense sync after the keyword
-  update and reports it as `dense` in the pass summary. An unreachable embedder
-  is reported (`serviceDown: true`) and never fails the pass.
-
-### Changed
-
-- The macOS team installer (`onboarding/install-bobs-big-brain.command`) is now a template: the brain admin
-  fills in `API_URL` and `TENANT_ID`, or the teammate is asked for them, instead of the file shipping one
-  team's tailnet address, tenant and admin name. `smoke/live-smoke.mjs` likewise requires `TEAMKB_API_URL`
-  and `TEAMKB_TENANT_ID` and exits 2 without them, rather than defaulting to a specific server.
-
-- Bundle registrar `a1c14c8`, which pins qmd 2.9.0 (was 2.5.3): the redaction scrub now cleans
-  qmd 2.9.0's per-document tables, and the owned-runtime and recovery checks expect 2.9.0. The
-  lock's qmd version, the smoke workflow's qmd install and the recovery help text follow. qmd's
-  title and full-text rules that recovery verification copies are unchanged in 2.9.0 (checked on
-  a real 2.9.0 index). Install qmd 2.9.0 alongside this build: `bun add -g @tobilu/qmd@2.9.0` or
-  `npm install -g @tobilu/qmd@2.9.0`.
+## [1.3.0] - 2026-12-18
 
 ### Added
 
@@ -60,243 +16,171 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
   promotion, receipts) over the spool and every candidate waiting in the inbox, without an agent. A
   team server runs it on a timer, because its API records teammates' captures but never governs them.
   Member captures go to the review queue, never straight to memory. It refuses without
-  `TEAMKB_TENANT_ID` and in team mode (exit 2), and it exits 1 when the pass fails.
-
-### Fixed
-
-- `brain_govern` no longer reports "Spool intake failed" on a brain that has never had a local
-  capture (a team server): a missing spool directory is an empty intake.
-
-- Add `node plugin-runtime/bootstrap.cjs http [--port <n>]`: the same MCP server over loopback MCP
-  Streamable HTTP, as a zero-dependency bridge to the stdio server. Loopback-only binding,
-  required bearer token (`TEAMKB_HTTP_TOKEN` or an owner-only `~/.teamkb/http-token`), and refusal
-  of foreign browser origins. Exercised with `curl` and the official MCP TypeScript SDK client; not
-  yet with any hosted web connector. Refs bead `compile-then-govern-e7j.5`, #104.
-- Add a Hermes Agent memory provider in `adapters/hermes/governed-brain/`: tool passthrough,
-  `prefetch` recall through `brain_search` with `qmd://` citations, and opt-in session-end capture
-  through `bootstrap.cjs capture --host hermes` (owner-only session file). Loaded and exercised
-  through Hermes's own provider loader in a scratch home and passes Hermes's catalog validator; a
-  live Hermes chat session has not been run. Refs bead `compile-then-govern-e7j.3`, #104.
-- Add one host-neutral session-end capture entry, `node plugin-runtime/bootstrap.cjs capture
-  [--host <name>]`, that normalises Claude Code, Codex, Grok Build, Cursor, Copilot CLI and Cline
-  hook payloads and launches the existing opt-in, team-only distiller detached. The Claude hook
-  file is now a shim with unchanged session keys. Other hosts are fixture-tested, not yet
-  live-tested. Refs bead `compile-then-govern-e7j.1`, #104.
-- Add an MCPB bundle manifest (`mcpb/manifest.json`, optional team settings, token marked
-  sensitive) and `scripts/build-mcpb.mjs`, which packs the bundle and emits an MCP Registry
-  `server.json` with the bundle's SHA-256. The registry schema is vendored and hash-pinned; nothing
-  is published. README documents MCP-only hosts with a generic stdio snippet. Refs bead
-  `compile-then-govern-e7j.4`, #104.
-- Add Codex packaging: a `.codex-plugin/plugin.json` overlay (interface + skills, no hooks) and a
-  repo marketplace at `.agents/plugins/marketplace.json`. Installed live from a local checkout into an
-  isolated Codex home; `brain_status` and `brain_search` answered, and a real Codex `SessionEnd`
-  payload reached the capture entry and launched a stub distiller. Nothing was written to a brain and
-  no team-inbox capture was smoke-tested. Install from the GitHub-hosted marketplace is not yet
-  exercised. Refs bead `compile-then-govern-e7j.2`, #104.
-- `hooks/enable-autocapture.mjs --host <claude|codex|grok>` registers opt-in capture per host in that
-  host's own user-level hook file; `--off --host X` removes one host, `--off` removes all. No plugin
-  manifest declares the hook (Codex's public directory excludes plugins with lifecycle hooks).
-  Registrations are recognised by the command's stable tail, so `--status` and `--off` still find
-  one written from a checkout that has since moved, and re-enabling replaces it. `--off` removes the
-  opt-in marker first and keeps going past a host hook file that is not valid JSON (exit 1).
-- README "Other agent hosts" table with per-host install commands and honest test status.
-- Add Agent Plugins 1.0 root manifests (`plugin.json`, `mcp.json`) beside the unchanged
-  `.claude-plugin/`, and a manifest-drift test that validates them against the vendored published
-  schemas.
-
-- Add separate hand-authored skill eval profiles for synthetic response-policy and
-  sibling-trigger cases; no real brain writes, provider run or schedule activation.
-  Refs bead `bd_000-projects-qkhp`.
-
-### Fixed
-
-- Rebuild all four runtime helpers from Registrar `d87acb0` so proposals classified
-  as Registrar MCP AI submissions remain pending during automatic governance.
-  Preserve explicit review and eligible human hold resolution; classification
-  metadata does not authenticate a producer or a physical person
-  (`compile-then-govern-npx`). This source update does not upgrade installed channels.
-
-- Align team MCP initialization with the declared plugin version, ship the guidance and
-  standalone anchor verifier referenced by the npm package, and reconcile current source,
-  build, retrieval and distribution documentation (`compile-then-govern-eqw.6.4`).
-  Existing version labels do not imply a new release or installed-channel upgrade.
-
-
-### Fixed
-
-- Local `brain_govern` now exposes canonical safe spool-intake counts, including
-  disclosure refusals and unavailable intake, instead of silently dropping those
-  outcomes. Idle messages describe observed inactivity without asserting an empty
-  spool. Document raw archive retention, repeated refusal observations and the
-  absence of audit receipts for pre-intake refusals (`compile-then-govern-eqw.9`).
-
-### Added
-
-- Separate `governed-second-brain-recovery apply|repair` command for reviewed
-  private Registrar envelopes. Retains the actual Brain lock through strict
-  global local-Git anchoring, both tenant-exclusive exports, owned qmd registry
-  binding and full canonical document/FTS verification. Preserves committed truth
-  after maintenance faults; explicit repair adds no governance receipts, replay
-  remains unverified and partial settlement cannot report completion. Requires
-  Linux Node22, explicit runtime/digest pins and existing private roots; refuses
-  team mode before native loading and adds no MCP authority. A fourth independently
-  hash-bound helper ships with the same clean Registrar build
-  (`compile-then-govern-eqw.8.1.2.7`).
-
-- Separate `governed-second-brain-review` local command to list sanitized inbox/hold
-  metadata, reject pending proposals and release or reject eligible human holds.
-  Uses canonical atomic dispositions, local anchor and derived refresh; reports
-  committed expiry separately from refusal and preserves committed decisions when
-  refresh fails. Requires an existing store and native setup, refuses team mode,
-  adds no MCP authority or general flag approval override, and does not authenticate
-  a physical person (`compile-then-govern-eqw.10.2`).
-
-- **Human-escalation holds (registrar Epic K bead K6).** The deterministic pipeline now puts a
-  candidate on a bounded hold when an audience or secret question can be detected but not decided;
-  it is neither promoted nor dropped, and it closes unpromoted at its expiry. Team mode gains two
-  admin-only tools: `brain_holds` (list open holds: ids, titles, audience tiers, trigger names and
-  the expiry, never content) and `brain_hold_recommend` (attach `release` or `reject` advice, which
-  writes one receipt and changes no state). There is no tool that resolves a hold: a person does
-  that with `curator-cli holds resolve` or the API under their own token. Local-mode `brain_govern`
-  closes overdue holds at the start of each run and reports `held`, `holdCapBlocked` and
-  `holdsExpired`. `brain_approve` / `brain_reject` on a held candidate are refused by the server.
-
-- **`brain_capture` accepts `subjects` (local and team mode).** Up to 8 lowercase dot/hyphen
-  subject keys (e.g. `hosting.vps`) flow into `metadata.subjects` so a captured decision can
-  supersede older memories about the same subject (registrar subject-keyed supersession). Invalid
-  keys or more than 8 return a clear `{ ok: false, error }` and capture nothing; omitting the field
-  leaves the wire shape unchanged. Team mode stays dependency-free via a mirrored validator.
-
-### Fixed
-
-- Replace deployed team connection details in public onboarding with operator-
-  supplied URL, tenant and token placeholders, and link the current product and
-  installation pages. Local setup still requires native dependency provisioning;
-  this documentation change does not alter runtime configuration or rotate any
-  credentials (`compile-then-govern-eqw.7.2`).
-
-- Seed a fresh local tenant with the Registrar's canonical recommended policy,
-  covering all ten current registered rule types. Any existing tenant policy,
-  including custom, disabled or older policies, remains unchanged. Real rules can
-  reject, flag for review or create a human hold; this is not ten decisions per
-  capture or a fail-closed seed-failure guarantee. Installed-user review/resolution
-  uses the separate local command above (`compile-then-govern-eqw.1`, `eqw.10.2`).
-
-- Refuse local `brain_capture` disclosure-bearing proposals before creating an
-  origin secret or writing the spool, using the Registrar's canonical full-candidate
-  gate. Return a fixed refusal code/category without echoing the matched value;
-  unexpected scanner faults fail closed. Clean captures retain their spool/origin
-  and govern behavior. This adds immediate caller feedback, not a durable refusal
-  receipt or cleanup of existing archives (`compile-then-govern-eqw.3`;
-  intake/archive accounting remains `compile-then-govern-eqw.9`).
-
-- Settle hard policy rejections as retained terminal candidates, with the
-  Registrar's canonical per-candidate rejection receipt and the sweep receipt in
-  the same immediate transaction. Repeated sweeps no longer reconsider those
-  rejected rows. Settlement conflicts or missing evidence refuse the call and
-  roll back the deferred batch; already committed promotions/holds retain their
-  own transactions. Flagged review items, bounded holds and member quarantine retain
-  their behavior; settlement rechecks a full pre-evaluation candidate snapshot,
-  and receipt failure or candidate drift rolls back deferred status changes. Regenerate
-  the local runtime from Registrar e0cff6d without provisioning natives or
-  activating a live brain (`compile-then-govern-eqw.2`).
-
-- Persist local `brain_transition` supersession through the Registrar's dedicated
-  repository operation, with fresh endpoint validation and its audit event in one
-  immediate transaction. Require an active, distinct replacement in the same
-  tenant and preserve post-commit anchoring under the existing write lock. The
-  rebuilt runtime includes Registrar PR404; older bundles are not repaired in
-  place, and no stored-memory migration or live brain activation runs.
-
-- Retain the existing brain in a recoverable sibling backup for `init --clean`,
-  using Linux directory handles and no-overwrite rename through an isolated
-  stdlib Python helper. Refuse changed bindings without recursively deleting old
-  data; record recovery before moving it. Existing-root cleanup requires Linux
-  and `/usr/bin/python3` and does not reclaim disk space. Full compilation now
-  retains a fresh workspace for every attempt rather than resetting prior state.
-  Later provisioning/capture writes remain outside the cleanup transaction.
-
-- Bind local search and governance refresh to the configured brain base and
-  tenant through the Registrar's shared qmd command route. Preserve owned command
-  prefixes/provenance instead of pinning a legacy binary over the declaration.
-  Installer availability now precedes cleanup/provisioning after consent; failed
-  explicit selections refuse capture, while undeclared legacy misses report
-  degraded retrieval. No stored-memory migration or operator index repair runs.
-- Reuse bootstrap's lockfile native provisioner and route installer MCP children
-  and registrations through bootstrap. Refuse effective team configuration for
-  local init, persist only successful selected qmd pins/pairs, and keep managed
-  owned artifacts outside the native `node_modules` prefix. A separately hashed
-  headless helper supports availability without starting the MCP server. This
-  does not download or activate an owned native artifact.
-
-- Validate installer brain paths as canonical strict descendants of HOME before
-  side effects. Refuse HOME aliases, escaping paths and `--clean` overlap with
-  the source folder; recheck directory identities after consent before cleanup.
-
-- Limit npm archives to the four tracked runtime entry files. Provisioned native
-  dependencies under `plugin-runtime/node_modules` are installed for the target
-  host and no longer leak from the build machine into the package.
-
-- Refresh the committed runtime and provenance lock from Registrar
-  `775c8c10aa44afa98d559c390f88300f3ff5a552`, with project SDK `1.32.2` and Zod
-  `4.6.7` aligned for the build. Update compatible SDK HTTP/validation and
-  Vitest/coverage dependency paths to patched versions. Imported exporter code
-  routes deprecated memories to archive after reconciliation, and dense
-  maintenance defaults to one document per request. Registrar server-side fixes
-  remain server-only. This refresh does not replace an installed native closure,
-  activate an owned qmd artifact, publish a version, deploy an API, reconcile an
-  installed corpus or advance the separately reviewed marketplace pin.
-
-- Correct `/brain` and contributor guidance to describe configured BM25/FTS5/dense fusion with lexical fallback; distinguish team API intake deduplication from local spool capture in `/brain-save`. Search-before-save remains required. No runtime or bundle change (umbrella `compile-then-govern-39z.33.1`).
-
-- **`brain_govern` reconciles the export tree instead of exporting only new promotions.** After
-  `curator batch-transition` (lifecycle changes) it used to report `exported: 0` and leave
-  archived memories in their active directories. It now converges the tree on the DB (idempotent,
-  crash-repairing) and reports real `written` / `archived` / `removed` / `unchanged` counts; a
-  lifecycle-only run is no longer reported as idle.
-- **`brain_govern` finds qmd without it being on PATH.** Resolution is `TEAMKB_QMD_BIN`, then
-  `PATH`, then `~/.bun/bin/qmd`. When none exists, `indexError` names every place searched and the
-  fix instead of the opaque `Failed to update index`; the result also reports which binary ran.
+  `TEAMKB_TENANT_ID` and in team mode (exit 2), and it exits 1 when the pass fails. (#123)
+- Add `brain_audit_verify` to team mode. It returns the server's hash-chain integrity summary and chain
+  tip, and surfaces a fail-closed server error instead of a generic one. Team mode checks the server
+  chain only, with no anchor-log cross-check. (#117)
+- Team-mode `brain_capture` accepts an optional `derivedFromCandidateId`, so a salvaged copy of a
+  refused candidate keeps the original proposer (the server stamps it). (#116)
+- `brain_capture` accepts `subjects` (local and team mode): up to 8 lowercase dot/hyphen subject keys
+  (for example `hosting.vps`) so a captured decision can supersede older memories about the same
+  subject. Invalid keys, or more than 8, return `{ ok: false, error }` and capture nothing. (#73)
+- `brain_capture` mints an HMAC origin token so the govern pass can reject forged provenance. Local
+  mode uses an auto-created owner-only `~/.teamkb/origin-secret`; team mode attests only when the
+  admin has distributed `TEAMKB_ORIGIN_SECRET`, otherwise the capture is sent unattested as before.
+  The token shows where a capture came from, not that its content is true. (#54)
+- Local mode carries the dense (embedding) retrieval arm: both local search and govern construct the
+  adapter with the Registrar's dense config, and `sqlite-vec` is vendored in the runtime.
+  `TEAMKB_DENSE_ENABLED=false` turns it off; retrieval falls back to lexical if the embedder is
+  unavailable. (#60)
+- Local mode reads its tenant from `TEAMKB_TENANT_ID`, then `<brain root>/local.json`
+  (`{ "tenantId": "..." }`), then the default `local`; `brain_status` reports `tenantSource`. A
+  present-but-unusable `local.json` stops local mode, `init` and review instead of opening `local`.
+  This matters for hosts that install from a manifest and pass no user environment. (#121)
+- Document and expose bring-your-own-brain routing for local mode. (#56)
+- Add `governed-second-brain-review`, a local command to list sanitized inbox and hold metadata,
+  reject pending proposals and release or reject eligible human holds. It uses atomic dispositions and
+  a local anchor, reports committed expiry separately from refusal, and keeps committed decisions when
+  the derived refresh fails. It needs an existing store, refuses team mode, adds no MCP authority and
+  does not authenticate a physical person. (#91)
+- Add `governed-second-brain-recovery apply|repair` for reviewed private Registrar envelopes. It holds
+  the brain lock through local-Git anchoring, both tenant exports, owned qmd registry binding and full
+  document/FTS verification, and keeps committed truth after a maintenance fault. Requires Linux
+  Node 22, explicit runtime and digest pins and existing private roots; refuses team mode and adds no
+  MCP authority. (#93, #94)
+- Human-escalation holds: the pipeline puts a candidate on a bounded hold when an audience or secret
+  question can be detected but not decided; it closes unpromoted at expiry. Team mode gains two
+  admin-only tools, `brain_holds` (list open holds, never content) and `brain_hold_recommend` (attach
+  `release` or `reject` advice as one receipt, no state change). No tool resolves a hold; a person
+  does that with `curator-cli holds resolve` or the API. Local `brain_govern` closes overdue holds and
+  reports `held`, `holdCapBlocked` and `holdsExpired`. (#74)
+- Add `bootstrap.cjs http [--port <n>]`: the same MCP server over loopback MCP Streamable HTTP, with
+  a required bearer token (`TEAMKB_HTTP_TOKEN` or an owner-only `~/.teamkb/http-token`) and refusal of
+  foreign browser origins. Tested with `curl` and the MCP TypeScript SDK client, not with a hosted
+  web connector. (#109)
+- Add a Hermes Agent memory provider in `adapters/hermes/governed-brain/`: tool passthrough, recall
+  through `brain_search` with `qmd://` citations, and opt-in session-end capture. Exercised through
+  Hermes's provider loader; no live Hermes chat session has been run. (#107)
+- Add a host-neutral session-end capture entry, `bootstrap.cjs capture [--host <name>]`, covering
+  Claude Code, Codex, Grok Build, Cursor, Copilot CLI and Cline hook payloads. Hosts other than
+  Claude Code and Codex are fixture-tested only. (#105)
+- Add Codex packaging (`.codex-plugin/plugin.json` and a repo marketplace at
+  `.agents/plugins/marketplace.json`) and Agent Plugins 1.0 root manifests beside `.claude-plugin/`.
+  Install from the GitHub-hosted Codex marketplace is not yet exercised. (#105, #106)
+- `hooks/enable-autocapture.mjs --host <claude|codex|grok>` registers opt-in capture in that host's
+  user-level hook file; `--off --host X` removes one host and `--off` removes all. No manifest
+  declares the hook. (#106)
+- Add an MCPB bundle manifest and `scripts/build-mcpb.mjs`, which emits an MCP Registry `server.json`
+  with the bundle's SHA-256. Nothing is published. README gains an "Other agent hosts" table and a
+  generic stdio snippet for MCP-only hosts. (#108)
+- Add `node build.mjs --bundle-only` for a clean Registrar rebuild and provenance refresh without
+  native npm provisioning. (#81)
+- Add `scripts/mcp-brain.cjs`, a shell client for the governed-brain MCP server. (#68)
+- Add `pnpm check:changed`, which runs the unit tests a push touches (all of them when it cannot
+  tell, none for docs only), and a synthetic golden-set contribution surface. (#118, #119, #58)
 
 ### Changed
 
+- Bundle Registrar `a1c14c8`, which pins qmd 2.9.0 (was 2.5.3), and rebuild all four runtime helpers.
+  The redaction scrub now cleans qmd 2.9.0's per-document tables and the owned-runtime and recovery
+  checks expect 2.9.0. Install qmd 2.9.0 alongside this build: `bun add -g @tobilu/qmd@2.9.0` or
+  `npm install -g @tobilu/qmd@2.9.0`. Registrar changes in this refresh include the MCP review gate
+  (proposals classified as Registrar MCP AI submissions stay pending during automatic governance),
+  the source-classification schema migration and search tenant/audience fixes. (#124, #102, #100)
 - Team mode no longer defaults to the company tenant. With `TEAMKB_TENANT_ID` unset it uses the
   tenant the team brain reports for the token (`GET /api/auth/whoami` field `tenant`, or the token's
-  only `tenants` entry on an older brain); when neither names one, team tools answer with an error
-  naming `TEAMKB_TENANT_ID` instead of writing anywhere. Needs a registrar API that reports `tenant`
-  for unscoped tokens. Refs #104.
-- Add `node build.mjs --bundle-only` for a clean Registrar rebuild and bundle
-  provenance refresh without native npm provisioning. Native compatibility needs
-  separate runtime verification; the default build still provisions natives.
-
-- **Onboarding is one universal path.** `onboarding/README.md` (and the live page at
-  `demos.intentsolutions.io/bbb/`) lead with a single paste-to-Claude prompt for Mac *and* Windows —
-  install from the public marketplace + write `~/.teamkb/team.json` with required `tenantId`. No
-  OS-specific installer is required; the macOS `.command` is demoted to a legacy footnote.
+  only `tenants` entry on an older brain); when neither names one, team tools return an error naming
+  `TEAMKB_TENANT_ID` instead of writing anywhere. Set `TEAMKB_TENANT_ID` to pin a tenant explicitly;
+  this needs a registrar API that reports `tenant` for unscoped tokens. (#122)
+- Team mode hides its six admin-only tools (`brain_transition`, `brain_inbox`, `brain_approve`,
+  `brain_reject`, `brain_holds`, `brain_hold_recommend`) from member tokens. Older servers, admins,
+  timeouts and network errors leave every tool visible; the server's role check still enforces. (#115)
+- The macOS team installer (`onboarding/install-bobs-big-brain.command`) is now a template: the admin
+  fills in `API_URL` and `TENANT_ID`, or the teammate is asked, instead of the file shipping one
+  team's tailnet address, tenant and admin name. `smoke/live-smoke.mjs` requires `TEAMKB_API_URL` and
+  `TEAMKB_TENANT_ID` and exits 2 without them. Public onboarding uses operator-supplied URL, tenant
+  and token placeholders. (#127, #92)
+- Onboarding is one universal paste-to-Claude path for Mac and Windows, and supports non-Google
+  Tailscale invites. The macOS `.command` is a legacy footnote. (#38, #64)
+- README says team governance is a scheduled server pass, not automatic. Skill and contributor
+  guidance describe BM25/FTS5/dense fusion with lexical fallback, and the public `brain` (1.2.1) and
+  `brain-save` (1.0.1) skills carry explicit model/effort metadata and runtime contracts;
+  `brain-save` branches between local governance and team proposals. Cowork support is qualified for
+  the current layout. (#125, #79, #66, #99)
+- Engine repos were renamed to `jeremylongshore/bobs-big-brain-registrar` (govern) and
+  `jeremylongshore/bobs-big-brain-compiler` (compile). Build-only dev dependencies, the CI sibling
+  checkout and `init`'s local-sibling CLI path were repointed. npm names are unchanged: the
+  `governed-second-brain` package, the `@qmd-team-intent-kb/*` scope and the
+  `npx intentional-cognition-os@^1.14.0` compile fallback. (#53)
 
 ### Fixed
 
-- **Native dependency descriptions now match the v1.2.0 runtime.** Current install guidance names
-  all three external native packages (`better-sqlite3`, `fs-ext`, and `sqlite-vec`); the plugin
-  manifest, marketplace metadata, and bootstrap guidance now match that count. Historical release
-  notes remain unchanged. (#61)
-
-### Changed
-
-- Hardened the public `brain` (1.2.1) and `brain-save` (1.0.1) skills for skills.sh. Both now carry
-  explicit model/effort metadata and runtime-contract references. `brain-save` now branches correctly
-  between local governance and team proposals, reports mode-specific status and audit availability,
-  documents team authentication and durable outbox semantics, and derives lifecycle UUIDs from cited
-  memory filenames.
-
-- **Engine repos renamed (2026-07-19).** The sibling engines moved to their public product names:
-  `jeremylongshore/qmd-team-intent-kb` → `jeremylongshore/bobs-big-brain-registrar` (govern) and
-  `jeremylongshore/intentional-cognition-os` → `jeremylongshore/bobs-big-brain-compiler` (compile).
-  Repointed here: the eight `link:../bobs-big-brain-registrar/*` build-only devDeps (+ lockfile
-  re-resolve), the `ci.yml` anchor-conformance sibling checkout, `bin/init.mjs`'s local-sibling ICO
-  CLI path, `gsb.lock.json` engine names, and docs/prose. **npm names are unchanged** — the published
-  `governed-second-brain` package, the `@qmd-team-intent-kb/*` package scope, and the
-  `npx intentional-cognition-os@^1.14.0` compile fallback all stay as-is.
+- **`npx governed-second-brain init` works again.** npm 1.2.0 shipped a `bin/init.mjs` that does not
+  parse (an unescaped apostrophe after the "Bob's Big Brain" rename), so the installer failed for
+  every new user, and CI never noticed because it ran the source tree. 1.3.0 fixes the file. CI now
+  packs the tarball, checks every shipped JavaScript file parses, installs it with a scratch home and
+  runs `init --help`; against the 1.2.0 installer that job fails on the syntax error. (#132)
+- `init --help` (and `-h`) prints usage anywhere on the command line instead of being treated as the
+  folder to index, and an unknown option such as `--hepl` stops with an error before anything is
+  written. (#132)
+- Team-mode `brain_inbox` returns each candidate's content (first 4000 characters, with
+  `contentTruncated`). It returned metadata only, so the review agent could not read what it was
+  judging. (#131)
+- Team-mode `brain_inbox` also lists candidates a govern rule flagged, which stay in `inbox`, not only
+  `quarantined` ones. Rows carry their `status`, quarantined first; either read failing fails the
+  whole list. Approval still re-runs the rules. (#129)
+- Govern keeps the dense (embedding) index current. The refresh after a govern pass updated only the
+  keyword index and marked the tenant indexed, so the dense index stopped taking new memories. It now
+  runs the dense sync and reports it as `dense` in the pass summary; an unreachable embedder is
+  reported (`serviceDown: true`) and never fails the pass. (#126)
+- Local-mode govern records index completion after a successful refresh (summary field
+  `indexRecorded`), so the staleness gauge no longer counts every promotion since the last full
+  reindex as unindexed. (#103)
+- `brain_govern` no longer reports "Spool intake failed" on a brain that has never had a local capture
+  (a team server): a missing spool directory is an empty intake.
+- `brain_govern` reconciles the export tree instead of exporting only new promotions: after a
+  lifecycle change it used to report `exported: 0` and leave archived memories in active
+  directories. It now reports real `written` / `archived` / `removed` / `unchanged` counts, and a
+  lifecycle-only run is no longer reported idle. (#73)
+- `brain_govern` finds qmd without it being on `PATH` (`TEAMKB_QMD_BIN`, then `PATH`, then
+  `~/.bun/bin/qmd`); when none exists, `indexError` names every place searched. (#73)
+- Local `brain_govern` reports canonical safe spool-intake counts, including disclosure refusals and
+  unavailable intake, instead of silently dropping them. (#95)
+- Local `brain_capture` refuses disclosure-bearing proposals before writing the spool or creating an
+  origin secret, with a fixed refusal code that does not echo the matched value. Scanner faults fail
+  closed. A fine-grained GitHub token is now refused as a secret in local mode. (#89, #102)
+- Hard policy rejections settle as retained terminal candidates with a per-candidate rejection
+  receipt and the sweep receipt in one transaction, and repeated sweeps no longer reconsider them.
+  Settlement conflicts roll back the deferred batch. (#88)
+- Local `brain_transition` supersession persists through the Registrar's dedicated operation, with
+  its audit event in one transaction, and requires an active, distinct replacement in the same
+  tenant. (#87)
+- A fresh local tenant is seeded with the Registrar's canonical recommended policy (all ten current
+  rule types); an existing tenant policy is left unchanged. (#90)
+- Local search passes the query, title and lifecycle into the rerank, so deprecated and
+  point-in-time records no longer outrank the current decision. Local search and governance refresh
+  bind to the configured brain base and tenant through the shared qmd route, and installer qmd
+  availability is checked before cleanup. (#72, #83)
+- `init --clean` keeps the existing brain in a recoverable sibling backup. Installer brain paths must
+  be canonical strict descendants of `HOME`, and cleanup refuses aliases, escaping paths and overlap
+  with the source folder. Needs Linux and `/usr/bin/python3` for existing-root cleanup. (#84, #82)
+- Team outbox replay drains only captures queued under the current client's own token (files are
+  prefixed with a hash of the URL and token). Before, a member's failed capture could be resubmitted
+  under an admin token on the same machine. Older unprefixed files are left in place and reported
+  once. (#114)
+- A failing external anchor-witness push is recorded in `<brain>/audit-witness-push.json` and
+  reported by `brain_audit_verify` (`externalWitness`) instead of being swallowed. (#113)
+- `~/.teamkb/team.json` is opened once and checked on the same file descriptor, closing a race between
+  the permission check and the read; a symlink at that path is refused. (#71)
+- Session capture never distills sessions from applicant-custody projects (working directory,
+  transcript path or workspace roots containing `catalyst-onboarding` or `solution-catalyst`);
+  `TEAMKB_CAPTURE_EXCLUDE` can add markers but not remove these. (#110)
+- npm archives contain only the four tracked runtime entry files; natives provisioned under
+  `plugin-runtime/node_modules` no longer leak from the build machine. Dependencies on the SDK
+  HTTP/validation and test paths moved to patched versions. (#81, #80)
+- Team MCP initialization reports the declared plugin version, the npm package ships the guidance and
+  standalone anchor verifier it references, and native dependency docs name all three native packages
+  (`better-sqlite3`, `fs-ext`, `sqlite-vec`). (#96, #62, #63)
 
 ## [1.2.0] - 2026-07-18
 

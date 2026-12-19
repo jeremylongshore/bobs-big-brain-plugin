@@ -511,7 +511,7 @@ Apache-2.0. The umbrella and both engine repos are Apache-2.0; qmd (upstream) is
 
 ## Source and distribution boundaries
 
-The manifest version is 1.2.0; `main` includes source changes after the original tag. A source fix is not evidence that an npm release, marketplace cache, or running client has updated. Check the actual installed commit/artifact and restart the client when appropriate. This reconciliation publishes no release and activates no brain.
+The manifest version is 1.3.0, matching the v1.3.0 tag; `main` may carry source changes after it. A source fix is not evidence that an npm release, marketplace cache, or running client has updated. Check the actual installed commit/artifact and restart the client when appropriate. This reconciliation publishes no release and activates no brain.
 
 The shipped npm files include `AGENTS.md` (used by `CLAUDE.md`) and the standalone anchor verifier. Build/test commands need a source checkout and its dependencies. CI runs npm-based trimmed-source checks and committed-bundle smoke; it does not rebuild from the sibling Registrar. See [the source reconciliation](https://github.com/jeremylongshore/bobs-big-brain-plugin/blob/main/000-docs/001-AA-AUDR-source-contract-reconciliation-2026-10-26.md) for the evidence boundaries.
 
