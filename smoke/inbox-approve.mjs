@@ -59,6 +59,7 @@ const server = createServer((req, res) => {
               {
                 id: 'cand-1',
                 title: 'Nightly backup window',
+                content: 'Backups run at 04:30 after borg.',
                 category: 'reference',
                 author: { type: 'ai', id: 'ezekiel' },
                 capturedAt: '2026-07-11T03:00:00.000Z',
@@ -102,6 +103,11 @@ try {
   // ── brain_inbox — lists quarantined then sweep-flagged inbox rows, compacted. ──
   const inbox = parse(await client.callTool({ name: 'brain_inbox', arguments: { limit: 50 } }));
   ok(inbox.ok === true && inbox.count === 3, `brain_inbox returned the queue (count=${inbox.count})`);
+  ok(
+    inbox.candidates?.[0]?.content === 'Backups run at 04:30 after borg.' &&
+      inbox.candidates?.[0]?.contentTruncated === false,
+    'brain_inbox returns the candidate body so a reviewer can read what it judges',
+  );
   ok(
     inbox.candidates?.[0]?.author === 'ezekiel',
     'brain_inbox compacts the Author object down to its id',

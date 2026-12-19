@@ -177,13 +177,14 @@ describe('brain_inbox / brain_approve / brain_reject — the admin review surfac
               {
                 id: 'c1',
                 title: 'T1',
+                content: 'body one',
                 category: 'decision',
                 author: { type: 'ai', id: 'ope' },
                 capturedAt: '2026-07-11T00:00:00.000Z',
               },
               { title: 'no id — must be dropped' },
             ]
-          : [{ id: 'c2', title: 'T2', category: 'pattern', author: 'max' }];
+          : [{ id: 'c2', title: 'T2', content: 'x'.repeat(4001), category: 'pattern', author: 'max' }];
         return new Response(JSON.stringify(rows), { status: 200 });
       }),
     );
@@ -200,11 +201,23 @@ describe('brain_inbox / brain_approve / brain_reject — the admin review surfac
         id: 'c1',
         status: 'quarantined',
         title: 'T1',
+        content: 'body one',
+        contentTruncated: false,
         category: 'decision',
         author: 'ope',
         capturedAt: '2026-07-11T00:00:00.000Z',
       },
-      { id: 'c2', status: 'inbox', title: 'T2', category: 'pattern', author: 'max', capturedAt: '' },
+      {
+        id: 'c2',
+        status: 'inbox',
+        title: 'T2',
+        // Capped so a long capture cannot swamp the reviewer's context; marked truncated.
+        content: 'x'.repeat(4000),
+        contentTruncated: true,
+        category: 'pattern',
+        author: 'max',
+        capturedAt: '',
+      },
     ]);
     // limit applies across both parts: quarantined rows come first.
     const one = payload(await listInbox(undefined, 1));
