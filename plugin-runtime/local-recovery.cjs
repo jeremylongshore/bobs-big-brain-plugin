@@ -31015,7 +31015,13 @@ var SearchResult = import_zod8.z.object({
   scope: SearchScope,
   page: import_zod8.z.number().int().min(1),
   pageSize: import_zod8.z.number().int().min(1),
-  hasMore: import_zod8.z.boolean()
+  hasMore: import_zod8.z.boolean(),
+  /**
+   * `false` when this server keeps no search index for the requested tenant, so
+   * the empty result means "not searchable here", not "nothing matched".
+   * Absent when the tenant is searched normally.
+   */
+  indexed: import_zod8.z.boolean().optional()
 });
 
 // ../bobs-big-brain-registrar/packages/schema/dist/audit-event.js

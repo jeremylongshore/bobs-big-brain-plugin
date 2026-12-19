@@ -380,6 +380,7 @@ export async function search(
   // …), identical shaping to brain_capture / brain_transition. Never return empty.
   if (!res.ok) return errorResult(res);
   const body = (await res.json()) as {
+    indexed?: boolean;
     hits?: Array<{
       citation?: string;
       snippet?: string;
@@ -397,6 +398,20 @@ export async function search(
       title: h.title,
       collection: h.collection,
     }));
+  // A team brain that keeps no search index for this tenant answers
+  // `indexed: false`. Pass that on, so an empty result is not read as "nothing
+  // matched".
+  if (body.indexed === false) {
+    return jsonResult({
+      source: 'brain-api',
+      query,
+      scope,
+      count: 0,
+      results: [],
+      indexed: false,
+      note: `the team brain keeps no search index for tenant ${tenantId}, so search there returns nothing`,
+    });
+  }
   return jsonResult({ source: 'brain-api', query, scope, count: results.length, results });
 }
 
@@ -742,7 +757,10 @@ adminTools['brain_transition'] = server.tool(
     memoryId: z.string().uuid().describe('UUID of the memory to transition'),
     to: z.enum(['active', 'deprecated', 'superseded', 'archived']).describe('Target lifecycle state'),
     reason: z.string().min(1).describe('Human-readable justification (lands in the audit trail)'),
-    actor: z.string().optional().describe('Who is making the change (default: owner)'),
+    actor: z
+      .string()
+      .optional()
+      .describe('Ignored by current team brains, which record the calling token\'s identity in the receipt'),
     supersededBy: z.string().uuid().optional().describe('Required UUID when transitioning to "superseded"'),
   },
   async (params) => {

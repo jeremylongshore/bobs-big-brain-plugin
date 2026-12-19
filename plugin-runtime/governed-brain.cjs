@@ -43186,6 +43186,17 @@ async function search(query, scope, limit) {
     title: h.title,
     collection: h.collection
   }));
+  if (body.indexed === false) {
+    return jsonResult({
+      source: "brain-api",
+      query,
+      scope,
+      count: 0,
+      results: [],
+      indexed: false,
+      note: `the team brain keeps no search index for tenant ${tenantId2}, so search there returns nothing`
+    });
+  }
   return jsonResult({ source: "brain-api", query, scope, count: results.length, results });
 }
 async function status() {
@@ -43673,7 +43684,7 @@ var init_remote_server = __esm({
         memoryId: import_zod3.z.string().uuid().describe("UUID of the memory to transition"),
         to: import_zod3.z.enum(["active", "deprecated", "superseded", "archived"]).describe("Target lifecycle state"),
         reason: import_zod3.z.string().min(1).describe("Human-readable justification (lands in the audit trail)"),
-        actor: import_zod3.z.string().optional().describe("Who is making the change (default: owner)"),
+        actor: import_zod3.z.string().optional().describe("Ignored by current team brains, which record the calling token's identity in the receipt"),
         supersededBy: import_zod3.z.string().uuid().optional().describe('Required UUID when transitioning to "superseded"')
       },
       async (params) => {
@@ -44700,7 +44711,13 @@ var init_search = __esm({
       scope: SearchScope,
       page: import_zod11.z.number().int().min(1),
       pageSize: import_zod11.z.number().int().min(1),
-      hasMore: import_zod11.z.boolean()
+      hasMore: import_zod11.z.boolean(),
+      /**
+       * `false` when this server keeps no search index for the requested tenant, so
+       * the empty result means "not searchable here", not "nothing matched".
+       * Absent when the tenant is searched normally.
+       */
+      indexed: import_zod11.z.boolean().optional()
     });
   }
 });
