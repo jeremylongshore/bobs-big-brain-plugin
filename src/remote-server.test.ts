@@ -120,6 +120,27 @@ describe('search — proxy to the team brain (errors are SURFACED, never swallow
     expect(results[1]).toMatchObject({ citation: 'qmd://b', snippet: '', score: 0 });
   });
 
+  it('passes on a team brain that keeps no index for the tenant, so empty is not "no matches"', async () => {
+    const { search } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_TENANT_ID: 'probe' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ hits: [], totalCount: 0, indexed: false }), { status: 200 })),
+    );
+    const out = payload(await search('q', 'curated', 10));
+    expect(out['source']).toBe('brain-api');
+    expect(out['count']).toBe(0);
+    expect(out['indexed']).toBe(false);
+    expect(String(out['note'])).toContain('no search index for tenant probe');
+  });
+
+  it('adds no indexed flag when the team brain searched the tenant normally', async () => {
+    const { search } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_TENANT_ID: 'probe' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ hits: [] }), { status: 200 })));
+    const out = payload(await search('q', 'curated', 10));
+    expect(out['count']).toBe(0);
+    expect(out['indexed']).toBeUndefined();
+  });
+
   // R4 fix (was a characterization gate for the old swallow): search now SURFACES
   // the unconfigured / transport / non-OK cases as a distinct, visible error
   // instead of a silent count:0 that reads like "the brain has nothing for you".
