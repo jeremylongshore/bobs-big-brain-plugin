@@ -43385,10 +43385,13 @@ async function listInbox(tenantId2, limit) {
     }
     for (const r of Array.isArray(rows) ? rows : []) {
       if (typeof r.id !== "string" || r.id.length === 0) continue;
+      const body = typeof r.content === "string" ? r.content : "";
       candidates.push({
         id: r.id,
         status: status2,
         title: typeof r.title === "string" ? r.title : "",
+        content: body.slice(0, INBOX_CONTENT_MAX),
+        contentTruncated: body.length > INBOX_CONTENT_MAX,
         category: typeof r.category === "string" ? r.category : "",
         author: typeof r.author === "object" && r.author !== null ? r.author.id ?? "" : r.author ?? "",
         capturedAt: typeof r.capturedAt === "string" ? r.capturedAt : ""
@@ -43578,7 +43581,7 @@ async function startRemoteServer() {
 `
   );
 }
-var import_node_crypto, import_promises, import_node_os2, import_node_path2, import_zod3, VERSION, API_URL, API_TOKEN, CONFIGURED_TENANT, NO_TENANT, reportedTenant, ORIGIN_SECRET, TEAM_ORIGIN_CHANNEL, CATEGORIES, CANDIDATE_ID_NAMESPACE, draining, reportedForeignOutbox, server, adminTools, AUDIENCES;
+var import_node_crypto, import_promises, import_node_os2, import_node_path2, import_zod3, VERSION, API_URL, API_TOKEN, CONFIGURED_TENANT, NO_TENANT, reportedTenant, ORIGIN_SECRET, TEAM_ORIGIN_CHANNEL, CATEGORIES, CANDIDATE_ID_NAMESPACE, draining, reportedForeignOutbox, server, adminTools, INBOX_CONTENT_MAX, AUDIENCES;
 var init_remote_server = __esm({
   "src/remote-server.ts"() {
     "use strict";
@@ -43702,9 +43705,10 @@ var init_remote_server = __esm({
         });
       }
     );
+    INBOX_CONTENT_MAX = 4e3;
     adminTools["brain_inbox"] = server.tool(
       "brain_inbox",
-      "List your team brain's review queue, awaiting an admin's promote/reject: quarantined candidates (member proposals and holds) first, then inbox candidates the govern sweep left because a rule flagged them (an internal path, hostname or contradiction; approval is refused until a cleaned copy is captured). ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, status, title, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
+      "List your team brain's review queue, awaiting an admin's promote/reject: quarantined candidates (member proposals and holds) first, then inbox candidates the govern sweep left because a rule flagged them (an internal path, hostname or contradiction; approval is refused until a cleaned copy is captured). ADMIN-ONLY in team mode (a member token gets a clear 403). Read-only; returns { id, status, title, content (first 4000 chars), contentTruncated, category, author, capturedAt } per candidate so you can review then brain_approve / brain_reject by id. Proxies to the governed brain over the tailnet.",
       {
         tenantId: import_zod3.z.string().optional().describe("Tenant to inspect (default: the team tenant)"),
         limit: import_zod3.z.number().int().min(1).max(200).optional().describe("Max candidates to return (default 50)")
