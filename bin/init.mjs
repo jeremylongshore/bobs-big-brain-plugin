@@ -57,11 +57,12 @@ const log = (...a) => console.log(...a);
 const die = (msg) => { console.error(C.red(`✗ ${msg}`)); process.exit(1); };
 
 function parseArgs(argv) {
-  const a = { _: [], indexOnly: false, yes: false, clean: false, register: true, scope: 'user',
+  const a = { _: [], help: false, indexOnly: false, yes: false, clean: false, register: true, scope: 'user',
     base: join(homedir(), '.teamkb'), tenant: undefined };
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
-    if (t === '--index-only') a.indexOnly = true;
+    if (t === '--help' || t === '-h') a.help = true;
+    else if (t === '--index-only') a.indexOnly = true;
     else if (t === '--yes' || t === '-y') a.yes = true;
     else if (t === '--clean') a.clean = true;
     else if (t === '--base') a.base = resolve(argv[++i]);
@@ -69,6 +70,9 @@ function parseArgs(argv) {
     else if (t === '--scope') a.scope = argv[++i];
     else if (t === '--no-register') a.register = false;
     else if (t === '--resume') {/* additive is the default; no-op */}
+    // An unknown option must not become the folder to index (`init --hepl` would
+    // otherwise try to build a brain from a directory named "--hepl").
+    else if (t.startsWith('-')) die(`unknown option ${t} (see --help)`);
     else a._.push(t);
   }
   return a;
@@ -298,9 +302,9 @@ function printNextSteps(args, qmdOk, registered) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  if (args._[0] !== 'init' || !args._[1]) {
+  if (args.help || args._[0] !== 'init' || !args._[1]) {
     log('Usage: governed-second-brain init <folder> [--index-only] [--yes] [--clean] [--base <dir>] [--tenant <id>] [--scope user|project|local] [--no-register]');
-    process.exit(args._[0] === 'init' ? 1 : 0);
+    process.exit(args.help || args._[0] !== 'init' ? 0 : 1);
   }
   const target = validateBrainTarget({
     home: homedir(), base: args.base, inputFolder: args._[1], clean: args.clean,
