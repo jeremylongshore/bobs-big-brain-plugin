@@ -50,7 +50,7 @@ import { SUBJECTS_PARAM, validateSubjects } from './subjects.js';
 
 // Keep in lock-step with package.json + .mcp.json (the gybo.4 'one consistent
 // 1.2.0 runtime' cleanup — serverInfo previously lagged at 1.1.0).
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const config = resolveConfig();
 
 const CATEGORIES = [

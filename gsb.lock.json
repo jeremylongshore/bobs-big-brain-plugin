@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "name": "gsb.lock",
   "description": "Reviewed compatibility tuple for the Governed Second Brain stack. The build records the registrar source revision and runtime bundle SHA-256; CI verifies the shipped bundle and exercises capture, govern and audit. The optional compiler version is a compatibility baseline, not an enforced installer pin; qmd is an external prerequisite. Bump deliberately and re-run the full-chain smoke.",
-  "generatedFor": "governed-second-brain@1.2.0",
+  "generatedFor": "governed-second-brain@1.3.0",
   "stack": {
     "plugin": {
       "name": "governed-second-brain",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "registry": "npm",
       "role": "Claude Code plugin \u2014 ONE plugin, two modes (local in-process stdio MCP read+write; team remote proxy over the tailnet, read+propose). Dispatched by TEAMKB_API_URL. Plus the npx installer."
     },
@@ -21,10 +21,10 @@
     "govern": {
       "name": "bobs-big-brain-registrar",
       "version": "0.8.0",
-      "commit": "52d2276e506d6c08e926c70fb4dca252abf5947f",
+      "commit": "4459148a02cf88e46d05fdb8d3174ac1b4dd4b6e",
       "registry": "bundled",
       "role": "INTKB \u2014 deterministic dedupe -> policy -> promote + the SHA-256 hash-chained audit + external anchor; dense retrieval default-on (#328/#334). Public monorepo; compiled into plugin-runtime/governed-brain.cjs, never published to a registry.",
-      "bundleSha256": "e8c4b42738770cbe297320105fff99171396c8d7f142396dbeb6ce58f301efc9",
+      "bundleSha256": "cc3c9c92fe15ec5ad8c81209ba8da8291482e837b2e94f2e1468952af995de29",
       "qmdCommandHelperSha256": "31df654c78db41cf6e3a4bccf3828fa28c55672394ec44f87ac52c9e58a9a27e",
       "localReviewHelperSha256": "ef8d5ff1f4929bdd8ea10f7fb6bd26a13d91630f8aab0d7cd77cf6ae8c67f749",
       "localRecoveryHelperSha256": "02494ea1499052e6768421ce75d521375b2f6f56eb8e0423d559ef68e0899b8f"
