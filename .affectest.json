@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "base": "origin/main",
+  "ignore": ["000-docs/**", "assets/**", "*.md", "LICENSE", ".gitignore"],
+  "full_triggers": [],
+  "full": {
+    "run": [
+      ["pnpm", "exec", "vitest", "run"],
+      ["node", "--test", "scripts/verify-anchors.test.mjs"],
+      ["node", "--test", "scripts/recovery-cli.test.mjs", "smoke/check-lock.test.mjs"]
+    ]
+  },
+  "rules": []
+}

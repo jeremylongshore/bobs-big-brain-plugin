@@ -8,6 +8,15 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ## [Unreleased]
 
+### Changed
+
+- **The pre-push check is now [affectest](https://github.com/jeremylongshore/affectest)** (v0.1.2+
+  on `PATH`) reading `.affectest.json`; `scripts/check-changed.sh` and its rule test are removed.
+  Same behaviour: docs-only changes (`000-docs/`, `assets/`, root Markdown, `LICENSE`,
+  `.gitignore`) run nothing, anything else runs the unit lane, and a pass is recorded against the
+  exact tree. `pnpm check:changed` still works and now calls affectest. The profile and hook are
+  pinned in `.harness-hash`.
+
 ### Fixed
 
 - **Team search says when the tenant has no index.** A team brain that indexes one tenant
