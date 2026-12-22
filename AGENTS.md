@@ -1,13 +1,30 @@
 # AGENTS.md
 
+<!-- >>> affectest -->
+## Essential commands
+
+Before every push, run the tests this change touches. The full suite runs
+whenever the selection is unsure, and the reason is printed.
+
+```sh
+affectest changed
+```
+
+To see what would run and why, without running anything:
+
+```sh
+affectest changed --print
+```
+<!-- <<< affectest -->
+
 Agent + developer guidance for the **Bob's Big Brain plugin** repo. Tool-agnostic; `CLAUDE.md` points here.
 
 ## Essential commands
 
 ```bash
-pnpm check:changed                    # before every push: every unit test, unless the change is docs only
-pnpm check:changed --print            # show what it would run and why; runs nothing
-git config core.hooksPath .githooks   # once per clone: makes the pre-push hook run check:changed
+affectest changed                     # before every push: every unit test, unless the change is docs only (same as pnpm check:changed)
+affectest changed --print             # show what it would run and why; runs nothing
+git config core.hooksPath .githooks   # once per clone: makes the pre-push hook run affectest
 ```
 
 `check:changed` is instant when the same tree already passed. The unit lane takes about 20 seconds, so nothing is narrowed. The conformance and smoke lanes need the built sibling registrar and run in CI, which runs everything on every pull request. Rules: `scripts/check-changed.sh` (pinned by `.harness-hash`).
