@@ -422,6 +422,17 @@ describe('capture — idempotency + durable outbox (jfv.9)', () => {
     expect(one['candidateId']).toBe(two['candidateId']);
   });
 
+  it('capture names the scheduled server govern pass, not an admin or a future auto-govern', async () => {
+    const { capture } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_TENANT_ID: 't1' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ intake: 'created' }), { status: 201 })),
+    );
+    const message = String(payload(await capture('T', 'govern wording', undefined, undefined))['message']);
+    expect(message).toMatch(/server's scheduled govern pass/);
+    expect(message).not.toMatch(/auto-govern once enabled|an admin governs/);
+  });
+
   it('capture with sessionId+index keeps the same id when distillation text changes', async () => {
     const { capture } = await load({ TEAMKB_API_URL: 'http://brain:3847', TEAMKB_TENANT_ID: 't1' });
     const bodies = [];

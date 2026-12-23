@@ -200,15 +200,23 @@ server.tool(
   async (params) => {
     const scope = params.scope ?? 'curated';
     const limit = params.limit ?? 10;
-    const { adapter } = await createLocalQmdBinding(config);
+    const { adapter, provenance } = await createLocalQmdBinding(config);
     // Pass the bound tenant explicitly: adapter.query() is fail-closed on an
     // undefined tenantId (the c5k.2 hardening), so a local search that omits it
     // is refused and silently returns zero hits. In local mode the query tenant
     // IS the bound tenant.
     const res = await adapter.query(params.query, scope, config.tenantId);
+    // Label where the hits came from. The adapter fuses the qmd binary with the
+    // native FTS5 index (and the dense arm when its embedder is up); with no qmd
+    // selected, every hit came from the other arms, so do not call them qmd's.
+    const qmdSelected = provenance() !== null;
+    const source = qmdSelected ? 'local-qmd' : 'local-native-fts';
+    const qmdNote = qmdSelected
+      ? undefined
+      : 'qmd is not available, so these results come from the native FTS5 index (plus the dense arm when its embedder is running). Install qmd 2.x and run brain_govern for full retrieval.';
     if (!res.ok) {
       return jsonResult({
-        source: 'local-qmd',
+        source,
         query: params.query,
         scope,
         count: 0,
@@ -278,7 +286,14 @@ server.tool(
       score: r.score,
       collection: r.collection,
     }));
-    return jsonResult({ source: 'local-qmd', query: params.query, scope, count: results.length, results });
+    return jsonResult({
+      source,
+      query: params.query,
+      scope,
+      count: results.length,
+      results,
+      ...(qmdNote !== undefined ? { note: qmdNote } : {}),
+    });
   },
 );
 

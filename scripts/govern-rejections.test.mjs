@@ -9,7 +9,7 @@ import { after, before, test, mock } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Curator } from '@qmd-team-intent-kb/curator';
@@ -568,3 +568,103 @@ for (const drift of ['content', 'metadata']) {
     }
   });
 }
+
+// An ICO spool emitted by `ico spool emit` (1.23.1 and later) carries a
+// batchReceipt in its manifest. The registrar admits such a file only when the
+// caller supplies a durable import-batch repository; the local govern pass did
+// not, so every compiler hand-off was refused as an admission failure and the
+// file stayed in the spool. Both fixtures follow the 1.23.1 manifest shape.
+function icoSpool(f, contents, name = 'spool-2026-12-23T225902Z.jsonl') {
+  const candidates = contents.map((content, index) =>
+    MemoryCandidate.parse({
+      schemaVersion: '1',
+      id: randomUUID(),
+      status: 'inbox',
+      source: 'import',
+      content,
+      title: `Compiled page ${index + 1}`,
+      category: 'reference',
+      trustLevel: 'medium',
+      author: { type: 'ai', id: 'ico', name: 'Intentional Cognition OS' },
+      tenantId,
+      metadata: {
+        filePaths: [`wiki/sources/page-${index + 1}.md`],
+        projectContext: 'intentional-cognition-os',
+        tags: [],
+      },
+      prePolicyFlags: { potentialSecret: false, lowConfidence: false, duplicateSuspect: false },
+      capturedAt: new Date().toISOString(),
+    }),
+  );
+  const source = join(f.config.spoolPath, name);
+  const bytes = Buffer.from(
+    candidates.map((candidate) => JSON.stringify(candidate)).join('\n') +
+      (candidates.length > 0 ? '\n' : ''),
+  );
+  const batchId = randomUUID();
+  writeFileSync(source, bytes);
+  writeFileSync(
+    `${source}.manifest.json`,
+    JSON.stringify({
+      schemaVersion: '1',
+      emittedAt: new Date().toISOString(),
+      emittedCount: candidates.length,
+      spoolFile: name,
+      spoolFileBytes: bytes.length,
+      spoolFileSha256: createHash('sha256').update(bytes).digest('hex'),
+      candidateIds: candidates.map((candidate) => candidate.id),
+      batchReceipt: {
+        batchId,
+        tenantId,
+        scope: 'all',
+        source: 'import',
+        trustLevel: 'medium',
+        candidateCount: candidates.length,
+        maxCandidates: 5000,
+      },
+    }),
+  );
+  return { candidates, source, batchId };
+}
+
+test('admits a compiler spool whose manifest carries a batchReceipt and records the batch', async () => {
+  const f = fixture();
+  try {
+    const ico = icoSpool(f, ['Compiled guide: widgets ship from the east dock on Tuesdays.']);
+    const result = await runGovern(f.config);
+    assert.equal(result.intake.admissionRejectedFiles, 0);
+    assert.equal(result.intake.ingestedCandidates, 1);
+    assert.equal(result.ingested, 1);
+    assert.equal(result.processed, 1);
+    const batch = f.db.prepare('SELECT * FROM import_batches WHERE id = ?').get(ico.batchId);
+    assert.equal(batch.tenant_id, tenantId);
+    assert.equal(batch.status, 'completed');
+    assert.equal(batch.created_count, 1);
+    assert.equal(existsSync(ico.source), false);
+    assert.ok(existsSync(join(f.config.spoolPath, 'ingested', basename(ico.source))));
+    // A second pass is a no-op: the archived file is not re-read.
+    const again = await runGovern(f.config);
+    assert.equal(again.intake.admissionRejectedFiles, 0);
+    assert.equal(again.intake.ingestedCandidates, 0);
+    assertClean(f.audit);
+  } finally {
+    f.close();
+  }
+});
+
+test('admits and archives an empty compiler spool with a batchReceipt', async () => {
+  const f = fixture();
+  try {
+    const ico = icoSpool(f, []);
+    const result = await runGovern(f.config);
+    assert.equal(result.intake.admissionRejectedFiles, 0);
+    assert.equal(result.intake.ingestedCandidates, 0);
+    assert.equal(existsSync(ico.source), false);
+    assert.equal(
+      f.db.prepare('SELECT status FROM import_batches WHERE id = ?').get(ico.batchId).status,
+      'completed',
+    );
+  } finally {
+    f.close();
+  }
+});

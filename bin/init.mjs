@@ -13,11 +13,13 @@
  *                  retrieval services have separate requirements. Full mode
  *                  already drives ICO with ICO_PROVIDER=deepseek and requires
  *                  DEEPSEEK_API_KEY; file content is sent to that provider.
- *   --yes          Skip the consent prompt (non-interactive).
+ *   --yes          Skip the consent prompt. Required whenever stdin is not a
+ *                  terminal (both modes); without it init exits non-zero.
  *   --clean        Retain the old brain in a sibling backup, then rebuild fresh.
  *   --base <dir>   Brain location (default ~/.teamkb). Must be under $HOME.
- *   --tenant <id>  Tenant/namespace (default: the tenant recorded in the brain's
- *                  local.json, else "local"). A non-default tenant is recorded there.
+ *   --tenant <id>  Tenant/namespace (default: TEAMKB_TENANT_ID, then the tenant
+ *                  recorded in the brain's local.json, else "local"). A
+ *                  non-default tenant is recorded there.
  *
  * This is a self-contained driver: it builds the brain by driving the plugin's
  * own bundled MCP server (the exact runtime you'll run day-to-day), so what the
@@ -29,7 +31,7 @@ import { homedir } from 'node:os';
 import { join, resolve, relative, dirname, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readFileSync, statSync, readdirSync, mkdirSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, readdirSync, mkdirSync, copyFileSync, renameSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -93,20 +95,30 @@ function walkTextFiles(root) {
   return out;
 }
 
+// Resolves false when stdin ends before an answer: an EOF used to leave the
+// question pending, so the process drained its event loop and exited 0 having
+// built nothing.
 async function confirm(question) {
   const rl = createInterface({ input: stdin, output: stdout });
-  const ans = (await rl.question(`${question} ${C.dim('[y/N]')} `)).trim().toLowerCase();
-  rl.close();
-  return ans === 'y' || ans === 'yes';
+  try {
+    const ans = await new Promise((resolve) => {
+      rl.once('close', () => resolve(null));
+      rl.question(`${question} ${C.dim('[y/N]')} `).then(resolve, () => resolve(null));
+    });
+    const normalized = (ans ?? '').trim().toLowerCase();
+    return normalized === 'y' || normalized === 'yes';
+  } finally {
+    rl.close();
+  }
 }
 
 async function preflight(folder, args, fileCount) {
   log('');
   log(C.bold("  Bob's Big Brain — pre-flight"));
   log('  ' + C.dim('─'.repeat(58)));
-  log(`  Mode        ${args.indexOnly ? C.green('index-only (no LLM egress)') : C.yellow('full compile (egresses to Anthropic)')}`);
+  log(`  Mode        ${args.indexOnly ? C.green('index-only (no LLM egress)') : C.yellow('full compile (sends file text to DeepSeek)')}`);
   log(`  Source      ${folder}  ${C.dim(`(${fileCount} text file${fileCount === 1 ? '' : 's'})`)}`);
-  log(`  Brain       ${args.base}  ${C.dim(`(tenant: ${args.tenant}${args.tenantSource === 'local.json' ? ', from local.json' : ''})`)}`);
+  log(`  Brain       ${args.base}  ${C.dim(`(tenant: ${args.tenant}${args.tenantSource === 'local.json' ? ', from local.json' : args.tenantSource === 'env' ? ', from TEAMKB_TENANT_ID' : ''})`)}`);
   log(`  qmd index   ${qmdIndexPath(args)}  ${C.dim('(derived, tenant-scoped)')}`);
   log('');
   log('  This will:');
@@ -124,6 +136,11 @@ async function preflight(folder, args, fileCount) {
   }
   log('');
   if (args.yes) return true;
+  // No terminal to ask: refuse loudly instead of reading an answer that never comes.
+  if (!stdin.isTTY) {
+    die('consent is required and stdin is not a terminal, so nothing was built.\n' +
+      '    Re-run with --yes to accept the plan above non-interactively.');
+  }
   return confirm('  Proceed?');
 }
 
@@ -223,17 +240,30 @@ async function fullCompile(folder, args) {
   log(C.yellow('  ico compile all (6 passes — sending content to DeepSeek)…'));
   run(['--workspace', ws, 'compile', 'all'], { stdio: ['ignore', 'inherit', 'inherit'] });
   log(C.dim('  ico spool emit…'));
-  run(['--workspace', ws, 'spool', 'emit', '--scope', 'all', '--tenant', args.tenant]);
-
-  // Hand the compiled spool to the brain's spool dir, then govern via the bundled MCP server.
+  // An explicit --out: ICO 1.23 and later default to ${TEAMKB_BASE_PATH:-~/.teamkb}/spool,
+  // which is not this workspace (and not a custom --base), so the copy below found nothing.
   const wsSpool = join(ws, 'spool');
+  run(['--workspace', ws, 'spool', 'emit', '--scope', 'all', '--tenant', args.tenant, '--out', wsSpool]);
+
+  // Hand the compiled spool (and each manifest, which carries the file hash and
+  // batch receipt) to the brain's spool dir, then govern via the bundled MCP server.
   const brainSpool = join(args.base, 'spool');
   mkdirSync(brainSpool, { recursive: true });
+  // Keep the compiler's publication order: every manifest first, then each body,
+  // and each file appears whole (temp copy + rename), so a govern pass running
+  // at the same time never reads a body without its manifest or a half-copied file.
+  const publish = (f) => {
+    const temporary = join(brainSpool, `.${f}.${process.pid}.tmp`);
+    copyFileSync(join(wsSpool, f), temporary);
+    renameSync(temporary, join(brainSpool, f));
+  };
   let moved = 0;
   if (existsSync(wsSpool)) {
-    for (const f of readdirSync(wsSpool)) {
-      if (f.startsWith('spool-') && f.endsWith('.jsonl')) {
-        copyFileSync(join(wsSpool, f), join(brainSpool, f));
+    const names = readdirSync(wsSpool).filter((f) => f.startsWith('spool-')).sort();
+    for (const f of names) if (f.endsWith('.jsonl.manifest.json')) publish(f);
+    for (const f of names) {
+      if (f.endsWith('.jsonl')) {
+        publish(f);
         moved++;
       }
     }
@@ -311,9 +341,10 @@ async function main() {
   });
   const folder = target.inputFolder;
   args.base = target.basePath;
-  // --tenant, then the tenant this brain already records, then "local".
+  // --tenant, then TEAMKB_TENANT_ID (the runtime's own precedence), then the
+  // tenant this brain already records, then "local".
   try {
-    ({ tenant: args.tenant, source: args.tenantSource } = resolveInstallerTenant(args));
+    ({ tenant: args.tenant, source: args.tenantSource, recorded: args.recordedTenant } = resolveInstallerTenant(args));
   } catch (e) {
     die(e instanceof Error ? e.message : String(e));
   }
@@ -331,7 +362,9 @@ async function main() {
   const files = walkTextFiles(folder);
   if (files.length === 0) die(`no .md/.txt/.mdx files found under ${folder}`);
 
-  if (!(await preflight(folder, args, files.length))) { log(C.dim('  aborted.')); process.exit(0); }
+  if (!(await preflight(folder, args, files.length))) {
+    die('aborted: consent was declined, so nothing was built. Answer y, or pass --yes to proceed non-interactively.');
+  }
 
   // Local tool execution follows consent, before cleanup/provisioning/capture.
   const qmdOk = await checkQmd(args);
@@ -361,8 +394,16 @@ async function main() {
 
   // Record the tenant beside the brain, after the build (so --clean cannot drop it):
   // hosts that pass the plugin no environment read it from there.
-  const recorded = recordLocalTenant(args);
-  if (recorded === 'written') {
+  // A tenant taken from TEAMKB_TENANT_ID never replaces a different recorded
+  // tenant: a variable left in the shell must not change, durably, which tenant
+  // hosts without that variable open. --tenant is the explicit way to change it.
+  const keepRecord = args.tenantSource === 'env' && args.recordedTenant !== undefined &&
+    args.recordedTenant !== args.tenant;
+  const recorded = keepRecord ? 'kept' : recordLocalTenant(args);
+  if (recorded === 'kept') {
+    log(C.yellow(`  local.json still records tenant "${args.recordedTenant}"; this build used "${args.tenant}" from TEAMKB_TENANT_ID.`));
+    log(C.yellow(`  Hosts that pass no environment open "${args.recordedTenant}". To change the record, run init with --tenant ${args.tenant}.`));
+  } else if (recorded === 'written') {
     log(C.dim(`  tenant "${args.tenant}" recorded in ${join(args.base, 'local.json')}`));
   } else if (recorded === 'not-recordable') {
     log(C.yellow('  this tenant name cannot be recorded in local.json (it contains a path separator);'));

@@ -55,18 +55,37 @@ export function readLocalTenantFile(base) {
   return value.trim();
 }
 
+/** Same rule as src/mode.ts isConfigured: empty or an unexpanded "${...}" is unset.
+ * @param {string | undefined} value */
+function isConfiguredValue(value) {
+  const normalized = value?.trim();
+  return normalized !== undefined && normalized !== '' && !normalized.startsWith('${');
+}
+
 /**
- * The tenant an install uses: --tenant, then the brain's own local.json, then "local".
+ * The tenant an install uses: --tenant, then TEAMKB_TENANT_ID, then the brain's
+ * own local.json, then "local". Below the flag this is the runtime's precedence
+ * (src/local-config.ts resolveLocalTenant), so an install with the variable set
+ * builds the same tenant a runtime started with that variable opens.
  * @param {{base: string, tenant?: string}} args
- * @returns {{tenant: string, source: 'flag' | 'local.json' | 'default'}}
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {{tenant: string, source: 'flag' | 'env' | 'local.json' | 'default', recorded?: string}}
  */
-export function resolveInstallerTenant(args) {
+export function resolveInstallerTenant(args, env = process.env) {
   if (args.tenant !== undefined) {
     // The flag keeps its long-standing freedom (any non-empty value); only an
     // empty tenant is refused. Whether it can be recorded is a separate question.
     const tenant = String(args.tenant).trim();
     if (tenant === '') throw new Error('--tenant needs a value.');
     return { tenant, source: 'flag' };
+  }
+  // As in the runtime, a configured variable wins. Unlike the runtime, the
+  // installer still validates an existing local.json (an unusable file refuses,
+  // as the README promises) and reports what it records, so init can avoid
+  // durably replacing a different recorded tenant on the strength of a variable.
+  if (isConfiguredValue(env.TEAMKB_TENANT_ID)) {
+    const recorded = readLocalTenantFile(args.base);
+    return { tenant: env.TEAMKB_TENANT_ID.trim(), source: 'env', recorded };
   }
   const recorded = readLocalTenantFile(args.base);
   if (recorded !== undefined) return { tenant: recorded, source: 'local.json' };

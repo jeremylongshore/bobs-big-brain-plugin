@@ -130,6 +130,35 @@ try {
     // c5k.2 guard refuses every query. Fail hard so it can never ship silently.
     ok(false, 'brain_search returned 0 hits with NO note — qmd ran but retrieval is empty (local tenant-guard regression: does brain_search pass config.tenantId?)');
   }
+
+  // 6. source label — with qmd deliberately unavailable (an explicit pin to a
+  // path that does not exist never falls back to PATH), hits come from the
+  // native FTS5 index and must not be labelled as qmd's.
+  const noQmd = new Client({ name: 'gsb-smoke-noqmd', version: '0.0.0' }, { capabilities: {} });
+  try {
+    await noQmd.connect(
+      new StdioClientTransport({
+        command: 'node',
+        args: [RUNTIME],
+        env: {
+          ...process.env,
+          TEAMKB_BASE_PATH: BASE,
+          TEAMKB_TENANT_ID: 'local',
+          TEAMKB_QMD_BIN: join(BASE, 'no-such-qmd'),
+        },
+      }),
+    );
+    const nf = parse(
+      await noQmd.callTool({
+        name: 'brain_search',
+        arguments: { query: 'governed brain CI invariant', scope: 'all' },
+      }),
+    );
+    ok(nf.source === 'local-native-fts', `brain_search without qmd is labelled ${nf.source}, not local-qmd`);
+    ok(typeof nf.note === 'string' && /qmd is not available|unavailable/.test(nf.note), 'brain_search without qmd says so in its note');
+  } finally {
+    await noQmd.close().catch(() => {});
+  }
 } finally {
   await client.close().catch(() => {});
   rmSync(BASE, { recursive: true, force: true });

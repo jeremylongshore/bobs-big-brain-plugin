@@ -21,10 +21,10 @@
     "govern": {
       "name": "bobs-big-brain-registrar",
       "version": "0.8.0",
-      "commit": "7c796e86d7f03b9bf61158d0c4aab6ada10ac6e6",
+      "commit": "c1313c76db4731e36976633e7fc234be494919a5",
       "registry": "bundled",
       "role": "INTKB \u2014 deterministic dedupe -> policy -> promote + the SHA-256 hash-chained audit + external anchor; dense retrieval default-on (#328/#334). Public monorepo; compiled into plugin-runtime/governed-brain.cjs, never published to a registry.",
-      "bundleSha256": "25c5c97838e4f3c36a72d67bd92cc6bbf176b73fbd404df455188ad3c11d9081",
+      "bundleSha256": "15679c79fdcc5b82e02c04c34470c3a0064fcad1b0ed568e3966b09ac6a99380",
       "qmdCommandHelperSha256": "5b730b510dd2e5f00b88008bf5edc476486f388f95c2816961db097639dd6473",
       "localReviewHelperSha256": "07632c9dbfe6a88a6ddf0a4209fcd0302b71e1bf6d1a0976458919557baa28a7",
       "localRecoveryHelperSha256": "5cda77cd291cbd310478c2f9f44d67d47394c00f5df1c8e73bf662bcb7d8d20a"

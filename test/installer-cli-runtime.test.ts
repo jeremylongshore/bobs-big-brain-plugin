@@ -10,6 +10,7 @@ import {
   chmodSync,
   existsSync,
   symlinkSync,
+  readdirSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -144,7 +145,7 @@ cp.execFileSync=function(command,args){
  if(command==='claude'){log({event:'claude',args});return Buffer.from(args[0]==='--version'?'fixture Claude':'');}
  if(command==='node'&&args[0]===${JSON.stringify(join(root, 'fake-ico.cjs'))}){
   log({event:'fake-compile',args});
-  if(args.includes('emit')){const ws=args[args.indexOf('--workspace')+1];fs.mkdirSync(require('node:path').join(ws,'spool'),{recursive:true});fs.writeFileSync(require('node:path').join(ws,'spool/spool-fixture.jsonl'),'{}\\n');}
+  if(args.includes('emit')){const p=require('node:path');const out=args.includes('--out')?args[args.indexOf('--out')+1]:p.join(process.env.TEAMKB_BASE_PATH||p.join(require('node:os').homedir(),'.teamkb'),'spool');fs.mkdirSync(out,{recursive:true});fs.writeFileSync(p.join(out,'spool-fixture.jsonl'),'{}\\n');fs.writeFileSync(p.join(out,'spool-fixture.jsonl.manifest.json'),'{"batchReceipt":{}}\\n');}
   return Buffer.alloc(0);
  }
  return fail('execFileSync');
@@ -172,6 +173,7 @@ async function run(
   clean = false,
   exitCode = 0,
   versionStdout = exitCode === 0 ? 'qmd 2.9.0' : '',
+  flags: { yes?: boolean; tenant?: string | null } = {},
 ) {
   const child = spawn(
     process.execPath,
@@ -181,9 +183,8 @@ async function run(
       f.input,
       '--base',
       f.base,
-      '--tenant',
-      "client's tenant",
-      '--yes',
+      ...(flags.tenant === null ? [] : ['--tenant', flags.tenant ?? "client's tenant"]),
+      ...(flags.yes === false ? [] : ['--yes']),
       ...(full ? [] : ['--index-only']),
       ...(clean ? ['--clean'] : []),
     ],
@@ -370,6 +371,16 @@ describe('actual installer selection/bootstrap boundaries with synthetic MCP', (
     for (const call of calls.slice(1)) {
       expect(call.args?.[call.args.indexOf('--workspace') + 1]).toBe(workspace);
     }
+    // ICO 1.23+ defaults its spool to ${TEAMKB_BASE_PATH:-~/.teamkb}/spool, not the
+    // workspace; the installer must name the directory it copies from.
+    const emit = calls.find((call) => call.args?.includes('emit'))!.args!;
+    expect(emit[emit.indexOf('--out') + 1]).toBe(join(workspace, 'spool'));
+    expect(readFileSync(join(f.base, 'spool', 'spool-fixture.jsonl'), 'utf8')).toBe('{}\n');
+    // The manifest travels with its spool file: it carries the hash and batch receipt.
+    expect(existsSync(join(f.base, 'spool', 'spool-fixture.jsonl.manifest.json'))).toBe(true);
+    // Published whole via temp + rename: no temporary copy is left behind.
+    expect(readdirSync(join(f.base, 'spool')).filter((n) => n.endsWith('.tmp'))).toEqual([]);
+    expect(existsSync(join(f.home, '.teamkb', 'spool'))).toBe(false);
     expect(events.find((e) => e.event === 'child')?.args).toEqual([
       join(f.runtime, 'bootstrap.cjs'),
     ]);
@@ -383,6 +394,92 @@ describe('actual installer selection/bootstrap boundaries with synthetic MCP', (
     expect(
       events.filter((e) => ['govern', 'status'].includes(e.event)).map((e) => e.event),
     ).toEqual(['govern', 'status']);
+  });
+
+  for (const full of [false, true]) {
+    it(`exits non-zero without --yes when stdin is not a terminal (${full ? 'full' : 'index-only'})`, async () => {
+      const f = fixture();
+      const { result, events } = await run(
+        f,
+        { source: 'env', executable: f.pin, prefix: [] },
+        { TEAMKB_QMD_BIN: f.pin, DEEPSEEK_API_KEY: 'synthetic-not-a-credential' },
+        full,
+        false,
+        0,
+        'qmd 2.9.0',
+        { yes: false },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/stdin is not a terminal/);
+      expect(result.stderr).toMatch(/--yes/);
+      expect(result.stderr).toMatch(/nothing was built/);
+      expect(
+        events.filter((e) =>
+          ['availability', 'provision', 'child', 'capture', 'fake-compile', 'claude'].includes(
+            e.event,
+          ),
+        ),
+      ).toEqual([]);
+      expect(readFileSync(join(f.base, 'keep.txt'), 'utf8')).toBe('existing brain sentinel');
+    });
+  }
+
+  it('builds the TEAMKB_TENANT_ID tenant when --tenant is omitted, as the runtime would open it', async () => {
+    const f = fixture();
+    const { result, events } = await run(
+      f,
+      { source: 'env', executable: f.pin, prefix: [] },
+      { TEAMKB_QMD_BIN: f.pin, TEAMKB_TENANT_ID: 'acme-local' },
+      false,
+      false,
+      0,
+      'qmd 2.9.0',
+      { tenant: null },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toMatch(/tenant: acme-local, from TEAMKB_TENANT_ID/);
+    expect(events.find((e) => e.event === 'child')?.env?.TEAMKB_TENANT_ID).toBe('acme-local');
+    expect(JSON.parse(readFileSync(join(f.base, 'local.json'), 'utf8'))).toEqual({
+      tenantId: 'acme-local',
+    });
+  });
+
+  it('keeps a different recorded tenant when the tenant came from TEAMKB_TENANT_ID', async () => {
+    const f = fixture();
+    writeFileSync(join(f.base, 'local.json'), '{ "tenantId": "recorded" }\n');
+    const { result, events } = await run(
+      f,
+      { source: 'env', executable: f.pin, prefix: [] },
+      { TEAMKB_QMD_BIN: f.pin, TEAMKB_TENANT_ID: 'acme-local' },
+      false,
+      false,
+      0,
+      'qmd 2.9.0',
+      { tenant: null },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(events.find((e) => e.event === 'child')?.env?.TEAMKB_TENANT_ID).toBe('acme-local');
+    expect(result.stdout).toMatch(/local\.json still records tenant "recorded"/);
+    expect(readFileSync(join(f.base, 'local.json'), 'utf8')).toBe('{ "tenantId": "recorded" }\n');
+  });
+
+  it('refuses an unusable local.json even when TEAMKB_TENANT_ID is set', async () => {
+    const f = fixture();
+    writeFileSync(join(f.base, 'local.json'), 'not json{');
+    const { result, events } = await run(
+      f,
+      { source: 'env', executable: f.pin, prefix: [] },
+      { TEAMKB_QMD_BIN: f.pin, TEAMKB_TENANT_ID: 'acme-local' },
+      false,
+      false,
+      0,
+      'qmd 2.9.0',
+      { tenant: null },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr + result.stdout).toMatch(/local\.json is not valid JSON/);
+    expect(events.filter((e) => e.event === 'child')).toEqual([]);
+    expect(readFileSync(join(f.base, 'local.json'), 'utf8')).toBe('not json{');
   });
 
   it('retains an existing brain before provisioning through the real cleanup helper', async () => {
