@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "governed-second-brain",
   "display_name": "Bob's Big Brain",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Cited (qmd://) recall and governed capture with a SHA-256 hash-chained audit trail.",
   "long_description": "One MCP server, two modes. Leave the team fields empty for local mode: an in-process governed brain over your own files in ~/.teamkb. Fill them in for team mode: a proxy to a shared governed brain. Every search hit carries a qmd:// citation; every governance decision writes a hash-chained audit event. The chain is tamper-evident, not tamper-proof.",
   "author": {

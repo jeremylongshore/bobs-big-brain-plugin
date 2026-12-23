@@ -39,7 +39,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { SUBJECTS_PARAM, validateSubjects } from './subjects.js';
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const API_URL = process.env['TEAMKB_API_URL'];
 const API_TOKEN = process.env['TEAMKB_API_TOKEN'];
 // The team brain's tenant. TEAMKB_TENANT_ID when set; otherwise the tenant the
