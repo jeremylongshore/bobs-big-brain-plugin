@@ -13,11 +13,13 @@
  *                  retrieval services have separate requirements. Full mode
  *                  already drives ICO with ICO_PROVIDER=deepseek and requires
  *                  DEEPSEEK_API_KEY; file content is sent to that provider.
- *   --yes          Skip the consent prompt (non-interactive).
+ *   --yes          Skip the consent prompt. Required whenever stdin is not a
+ *                  terminal (both modes); without it init exits non-zero.
  *   --clean        Retain the old brain in a sibling backup, then rebuild fresh.
  *   --base <dir>   Brain location (default ~/.teamkb). Must be under $HOME.
- *   --tenant <id>  Tenant/namespace (default: the tenant recorded in the brain's
- *                  local.json, else "local"). A non-default tenant is recorded there.
+ *   --tenant <id>  Tenant/namespace (default: TEAMKB_TENANT_ID, then the tenant
+ *                  recorded in the brain's local.json, else "local"). A
+ *                  non-default tenant is recorded there.
  *
  * This is a self-contained driver: it builds the brain by driving the plugin's
  * own bundled MCP server (the exact runtime you'll run day-to-day), so what the
@@ -93,20 +95,30 @@ function walkTextFiles(root) {
   return out;
 }
 
+// Resolves false when stdin ends before an answer: an EOF used to leave the
+// question pending, so the process drained its event loop and exited 0 having
+// built nothing.
 async function confirm(question) {
   const rl = createInterface({ input: stdin, output: stdout });
-  const ans = (await rl.question(`${question} ${C.dim('[y/N]')} `)).trim().toLowerCase();
-  rl.close();
-  return ans === 'y' || ans === 'yes';
+  try {
+    const ans = await new Promise((resolve) => {
+      rl.once('close', () => resolve(null));
+      rl.question(`${question} ${C.dim('[y/N]')} `).then(resolve, () => resolve(null));
+    });
+    const normalized = (ans ?? '').trim().toLowerCase();
+    return normalized === 'y' || normalized === 'yes';
+  } finally {
+    rl.close();
+  }
 }
 
 async function preflight(folder, args, fileCount) {
   log('');
   log(C.bold("  Bob's Big Brain — pre-flight"));
   log('  ' + C.dim('─'.repeat(58)));
-  log(`  Mode        ${args.indexOnly ? C.green('index-only (no LLM egress)') : C.yellow('full compile (egresses to Anthropic)')}`);
+  log(`  Mode        ${args.indexOnly ? C.green('index-only (no LLM egress)') : C.yellow('full compile (sends file text to DeepSeek)')}`);
   log(`  Source      ${folder}  ${C.dim(`(${fileCount} text file${fileCount === 1 ? '' : 's'})`)}`);
-  log(`  Brain       ${args.base}  ${C.dim(`(tenant: ${args.tenant}${args.tenantSource === 'local.json' ? ', from local.json' : ''})`)}`);
+  log(`  Brain       ${args.base}  ${C.dim(`(tenant: ${args.tenant}${args.tenantSource === 'local.json' ? ', from local.json' : args.tenantSource === 'env' ? ', from TEAMKB_TENANT_ID' : ''})`)}`);
   log(`  qmd index   ${qmdIndexPath(args)}  ${C.dim('(derived, tenant-scoped)')}`);
   log('');
   log('  This will:');
@@ -124,6 +136,11 @@ async function preflight(folder, args, fileCount) {
   }
   log('');
   if (args.yes) return true;
+  // No terminal to ask: refuse loudly instead of reading an answer that never comes.
+  if (!stdin.isTTY) {
+    die('consent is required and stdin is not a terminal, so nothing was built.\n' +
+      '    Re-run with --yes to accept the plan above non-interactively.');
+  }
   return confirm('  Proceed?');
 }
 
@@ -223,18 +240,24 @@ async function fullCompile(folder, args) {
   log(C.yellow('  ico compile all (6 passes — sending content to DeepSeek)…'));
   run(['--workspace', ws, 'compile', 'all'], { stdio: ['ignore', 'inherit', 'inherit'] });
   log(C.dim('  ico spool emit…'));
-  run(['--workspace', ws, 'spool', 'emit', '--scope', 'all', '--tenant', args.tenant]);
-
-  // Hand the compiled spool to the brain's spool dir, then govern via the bundled MCP server.
+  // An explicit --out: ICO 1.23 and later default to ${TEAMKB_BASE_PATH:-~/.teamkb}/spool,
+  // which is not this workspace (and not a custom --base), so the copy below found nothing.
   const wsSpool = join(ws, 'spool');
+  run(['--workspace', ws, 'spool', 'emit', '--scope', 'all', '--tenant', args.tenant, '--out', wsSpool]);
+
+  // Hand the compiled spool (and each manifest, which carries the file hash and
+  // batch receipt) to the brain's spool dir, then govern via the bundled MCP server.
   const brainSpool = join(args.base, 'spool');
   mkdirSync(brainSpool, { recursive: true });
   let moved = 0;
   if (existsSync(wsSpool)) {
     for (const f of readdirSync(wsSpool)) {
-      if (f.startsWith('spool-') && f.endsWith('.jsonl')) {
+      if (!f.startsWith('spool-')) continue;
+      if (f.endsWith('.jsonl')) {
         copyFileSync(join(wsSpool, f), join(brainSpool, f));
         moved++;
+      } else if (f.endsWith('.jsonl.manifest.json')) {
+        copyFileSync(join(wsSpool, f), join(brainSpool, f));
       }
     }
   }
@@ -311,7 +334,8 @@ async function main() {
   });
   const folder = target.inputFolder;
   args.base = target.basePath;
-  // --tenant, then the tenant this brain already records, then "local".
+  // --tenant, then TEAMKB_TENANT_ID (the runtime's own precedence), then the
+  // tenant this brain already records, then "local".
   try {
     ({ tenant: args.tenant, source: args.tenantSource } = resolveInstallerTenant(args));
   } catch (e) {
@@ -331,7 +355,9 @@ async function main() {
   const files = walkTextFiles(folder);
   if (files.length === 0) die(`no .md/.txt/.mdx files found under ${folder}`);
 
-  if (!(await preflight(folder, args, files.length))) { log(C.dim('  aborted.')); process.exit(0); }
+  if (!(await preflight(folder, args, files.length))) {
+    die('aborted: consent was declined, so nothing was built. Answer y, or pass --yes to proceed non-interactively.');
+  }
 
   // Local tool execution follows consent, before cleanup/provisioning/capture.
   const qmdOk = await checkQmd(args);

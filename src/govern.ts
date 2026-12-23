@@ -23,6 +23,7 @@ import {
   AuditRepository,
   ExportStateRepository,
   IndexStateRepository,
+  ImportBatchRepository,
 } from '@qmd-team-intent-kb/store';
 import type { ResolvedQmdBinary, QmdCommandProvenance } from '@qmd-team-intent-kb/qmd-adapter';
 import type { BrainConfig } from './config.js';
@@ -175,8 +176,13 @@ async function runGovernLocked(config: BrainConfig): Promise<GovernSummary> {
         // left to the intake below, which reports it as unavailable
       }
     }
+    // A compiler spool (`ico spool emit`) carries a batchReceipt in its manifest;
+    // the registrar admits it only with a durable import-batch repository, the
+    // same one curator-cli ingest and the edge daemon pass. Without it every
+    // compiler hand-off is refused at admission and stays in the spool.
     const ingestResult = await ingestFromSpoolDetailed(candidateRepo, config.spoolPath, {
       archiveIngestedDir: join(config.spoolPath, 'ingested'),
+      importBatchRepo: new ImportBatchRepository(db),
     });
     const intake = ingestResult.ok ? summarizeSpoolIntake(ingestResult.value) : null;
     const ingested = intake?.ingestedCandidates ?? 0;

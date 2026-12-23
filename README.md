@@ -248,8 +248,30 @@ npx governed-second-brain init "$HOME/my-notes"
 
 It builds a governed, `qmd://`-cited, hash-chained-audited brain under `~/.teamkb`, installs the native
 dep per-platform, and **auto-registers the MCP server with Claude Code** (`claude mcp add`; `--no-register`
-to skip). Full mode runs a loud pre-flight consent (your file text goes to DeepSeek; `--yes` to skip the
-prompt). Use Node22 for the maintained local setup/owned-runtime path, plus npm and build tools if native binaries need compilation. Native provisioning includes `better-sqlite3`, `fs-ext` and `sqlite-vec`. qmd2.x must be selected or available for its retrieval arm; unavailable qmd can leave partial native-FTS retrieval.
+to skip). Both modes show a pre-flight plan and ask for consent; full mode's plan also says your file
+text goes to DeepSeek. `--yes` accepts the plan without the prompt. **In a script, a container or any
+shell where stdin is not a terminal, pass `--yes` in either mode**: without it `init` refuses, exits
+non-zero and builds nothing. Use Node22 for the maintained local setup/owned-runtime path, plus npm and build tools if native binaries need compilation. Native provisioning includes `better-sqlite3`, `fs-ext` and `sqlite-vec`.
+
+qmd 2.x provides the qmd retrieval arm and is installed separately. The version this release is
+checked against (`gsb.lock.json`) is:
+
+```bash
+npm install -g @tobilu/qmd@2.9.0
+```
+
+Without qmd, capture, governance and audit still work and search falls back to the native FTS5 index
+(results are labelled `local-native-fts`); install qmd and run `brain_govern` again for full retrieval.
+
+**Use a durable install for the MCP server.** `npx` runs the package from npm's cache
+(`~/.npm/_npx/<hash>/…`), and the `claude mcp add` line it registers or prints points there; npm can
+evict that cache and the server then fails to start. For a brain you keep, install the package
+globally first and run `init` from it:
+
+```bash
+npm install -g governed-second-brain
+governed-second-brain init "$HOME/my-notes" --index-only --yes
+```
 
 After it finishes, start a new Claude Code session — the `governed-brain` tools are live. For the
 `/brain` and `/brain-save` skills too, `claude plugin install governed-second-brain`.
@@ -302,8 +324,9 @@ saved as `local.json` in the brain root (`~/.teamkb/local.json` by default).
 
 - Order: a set `TEAMKB_TENANT_ID` wins, then `local.json`, then `local`. An empty
   value or an unexpanded `${TEAMKB_TENANT_ID}` placeholder counts as unset.
-- `init --tenant <id>` writes the file for any tenant other than `local`, and a
-  later `init` without `--tenant` builds into the recorded tenant.
+- `init --tenant <id>` writes the file for any tenant other than `local`. Without
+  `--tenant`, `init` follows the runtime's order: a set `TEAMKB_TENANT_ID`, then the
+  recorded tenant, then `local`; the tenant it builds is the one it records.
 - A `local.json` that is present but unusable (not JSON, a misspelt key, a value
   containing a slash, backslash or control character) makes local mode refuse to start, and makes
   `init` and the review command refuse, instead of quietly opening `local`.
@@ -463,6 +486,10 @@ secret checks, promotion and receipts as `brain_govern`. Admin captures are prom
 go to the review queue, where a person on the server decides with `brain-admin candidates` (registrar
 deploy README). It prints the pass as JSON and exits 0 on success, 1 on failure, and 2 without
 `TEAMKB_TENANT_ID` or when team mode is configured: it runs on the server host, never through the API.
+It also works on a local brain (point `TEAMKB_BASE_PATH` at it). From npm, the file is
+`plugin-runtime/bootstrap.cjs` inside the installed package (for example under
+`$(npm root -g)/governed-second-brain` after a global install); releases up to 1.3.0 omitted
+`plugin-runtime/govern.cjs` from the npm package, so on those use a git checkout at the release tag.
 Schedule it with cron or a systemd timer. Its promotions become searchable at the team API's next
 stale-index check (`TEAMKB_INDEX_REFRESH_INTERVAL_SECONDS`; the registrar's container image and
 bare-Linux unit set 60 seconds).

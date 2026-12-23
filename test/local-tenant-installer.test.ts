@@ -7,7 +7,7 @@ import {
   recordLocalTenant,
   resolveInstallerTenant,
 } from '../bin/installer-runtime.mjs';
-import { readLocalTenant } from '../src/local-config.js';
+import { readLocalTenant, resolveLocalTenant } from '../src/local-config.js';
 
 const roots: string[] = [];
 function brain(contents?: string): string {
@@ -23,7 +23,7 @@ afterEach(() => {
 describe('installer tenant choice', () => {
   it('uses --tenant over the recorded tenant', () => {
     const base = brain('{ "tenantId": "recorded" }');
-    expect(resolveInstallerTenant({ base, tenant: 'flagged' })).toEqual({
+    expect(resolveInstallerTenant({ base, tenant: 'flagged' }, {})).toEqual({
       tenant: 'flagged',
       source: 'flag',
     });
@@ -31,27 +31,70 @@ describe('installer tenant choice', () => {
 
   it('builds into the tenant the brain already records when --tenant is omitted', () => {
     const base = brain('{ "tenantId": "recorded" }');
-    expect(resolveInstallerTenant({ base })).toEqual({ tenant: 'recorded', source: 'local.json' });
+    expect(resolveInstallerTenant({ base }, {})).toEqual({ tenant: 'recorded', source: 'local.json' });
   });
 
   it('defaults to local for a brain with no record', () => {
-    expect(resolveInstallerTenant({ base: brain() })).toEqual({ tenant: 'local', source: 'default' });
+    expect(resolveInstallerTenant({ base: brain() }, {})).toEqual({ tenant: 'local', source: 'default' });
   });
 
   it.each(['', '  '])('refuses an empty --tenant %j', (tenant) => {
-    expect(() => resolveInstallerTenant({ base: brain(), tenant })).toThrow(/--tenant needs a value/);
+    expect(() => resolveInstallerTenant({ base: brain(), tenant }, {})).toThrow(/--tenant needs a value/);
   });
 
   it('keeps accepting the free-form tenant names the flag always allowed', () => {
-    expect(resolveInstallerTenant({ base: brain(), tenant: "client's tenant" }).tenant).toBe(
+    expect(resolveInstallerTenant({ base: brain(), tenant: "client's tenant" }, {}).tenant).toBe(
       "client's tenant",
     );
   });
 
   it('refuses to install beside a broken record rather than build the default tenant', () => {
-    expect(() => resolveInstallerTenant({ base: brain('{ "tenant_id": "x" }') })).toThrow(
+    expect(() => resolveInstallerTenant({ base: brain('{ "tenant_id": "x" }') }, {})).toThrow(
       /has no "tenantId" key/,
     );
+  });
+});
+
+// The runtime lets a configured TEAMKB_TENANT_ID win over local.json. The
+// installer used to ignore the variable, so `TEAMKB_TENANT_ID=acme init` built
+// tenant "local" while a runtime started with the same variable opened an empty
+// "acme". Below the flag, the installer now resolves exactly as the runtime does.
+describe('installer tenant choice honours TEAMKB_TENANT_ID like the runtime', () => {
+  it('uses the variable when --tenant is omitted', () => {
+    expect(resolveInstallerTenant({ base: brain() }, { TEAMKB_TENANT_ID: ' acme-local ' })).toEqual({
+      tenant: 'acme-local',
+      source: 'env',
+    });
+  });
+
+  it('prefers the variable over the recorded tenant, as the runtime does', () => {
+    const base = brain('{ "tenantId": "recorded" }');
+    expect(resolveInstallerTenant({ base }, { TEAMKB_TENANT_ID: 'acme' })).toEqual({
+      tenant: 'acme',
+      source: 'env',
+    });
+    expect(resolveLocalTenant('acme', base)).toEqual({ tenantId: 'acme', source: 'env' });
+  });
+
+  it('keeps an explicit --tenant above the variable', () => {
+    expect(
+      resolveInstallerTenant({ base: brain(), tenant: 'flagged' }, { TEAMKB_TENANT_ID: 'acme' }),
+    ).toEqual({ tenant: 'flagged', source: 'flag' });
+  });
+
+  it('does not read a broken local.json when the variable is set (runtime parity)', () => {
+    const base = brain('{ "tenant_id": "x" }');
+    expect(resolveInstallerTenant({ base }, { TEAMKB_TENANT_ID: 'acme' }).tenant).toBe('acme');
+    expect(resolveLocalTenant('acme', base).tenantId).toBe('acme');
+  });
+
+  it.each(['', '   ', '${TEAMKB_TENANT_ID}'])('treats %j as unset, like the runtime', (value) => {
+    const base = brain('{ "tenantId": "recorded" }');
+    expect(resolveInstallerTenant({ base }, { TEAMKB_TENANT_ID: value })).toEqual({
+      tenant: 'recorded',
+      source: 'local.json',
+    });
+    expect(resolveLocalTenant(value, base)).toEqual({ tenantId: 'recorded', source: 'local.json' });
   });
 });
 

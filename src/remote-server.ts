@@ -701,7 +701,7 @@ export async function capture(
       ? 'Idempotent: this proposal already exists in the team brain inbox (same session slot or same content). Safe to retry; not a new capture.'
       : known === 'unknown'
         ? 'Proposed to the team brain inbox (server did not report created vs already_exists). This is a PROPOSAL — not durable memory until promoted.'
-        : 'Proposed to the team brain inbox. This is a PROPOSAL — the deterministic govern pipeline decides if/when it is promoted (an admin governs, or auto-govern once enabled). It is not durable memory yet.',
+        : "Proposed to the team brain inbox. This is a PROPOSAL — the server's scheduled govern pass runs the deterministic pipeline over it: an admin's capture can be promoted, a member's goes to the admin review queue. It is not durable memory, and search does not show it, until it is promoted.",
   });
 }
 

@@ -43365,7 +43365,7 @@ async function capture(title, content, category, filePaths, sessionId, learningI
     intake: known,
     alreadyExists: already,
     ...drained > 0 ? { outboxDrained: drained } : {},
-    message: already ? "Idempotent: this proposal already exists in the team brain inbox (same session slot or same content). Safe to retry; not a new capture." : known === "unknown" ? "Proposed to the team brain inbox (server did not report created vs already_exists). This is a PROPOSAL \u2014 not durable memory until promoted." : "Proposed to the team brain inbox. This is a PROPOSAL \u2014 the deterministic govern pipeline decides if/when it is promoted (an admin governs, or auto-govern once enabled). It is not durable memory yet."
+    message: already ? "Idempotent: this proposal already exists in the team brain inbox (same session slot or same content). Safe to retry; not a new capture." : known === "unknown" ? "Proposed to the team brain inbox (server did not report created vs already_exists). This is a PROPOSAL \u2014 not durable memory until promoted." : "Proposed to the team brain inbox. This is a PROPOSAL \u2014 the server's scheduled govern pass runs the deterministic pipeline over it: an admin's capture can be promoted, a member's goes to the admin review queue. It is not durable memory, and search does not show it, until it is promoted."
   });
 }
 async function resolveTenant(tenantId2) {
@@ -47618,9 +47618,121 @@ var init_memory_links_repository = __esm({
 });
 
 // ../bobs-big-brain-registrar/packages/store/dist/repositories/import-batch-repository.js
+function rowToBatch(row) {
+  return {
+    id: row.id,
+    tenantId: row.tenant_id,
+    sourcePath: row.source_path,
+    fileCount: row.file_count,
+    createdCount: row.created_count,
+    rejectedCount: row.rejected_count,
+    skippedCount: row.skipped_count,
+    status: row.status,
+    createdAt: row.created_at,
+    rolledBackAt: row.rolled_back_at
+  };
+}
+var ImportBatchRepository;
 var init_import_batch_repository = __esm({
   "../bobs-big-brain-registrar/packages/store/dist/repositories/import-batch-repository.js"() {
     "use strict";
+    ImportBatchRepository = class {
+      stmtInsert;
+      stmtFindById;
+      stmtFindByTenant;
+      stmtFindByStatus;
+      stmtUpdateCounts;
+      stmtUpdateStatus;
+      constructor(db) {
+        this.stmtInsert = db.prepare(`
+      INSERT INTO import_batches (
+        id, tenant_id, source_path, file_count,
+        created_count, rejected_count, skipped_count,
+        status, created_at
+      ) VALUES (
+        @id, @tenant_id, @source_path, @file_count,
+        @created_count, @rejected_count, @skipped_count,
+        @status, @created_at
+      )
+    `);
+        this.stmtFindById = db.prepare(`
+      SELECT * FROM import_batches WHERE id = ?
+    `);
+        this.stmtFindByTenant = db.prepare(`
+      SELECT * FROM import_batches WHERE tenant_id = ? ORDER BY created_at DESC
+    `);
+        this.stmtFindByStatus = db.prepare(`
+      SELECT * FROM import_batches WHERE status = ? ORDER BY created_at DESC
+    `);
+        this.stmtUpdateCounts = db.prepare(`
+      UPDATE import_batches SET
+        file_count = @file_count,
+        created_count = @created_count,
+        rejected_count = @rejected_count,
+        skipped_count = @skipped_count
+      WHERE id = @id
+    `);
+        this.stmtUpdateStatus = db.prepare(`
+      UPDATE import_batches SET
+        status = @status,
+        rolled_back_at = @rolled_back_at
+      WHERE id = @id
+    `);
+      }
+      /** Create a new import batch record. */
+      insert(batch) {
+        this.stmtInsert.run({
+          id: batch.id,
+          tenant_id: batch.tenantId,
+          source_path: batch.sourcePath,
+          file_count: batch.fileCount,
+          created_count: batch.createdCount,
+          rejected_count: batch.rejectedCount,
+          skipped_count: batch.skippedCount,
+          status: batch.status,
+          created_at: batch.createdAt
+        });
+      }
+      /** Find a batch by its primary key, or return null. */
+      findById(id2) {
+        const row = this.stmtFindById.get(id2);
+        return row !== void 0 ? rowToBatch(row) : null;
+      }
+      /** All batches for a given tenant, most recent first. */
+      findByTenant(tenantId2) {
+        return this.stmtFindByTenant.all(tenantId2).map(rowToBatch);
+      }
+      /** All batches with a given status, most recent first. */
+      findByStatus(status2) {
+        return this.stmtFindByStatus.all(status2).map(rowToBatch);
+      }
+      /** Update the count fields on a batch. Returns true if a row was modified. */
+      updateCounts(id2, counts) {
+        return this.stmtUpdateCounts.run({
+          id: id2,
+          file_count: counts.fileCount,
+          created_count: counts.createdCount,
+          rejected_count: counts.rejectedCount,
+          skipped_count: counts.skippedCount
+        }).changes > 0;
+      }
+      /** Mark a batch as completed. Returns true if a row was modified. */
+      complete(id2) {
+        return this.stmtUpdateStatus.run({
+          id: id2,
+          status: "completed",
+          rolled_back_at: null
+        }).changes > 0;
+      }
+      /** Mark a batch as rolled back. Returns true if a row was modified. */
+      rollback(id2, rolledBackAt) {
+        return this.stmtUpdateStatus.run({
+          id: id2,
+          status: "rolled_back",
+          rolled_back_at: rolledBackAt
+        }).changes > 0;
+      }
+    };
   }
 });
 
@@ -65369,7 +65481,8 @@ async function runGovernLocked(config2) {
       }
     }
     const ingestResult = await ingestFromSpoolDetailed(candidateRepo, config2.spoolPath, {
-      archiveIngestedDir: (0, import_node_path33.join)(config2.spoolPath, "ingested")
+      archiveIngestedDir: (0, import_node_path33.join)(config2.spoolPath, "ingested"),
+      importBatchRepo: new ImportBatchRepository(db)
     });
     const intake = ingestResult.ok ? summarizeSpoolIntake(ingestResult.value) : null;
     const ingested = intake?.ingestedCandidates ?? 0;
@@ -65769,11 +65882,14 @@ var init_local_server = __esm({
       async (params) => {
         const scope = params.scope ?? "curated";
         const limit = params.limit ?? 10;
-        const { adapter } = await createLocalQmdBinding(config);
+        const { adapter, provenance } = await createLocalQmdBinding(config);
         const res = await adapter.query(params.query, scope, config.tenantId);
+        const qmdSelected = provenance() !== null;
+        const source = qmdSelected ? "local-qmd" : "local-native-fts";
+        const qmdNote = qmdSelected ? void 0 : "qmd is not available, so these results come from the native FTS5 index (plus the dense arm when its embedder is running). Install qmd 2.x and run brain_govern for full retrieval.";
         if (!res.ok) {
           return jsonResult2({
-            source: "local-qmd",
+            source,
             query: params.query,
             scope,
             count: 0,
@@ -65821,7 +65937,14 @@ var init_local_server = __esm({
           score: r.score,
           collection: r.collection
         }));
-        return jsonResult2({ source: "local-qmd", query: params.query, scope, count: results.length, results });
+        return jsonResult2({
+          source,
+          query: params.query,
+          scope,
+          count: results.length,
+          results,
+          ...qmdNote !== void 0 ? { note: qmdNote } : {}
+        });
       }
     );
     server2.tool(

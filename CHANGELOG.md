@@ -19,12 +19,47 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Fixed
 
+- **`bootstrap.cjs govern` ships in the npm package.** `package.json` `files` omitted
+  `plugin-runtime/govern.cjs`, which `bootstrap.cjs` requires, so the documented `govern` command
+  crashed with `MODULE_NOT_FOUND` (exit 1, even for the no-tenant refusal) from every npm install of
+  1.3.0. A new test packs the repository as `npm publish` would, checks that every file a packed
+  entry point loads is in the tarball, and runs the `govern` refusals (exit 2) from the unpacked
+  package.
+- **Local `brain_govern` admits compiler spools.** `ico spool emit` (1.23.1 and later) writes a
+  `batchReceipt` into each manifest, and the Registrar admits such a file only with a durable
+  import-batch repository. The local govern pass passed none, so every compiler hand-off was refused
+  at admission and stayed in the spool. It now passes the Registrar's `ImportBatchRepository`, as
+  `curator-cli ingest` and the edge daemon do, and the batch is recorded. Bundle rebuilt from
+  Registrar c1313c7 (no bundled-code change from 7c796e8 beyond this wiring).
+- **Full-compile `init` finds the compiler's spool.** ICO 1.23 defaults `spool emit` to
+  `${TEAMKB_BASE_PATH:-~/.teamkb}/spool`, but `init` copied from the workspace's `spool/`, so it found
+  nothing and stopped. `init` now passes `--out <workspace>/spool` and copies each manifest with its
+  spool file.
+- **`init` no longer reports success when nothing was built.** Without `--yes` and with stdin not a
+  terminal it now exits 1 and says to pass `--yes`; a declined or ended prompt also exits 1. Before,
+  both exited 0 having built nothing.
+- **`init` honours `TEAMKB_TENANT_ID`.** Without `--tenant` it used `local.json` or `local` while the
+  runtime lets the variable win, so `TEAMKB_TENANT_ID=acme init` built tenant `local` and the runtime
+  then opened an empty `acme`. The order is now `--tenant`, then the variable, then `local.json`, then
+  `local`, matching the runtime below the flag.
+- Local `brain_search` labels results `local-native-fts`, with a note, when no qmd binary is
+  available; `local-qmd` now means qmd took part. The full-compile pre-flight says file text goes to
+  DeepSeek (it said Anthropic while forcing `ICO_PROVIDER=deepseek`). Team `brain_capture` says the
+  server's scheduled govern pass handles a proposal, not "an admin governs, or auto-govern once
+  enabled".
+
 - **Team search says when the tenant has no index.** A team brain that indexes one tenant
   answers any other with `indexed: false` (Registrar #518). `brain_search` now passes that on with a
   note instead of an empty result that reads like "nothing matched". Bundle rebuilt from Registrar
   7c796e8.
 - `brain_transition`'s `actor` is described as ignored by current team brains, which record the
   calling token's identity in the receipt (Registrar #517).
+
+### Documentation
+
+- README: `--yes` is needed in either `init` mode when stdin is not a terminal; the qmd install
+  command (`npm install -g @tobilu/qmd@2.9.0`); a global install instead of the `npx` cache path for
+  the registered MCP server; `govern` works on a local brain, and 1.3.0's npm package lacks it.
 
 ## [1.3.0] - 2026-12-18
 
