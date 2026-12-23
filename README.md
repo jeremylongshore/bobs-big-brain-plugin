@@ -326,7 +326,9 @@ saved as `local.json` in the brain root (`~/.teamkb/local.json` by default).
   value or an unexpanded `${TEAMKB_TENANT_ID}` placeholder counts as unset.
 - `init --tenant <id>` writes the file for any tenant other than `local`. Without
   `--tenant`, `init` follows the runtime's order: a set `TEAMKB_TENANT_ID`, then the
-  recorded tenant, then `local`; the tenant it builds is the one it records.
+  recorded tenant, then `local`, and records the tenant it builds, with one exception:
+  a tenant taken from `TEAMKB_TENANT_ID` never replaces a different tenant already in
+  `local.json` (`init` says so; use `--tenant` to change the record).
 - A `local.json` that is present but unusable (not JSON, a misspelt key, a value
   containing a slash, backslash or control character) makes local mode refuse to start, and makes
   `init` and the review command refuse, instead of quietly opening `local`.

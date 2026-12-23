@@ -10,6 +10,7 @@ import {
   chmodSync,
   existsSync,
   symlinkSync,
+  readdirSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -377,6 +378,8 @@ describe('actual installer selection/bootstrap boundaries with synthetic MCP', (
     expect(readFileSync(join(f.base, 'spool', 'spool-fixture.jsonl'), 'utf8')).toBe('{}\n');
     // The manifest travels with its spool file: it carries the hash and batch receipt.
     expect(existsSync(join(f.base, 'spool', 'spool-fixture.jsonl.manifest.json'))).toBe(true);
+    // Published whole via temp + rename: no temporary copy is left behind.
+    expect(readdirSync(join(f.base, 'spool')).filter((n) => n.endsWith('.tmp'))).toEqual([]);
     expect(existsSync(join(f.home, '.teamkb', 'spool'))).toBe(false);
     expect(events.find((e) => e.event === 'child')?.args).toEqual([
       join(f.runtime, 'bootstrap.cjs'),
@@ -439,6 +442,44 @@ describe('actual installer selection/bootstrap boundaries with synthetic MCP', (
     expect(JSON.parse(readFileSync(join(f.base, 'local.json'), 'utf8'))).toEqual({
       tenantId: 'acme-local',
     });
+  });
+
+  it('keeps a different recorded tenant when the tenant came from TEAMKB_TENANT_ID', async () => {
+    const f = fixture();
+    writeFileSync(join(f.base, 'local.json'), '{ "tenantId": "recorded" }\n');
+    const { result, events } = await run(
+      f,
+      { source: 'env', executable: f.pin, prefix: [] },
+      { TEAMKB_QMD_BIN: f.pin, TEAMKB_TENANT_ID: 'acme-local' },
+      false,
+      false,
+      0,
+      'qmd 2.9.0',
+      { tenant: null },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(events.find((e) => e.event === 'child')?.env?.TEAMKB_TENANT_ID).toBe('acme-local');
+    expect(result.stdout).toMatch(/local\.json still records tenant "recorded"/);
+    expect(readFileSync(join(f.base, 'local.json'), 'utf8')).toBe('{ "tenantId": "recorded" }\n');
+  });
+
+  it('refuses an unusable local.json even when TEAMKB_TENANT_ID is set', async () => {
+    const f = fixture();
+    writeFileSync(join(f.base, 'local.json'), 'not json{');
+    const { result, events } = await run(
+      f,
+      { source: 'env', executable: f.pin, prefix: [] },
+      { TEAMKB_QMD_BIN: f.pin, TEAMKB_TENANT_ID: 'acme-local' },
+      false,
+      false,
+      0,
+      'qmd 2.9.0',
+      { tenant: null },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr + result.stdout).toMatch(/local\.json is not valid JSON/);
+    expect(events.filter((e) => e.event === 'child')).toEqual([]);
+    expect(readFileSync(join(f.base, 'local.json'), 'utf8')).toBe('not json{');
   });
 
   it('retains an existing brain before provisioning through the real cleanup helper', async () => {

@@ -31,7 +31,7 @@ import { homedir } from 'node:os';
 import { join, resolve, relative, dirname, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readFileSync, statSync, readdirSync, mkdirSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, readdirSync, mkdirSync, copyFileSync, renameSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -249,15 +249,22 @@ async function fullCompile(folder, args) {
   // batch receipt) to the brain's spool dir, then govern via the bundled MCP server.
   const brainSpool = join(args.base, 'spool');
   mkdirSync(brainSpool, { recursive: true });
+  // Keep the compiler's publication order: every manifest first, then each body,
+  // and each file appears whole (temp copy + rename), so a govern pass running
+  // at the same time never reads a body without its manifest or a half-copied file.
+  const publish = (f) => {
+    const temporary = join(brainSpool, `.${f}.${process.pid}.tmp`);
+    copyFileSync(join(wsSpool, f), temporary);
+    renameSync(temporary, join(brainSpool, f));
+  };
   let moved = 0;
   if (existsSync(wsSpool)) {
-    for (const f of readdirSync(wsSpool)) {
-      if (!f.startsWith('spool-')) continue;
+    const names = readdirSync(wsSpool).filter((f) => f.startsWith('spool-')).sort();
+    for (const f of names) if (f.endsWith('.jsonl.manifest.json')) publish(f);
+    for (const f of names) {
       if (f.endsWith('.jsonl')) {
-        copyFileSync(join(wsSpool, f), join(brainSpool, f));
+        publish(f);
         moved++;
-      } else if (f.endsWith('.jsonl.manifest.json')) {
-        copyFileSync(join(wsSpool, f), join(brainSpool, f));
       }
     }
   }
@@ -337,7 +344,7 @@ async function main() {
   // --tenant, then TEAMKB_TENANT_ID (the runtime's own precedence), then the
   // tenant this brain already records, then "local".
   try {
-    ({ tenant: args.tenant, source: args.tenantSource } = resolveInstallerTenant(args));
+    ({ tenant: args.tenant, source: args.tenantSource, recorded: args.recordedTenant } = resolveInstallerTenant(args));
   } catch (e) {
     die(e instanceof Error ? e.message : String(e));
   }
@@ -387,8 +394,16 @@ async function main() {
 
   // Record the tenant beside the brain, after the build (so --clean cannot drop it):
   // hosts that pass the plugin no environment read it from there.
-  const recorded = recordLocalTenant(args);
-  if (recorded === 'written') {
+  // A tenant taken from TEAMKB_TENANT_ID never replaces a different recorded
+  // tenant: a variable left in the shell must not change, durably, which tenant
+  // hosts without that variable open. --tenant is the explicit way to change it.
+  const keepRecord = args.tenantSource === 'env' && args.recordedTenant !== undefined &&
+    args.recordedTenant !== args.tenant;
+  const recorded = keepRecord ? 'kept' : recordLocalTenant(args);
+  if (recorded === 'kept') {
+    log(C.yellow(`  local.json still records tenant "${args.recordedTenant}"; this build used "${args.tenant}" from TEAMKB_TENANT_ID.`));
+    log(C.yellow(`  Hosts that pass no environment open "${args.recordedTenant}". To change the record, run init with --tenant ${args.tenant}.`));
+  } else if (recorded === 'written') {
     log(C.dim(`  tenant "${args.tenant}" recorded in ${join(args.base, 'local.json')}`));
   } else if (recorded === 'not-recordable') {
     log(C.yellow('  this tenant name cannot be recorded in local.json (it contains a path separator);'));

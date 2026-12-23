@@ -64,6 +64,7 @@ describe('installer tenant choice honours TEAMKB_TENANT_ID like the runtime', ()
     expect(resolveInstallerTenant({ base: brain() }, { TEAMKB_TENANT_ID: ' acme-local ' })).toEqual({
       tenant: 'acme-local',
       source: 'env',
+      recorded: undefined,
     });
   });
 
@@ -72,6 +73,7 @@ describe('installer tenant choice honours TEAMKB_TENANT_ID like the runtime', ()
     expect(resolveInstallerTenant({ base }, { TEAMKB_TENANT_ID: 'acme' })).toEqual({
       tenant: 'acme',
       source: 'env',
+      recorded: 'recorded',
     });
     expect(resolveLocalTenant('acme', base)).toEqual({ tenantId: 'acme', source: 'env' });
   });
@@ -82,10 +84,20 @@ describe('installer tenant choice honours TEAMKB_TENANT_ID like the runtime', ()
     ).toEqual({ tenant: 'flagged', source: 'flag' });
   });
 
-  it('does not read a broken local.json when the variable is set (runtime parity)', () => {
-    const base = brain('{ "tenant_id": "x" }');
-    expect(resolveInstallerTenant({ base }, { TEAMKB_TENANT_ID: 'acme' }).tenant).toBe('acme');
-    expect(resolveLocalTenant('acme', base).tenantId).toBe('acme');
+  // The runtime skips local.json when the variable is set, but init goes on to
+  // write it, so it must refuse an unusable file rather than overwrite it.
+  it.each([['not json{'], ['{ "tenant_id": "x" }'], ['{ "tenantId": "a/b" }']])(
+    'still refuses an unusable local.json (%s) when the variable is set',
+    (text) => {
+      const base = brain(text);
+      expect(() => resolveInstallerTenant({ base }, { TEAMKB_TENANT_ID: 'acme' })).toThrow(/local\.json/);
+      expect(readFileSync(join(base, 'local.json'), 'utf8')).toBe(text);
+    },
+  );
+
+  it('reports the recorded tenant alongside the variable so init can keep it', () => {
+    const base = brain('{ "tenantId": "recorded" }');
+    expect(resolveInstallerTenant({ base }, { TEAMKB_TENANT_ID: 'acme' }).recorded).toBe('recorded');
   });
 
   it.each(['', '   ', '${TEAMKB_TENANT_ID}'])('treats %j as unset, like the runtime', (value) => {

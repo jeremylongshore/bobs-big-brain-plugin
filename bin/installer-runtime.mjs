@@ -69,7 +69,7 @@ function isConfiguredValue(value) {
  * builds the same tenant a runtime started with that variable opens.
  * @param {{base: string, tenant?: string}} args
  * @param {NodeJS.ProcessEnv} [env]
- * @returns {{tenant: string, source: 'flag' | 'env' | 'local.json' | 'default'}}
+ * @returns {{tenant: string, source: 'flag' | 'env' | 'local.json' | 'default', recorded?: string}}
  */
 export function resolveInstallerTenant(args, env = process.env) {
   if (args.tenant !== undefined) {
@@ -79,9 +79,13 @@ export function resolveInstallerTenant(args, env = process.env) {
     if (tenant === '') throw new Error('--tenant needs a value.');
     return { tenant, source: 'flag' };
   }
-  // As in the runtime, a configured variable wins without reading local.json.
+  // As in the runtime, a configured variable wins. Unlike the runtime, the
+  // installer still validates an existing local.json (an unusable file refuses,
+  // as the README promises) and reports what it records, so init can avoid
+  // durably replacing a different recorded tenant on the strength of a variable.
   if (isConfiguredValue(env.TEAMKB_TENANT_ID)) {
-    return { tenant: env.TEAMKB_TENANT_ID.trim(), source: 'env' };
+    const recorded = readLocalTenantFile(args.base);
+    return { tenant: env.TEAMKB_TENANT_ID.trim(), source: 'env', recorded };
   }
   const recorded = readLocalTenantFile(args.base);
   if (recorded !== undefined) return { tenant: recorded, source: 'local.json' };

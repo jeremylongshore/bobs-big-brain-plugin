@@ -41,9 +41,10 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 - **`init` honours `TEAMKB_TENANT_ID`.** Without `--tenant` it used `local.json` or `local` while the
   runtime lets the variable win, so `TEAMKB_TENANT_ID=acme init` built tenant `local` and the runtime
   then opened an empty `acme`. The order is now `--tenant`, then the variable, then `local.json`, then
-  `local`, matching the runtime below the flag.
+  `local`, matching the runtime below the flag. A tenant from the variable never rewrites a
+  different tenant already in `local.json`, and an unusable `local.json` still makes `init` refuse.
 - Local `brain_search` labels results `local-native-fts`, with a note, when no qmd binary is
-  available; `local-qmd` now means qmd took part. The full-compile pre-flight says file text goes to
+  available; `local-qmd` now means a qmd command was selected (not that it answered). The full-compile pre-flight says file text goes to
   DeepSeek (it said Anthropic while forcing `ICO_PROVIDER=deepseek`). Team `brain_capture` says the
   server's scheduled govern pass handles a proposal, not "an admin governs, or auto-govern once
   enabled".
