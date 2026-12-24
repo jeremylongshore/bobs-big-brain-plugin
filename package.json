@@ -1,6 +1,6 @@
 {
   "name": "governed-second-brain",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Bob’s Big Brain — a Claude Code plugin + installer. ONE plugin, two modes: local (default) turns your files into cited memory with deterministic governance and a tamper-evident audit trail after one-time native dependency provisioning; team proxies to your shared brain.",
   "keywords": [
     "mcp",

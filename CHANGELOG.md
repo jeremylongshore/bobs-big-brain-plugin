@@ -8,6 +8,8 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-23
+
 ### Changed
 
 - **The pre-push check is now [affectest](https://github.com/jeremylongshore/affectest)** (v0.1.2+
@@ -16,6 +18,10 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
   `.gitignore`) run nothing, anything else runs the unit lane, and a pass is recorded against the
   exact tree. `pnpm check:changed` still works and now calls affectest. The profile and hook are
   pinned in `.harness-hash`.
+
+- README: `--yes` is needed in either `init` mode when stdin is not a terminal; the qmd install
+  command (`npm install -g @tobilu/qmd@2.9.0`); a global install instead of the `npx` cache path for
+  the registered MCP server; `govern` works on a local brain, and 1.3.0's npm package lacks it.
 
 ### Fixed
 
@@ -55,12 +61,6 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
   7c796e8.
 - `brain_transition`'s `actor` is described as ignored by current team brains, which record the
   calling token's identity in the receipt (Registrar #517).
-
-### Documentation
-
-- README: `--yes` is needed in either `init` mode when stdin is not a terminal; the qmd install
-  command (`npm install -g @tobilu/qmd@2.9.0`); a global install instead of the `npx` cache path for
-  the registered MCP server; `govern` works on a local brain, and 1.3.0's npm package lacks it.
 
 ## [1.3.0] - 2026-12-18
 
