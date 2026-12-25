@@ -129,7 +129,7 @@ export function formatGovernMessage(s: GovernMessageInput): string {
   if (isIdle(s)) {
     return (
       'No intake refusals, inbox activity or export changes were observed in this pass. ' +
-      'Capture something first with /brain-save (or brain_capture), then run brain_govern again.' +
+      'New captures (/brain-save, brain_capture or the team API) are handled by the next govern pass.' +
       exportSentence(s) +
       indexSentence(s)
     );

@@ -39403,6 +39403,11 @@ var import_node_path13 = require("node:path");
 var import_node_fs10 = require("node:fs");
 var import_node_os2 = require("node:os");
 var import_node_path11 = require("node:path");
+
+// ../bobs-big-brain-registrar/packages/qmd-adapter/dist/qmd-pin.js
+var PINNED_QMD_VERSION = "2.9.0";
+
+// ../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/resolve-binary.js
 var QMD_BIN_ENV = "TEAMKB_QMD_BIN";
 var QMD_NOT_FOUND_EXIT_CODE = 127;
 var QmdBinaryNotFoundError = class extends Error {
@@ -39456,7 +39461,7 @@ function resolveQmdBinary(options = {}) {
   searched.push(bunDefault);
   if (isExecutable(bunDefault))
     return { path: bunDefault, source: "bun-default" };
-  throw new QmdBinaryNotFoundError(`qmd binary not found (searched: ${searched.join(", ")}). The search index cannot be refreshed until it is available. Install it (bun add -g @tobilu/qmd) and either put it on PATH or set ${QMD_BIN_ENV}=/absolute/path/to/qmd in the MCP server environment, then re-run.`, searched);
+  throw new QmdBinaryNotFoundError(`qmd binary not found (searched: ${searched.join(", ")}). The search index cannot be refreshed until it is available. Install it (npm install -g @tobilu/qmd@${PINNED_QMD_VERSION}) and either put it on PATH or set ${QMD_BIN_ENV}=/absolute/path/to/qmd in the MCP server environment, then re-run.`, searched);
 }
 function findOnPath(name, env, isExecutable) {
   for (const dir of (env["PATH"] ?? "").split(import_node_path11.delimiter)) {
@@ -39473,11 +39478,6 @@ function findOnPath(name, env, isExecutable) {
 var import_node_crypto13 = require("node:crypto");
 var import_node_fs11 = require("node:fs");
 var import_node_path12 = require("node:path");
-
-// ../bobs-big-brain-registrar/packages/qmd-adapter/dist/qmd-pin.js
-var PINNED_QMD_VERSION = "2.9.0";
-
-// ../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/resolve-command.js
 var QMD_RUNTIME_ENV = "TEAMKB_QMD_RUNTIME";
 var MANIFEST_LIMIT = 8 * 1024 * 1024;
 var SOURCE_LIMIT = 128 * 1024;

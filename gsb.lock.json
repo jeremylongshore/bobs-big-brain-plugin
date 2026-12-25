@@ -21,13 +21,13 @@
     "govern": {
       "name": "bobs-big-brain-registrar",
       "version": "0.8.0",
-      "commit": "c1313c76db4731e36976633e7fc234be494919a5",
+      "commit": "4be009a894cf940fde9b4e84c4e3d058409eba89",
       "registry": "bundled",
       "role": "INTKB \u2014 deterministic dedupe -> policy -> promote + the SHA-256 hash-chained audit + external anchor; dense retrieval default-on (#328/#334). Public monorepo; compiled into plugin-runtime/governed-brain.cjs, never published to a registry.",
-      "bundleSha256": "001fdc228b0e23fcf12363eb05b9a507c1d9b3eba9922cf2b71ba4a8a15da30c",
-      "qmdCommandHelperSha256": "5b730b510dd2e5f00b88008bf5edc476486f388f95c2816961db097639dd6473",
-      "localReviewHelperSha256": "07632c9dbfe6a88a6ddf0a4209fcd0302b71e1bf6d1a0976458919557baa28a7",
-      "localRecoveryHelperSha256": "5cda77cd291cbd310478c2f9f44d67d47394c00f5df1c8e73bf662bcb7d8d20a"
+      "bundleSha256": "83885b2000caf17a2ec7e60303f587b9d9a5dcf821c77db07b90927de79a6b1c",
+      "qmdCommandHelperSha256": "8df91c3e647aac4fb446bcc22f4ad083de4afe4d82a4fb09f1c912836e0551e0",
+      "localReviewHelperSha256": "cb6f79acddbff532b19805a5557459c54342f550db200fd4c082c2a24b1afff5",
+      "localRecoveryHelperSha256": "699bdef69e101fd34100e8323617a3989a72c8588221777bc269cae5a399a2d7"
     },
     "retrieve": {
       "name": "qmd",

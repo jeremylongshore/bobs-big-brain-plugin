@@ -492,6 +492,9 @@ It also works on a local brain (point `TEAMKB_BASE_PATH` at it). From npm, the f
 `plugin-runtime/bootstrap.cjs` inside the installed package (for example under
 `$(npm root -g)/governed-second-brain` after a global install); releases up to 1.3.0 omitted
 `plugin-runtime/govern.cjs` from the npm package, so on those use a git checkout at the release tag.
+`TEAMKB_TENANT_ID` is required even when `local.json` records a tenant: a scheduled pass states which
+brain it means. If the host has no qmd, the JSON says the index was not refreshed; on a team server
+that is expected, because the team API refreshes its own index.
 Schedule it with cron or a systemd timer. Its promotions become searchable at the team API's next
 stale-index check (`TEAMKB_INDEX_REFRESH_INTERVAL_SECONDS`; the registrar's container image and
 bare-Linux unit set 60 seconds).
