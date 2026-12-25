@@ -26968,6 +26968,15 @@ var init_config = __esm({
   }
 });
 
+// ../bobs-big-brain-registrar/packages/qmd-adapter/dist/qmd-pin.js
+var PINNED_QMD_VERSION;
+var init_qmd_pin = __esm({
+  "../bobs-big-brain-registrar/packages/qmd-adapter/dist/qmd-pin.js"() {
+    "use strict";
+    PINNED_QMD_VERSION = "2.9.0";
+  }
+});
+
 // ../bobs-big-brain-registrar/packages/qmd-adapter/dist/executor/resolve-binary.js
 function defaultIsExecutable(p) {
   try {
@@ -27012,7 +27021,7 @@ function resolveQmdBinary(options = {}) {
   searched.push(bunDefault);
   if (isExecutable(bunDefault))
     return { path: bunDefault, source: "bun-default" };
-  throw new QmdBinaryNotFoundError(`qmd binary not found (searched: ${searched.join(", ")}). The search index cannot be refreshed until it is available. Install it (bun add -g @tobilu/qmd) and either put it on PATH or set ${QMD_BIN_ENV}=/absolute/path/to/qmd in the MCP server environment, then re-run.`, searched);
+  throw new QmdBinaryNotFoundError(`qmd binary not found (searched: ${searched.join(", ")}). The search index cannot be refreshed until it is available. Install it (npm install -g @tobilu/qmd@${PINNED_QMD_VERSION}) and either put it on PATH or set ${QMD_BIN_ENV}=/absolute/path/to/qmd in the MCP server environment, then re-run.`, searched);
 }
 function findOnPath(name, env, isExecutable) {
   for (const dir of (env["PATH"] ?? "").split(import_node_path11.delimiter)) {
@@ -27031,6 +27040,7 @@ var init_resolve_binary = __esm({
     import_node_fs11 = require("node:fs");
     import_node_os3 = require("node:os");
     import_node_path11 = require("node:path");
+    init_qmd_pin();
     QMD_BIN_ENV = "TEAMKB_QMD_BIN";
     QMD_NOT_FOUND_EXIT_CODE = 127;
     QmdBinaryNotFoundError = class extends Error {
@@ -27041,15 +27051,6 @@ var init_resolve_binary = __esm({
         this.name = "QmdBinaryNotFoundError";
       }
     };
-  }
-});
-
-// ../bobs-big-brain-registrar/packages/qmd-adapter/dist/qmd-pin.js
-var PINNED_QMD_VERSION;
-var init_qmd_pin = __esm({
-  "../bobs-big-brain-registrar/packages/qmd-adapter/dist/qmd-pin.js"() {
-    "use strict";
-    PINNED_QMD_VERSION = "2.9.0";
   }
 });
 

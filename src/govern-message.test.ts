@@ -24,6 +24,9 @@ describe('formatGovernMessage', () => {
     expect(msg).toMatch(/observed in this pass/i);
     expect(msg).not.toMatch(/empty|not a failure/i);
     expect(msg).toMatch(/brain_capture|\/brain-save/);
+    // The same text is printed by a server's scheduled `govern`, where nobody can act on it.
+    expect(msg).toMatch(/next govern pass/);
+    expect(msg).not.toMatch(/run brain_govern again/);
     expect(msg).not.toMatch(/^Governed 0 inbox/);
   });
 
