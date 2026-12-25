@@ -65504,6 +65504,7 @@ async function runGovernLocked(config2) {
       promoted: curation.promoted,
       rejected: curation.rejected,
       flagged: curation.flagged,
+      flaggedEarlier: curation.flaggedEarlier,
       duplicates: curation.duplicates,
       quarantined: curation.quarantined,
       skipped: curation.skipped,
@@ -65537,6 +65538,7 @@ function sweepInbox(config2, deps) {
     promoted: 0,
     rejected: 0,
     flagged: 0,
+    flaggedEarlier: 0,
     duplicates: 0,
     quarantined: 0,
     skipped: 0,
@@ -65545,6 +65547,7 @@ function sweepInbox(config2, deps) {
     holdsExpired
   };
   if (inbox.length === 0) return res;
+  const flaggedBefore = flaggedInLastSweep(auditRepo, config2.tenantId);
   let originSecret;
   try {
     originSecret = loadOrCreateOriginSecret(config2.basePath);
@@ -65593,6 +65596,7 @@ function sweepInbox(config2, deps) {
           break;
         case "flagged":
           res.flagged++;
+          if (flaggedBefore.has(candidate.id)) res.flaggedEarlier++;
           if (result.hold?.status === "cap_reached") res.holdCapBlocked++;
           outcomes.push({ candidateId: candidate.id, outcome: "flagged" });
           break;
@@ -65658,6 +65662,16 @@ function sweepInbox(config2, deps) {
     }).immediate();
   }
   return res;
+}
+function flaggedInLastSweep(auditRepo, tenantId2) {
+  const last = auditRepo.findByMemoryAndTenant(SWEEP_RECEIPT_MEMORY_ID, tenantId2).at(-1);
+  const outcomes = last?.details["outcomes"];
+  if (!Array.isArray(outcomes)) return /* @__PURE__ */ new Set();
+  return new Set(
+    outcomes.flatMap(
+      (o) => o?.outcome === "flagged" && typeof o.candidateId === "string" ? [o.candidateId] : []
+    )
+  );
 }
 function isMemberAuthored(candidate) {
   return candidate.metadata?.proposedByRole === "member";
@@ -65737,6 +65751,10 @@ function indexSentence(s) {
   if (s.indexUpdated) return "";
   return s.indexError !== void 0 && s.indexError !== "" ? ` Search index NOT refreshed: ${s.indexError}` : " Search index not refreshed \u2014 install qmd 2.x (on PATH, ~/.bun/bin, or TEAMKB_QMD_BIN) and re-run brain_govern to make new memories searchable.";
 }
+function flaggedPart(s) {
+  const earlier = s.flaggedEarlier ?? 0;
+  return earlier > 0 ? `${s.flagged} flagged (${s.flagged - earlier} new, ${earlier} still waiting for review)` : `${s.flagged} flagged`;
+}
 function formatGovernMessage(s) {
   if (isIdle(s)) {
     return "No intake refusals, inbox activity or export changes were observed in this pass. New captures (/brain-save, brain_capture or the team API) are handled by the next govern pass." + exportSentence(s) + indexSentence(s);
@@ -65746,7 +65764,7 @@ function formatGovernMessage(s) {
     `${s.quarantined} quarantined`,
     `${s.rejected} rejected`,
     `${s.duplicates} duplicate`,
-    `${s.flagged} flagged`
+    flaggedPart(s)
   ];
   if (s.skipped > 0) parts.push(`${s.skipped} skipped`);
   if ((s.held ?? 0) > 0) parts.push(`${s.held} held`);

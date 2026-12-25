@@ -8,6 +8,13 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ## [Unreleased]
 
+### Added
+
+- `govern` reports `flaggedEarlier`: how many flagged candidates the previous sweep had already
+  flagged. They stay in the inbox until someone reviews them, so the same items used to look like
+  new findings every night. The message now reads "5 flagged (1 new, 4 still waiting for review)". The bundle is
+  rebuilt from registrar `4bef073`.
+
 ### Changed
 
 - Messages read correctly on a server as well as in an agent session. An idle `govern` pass says new
