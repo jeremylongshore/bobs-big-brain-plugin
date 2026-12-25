@@ -390,6 +390,7 @@ test('mixed sweep preserves review flags, human holds, member quarantine and oth
     assert.equal(result.processed, 4);
     assert.equal(result.rejected, 1);
     assert.equal(result.flagged, 1);
+    assert.equal(result.flaggedEarlier, 0);
     assert.equal(result.held, 1);
     assert.equal(result.quarantined, 1);
     for (const [candidate, status] of [
@@ -413,7 +414,13 @@ test('mixed sweep preserves review flags, human holds, member quarantine and oth
     const second = await runGovern(f.config);
     assert.equal(second.processed, 1);
     assert.equal(second.flagged, 1);
+    assert.equal(second.flaggedEarlier, 1);
     assert.deepEqual(f.audit.findAllChronological(), before);
+    // A new flagged item is told apart from the one still waiting for review.
+    f.insert('Prefer constructor arguments over globals for shared services everywhere.');
+    const third = await runGovern(f.config);
+    assert.equal(third.flagged, 2);
+    assert.equal(third.flaggedEarlier, 1);
   } finally {
     f.close();
   }

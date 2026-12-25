@@ -70,6 +70,11 @@ export interface GovernSummary {
   promoted: number;
   rejected: number;
   flagged: number;
+  /**
+   * The part of `flagged` that the previous sweep receipt had already flagged:
+   * review backlog, not a result of this run. `flagged - flaggedEarlier` is new.
+   */
+  flaggedEarlier: number;
   duplicates: number;
   /** Member-authored candidates held back from auto-promotion for admin review. */
   quarantined: number;
@@ -216,6 +221,7 @@ async function runGovernLocked(config: BrainConfig): Promise<GovernSummary> {
       promoted: curation.promoted,
       rejected: curation.rejected,
       flagged: curation.flagged,
+      flaggedEarlier: curation.flaggedEarlier,
       duplicates: curation.duplicates,
       quarantined: curation.quarantined,
       skipped: curation.skipped,
@@ -244,6 +250,7 @@ interface SweepResult {
   promoted: number;
   rejected: number;
   flagged: number;
+  flaggedEarlier: number;
   duplicates: number;
   quarantined: number;
   skipped: number;
@@ -319,6 +326,7 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
     promoted: 0,
     rejected: 0,
     flagged: 0,
+    flaggedEarlier: 0,
     duplicates: 0,
     quarantined: 0,
     skipped: 0,
@@ -327,6 +335,7 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
     holdsExpired,
   };
   if (inbox.length === 0) return res;
+  const flaggedBefore = flaggedInLastSweep(auditRepo, config.tenantId);
 
   // H1 write-time provenance: verify origin-claiming candidates with the SAME
   // per-installation secret brain_capture mints with (~/.teamkb/origin-secret;
@@ -401,6 +410,7 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
         case 'flagged':
           // LEFT in the inbox for human review (row + content survive).
           res.flagged++;
+          if (flaggedBefore.has(candidate.id)) res.flaggedEarlier++;
           if (result.hold?.status === 'cap_reached') res.holdCapBlocked++;
           outcomes.push({ candidateId: candidate.id, outcome: 'flagged' });
           break;
@@ -488,6 +498,24 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
   }
 
   return res;
+}
+
+/**
+ * Ids the tenant's latest sweep receipt left flagged. A flagged candidate stays in
+ * the inbox and is re-evaluated every pass, so without this the same few items read
+ * as new findings each night. A sweep in which nothing left the inbox writes no
+ * receipt, so an item first flagged there still counts as new until the next receipt.
+ */
+function flaggedInLastSweep(auditRepo: AuditRepository, tenantId: string): Set<string> {
+  // Oldest first, so the last row is the latest sweep.
+  const last = auditRepo.findByMemoryAndTenant(SWEEP_RECEIPT_MEMORY_ID, tenantId).at(-1);
+  const outcomes = last?.details['outcomes'];
+  if (!Array.isArray(outcomes)) return new Set();
+  return new Set(
+    (outcomes as Array<Partial<SweepOutcome> | null>).flatMap((o) =>
+      o?.outcome === 'flagged' && typeof o.candidateId === 'string' ? [o.candidateId] : [],
+    ),
+  );
 }
 
 /**

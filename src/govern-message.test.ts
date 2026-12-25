@@ -183,6 +183,14 @@ describe('formatGovernMessage — human-escalation holds (K6)', () => {
     expect(msg).toMatch(/neither promoted nor dropped/);
   });
 
+  it('separates newly flagged candidates from ones still waiting for review', () => {
+    const base = { ...zeros, processed: 21, promoted: 16, flagged: 5 };
+    expect(formatGovernMessage({ ...base, flaggedEarlier: 4 })).toContain(
+      '5 flagged (1 new, 4 still waiting for review)',
+    );
+    expect(formatGovernMessage({ ...base, flaggedEarlier: 0 })).toMatch(/5 flagged\./);
+  });
+
   it('reports a full hold queue and expired holds', () => {
     const msg = formatGovernMessage({
       ...zeros,

@@ -18,6 +18,8 @@ export interface GovernMessageInput {
   promoted: number;
   rejected: number;
   flagged: number;
+  /** The part of `flagged` already flagged by the previous sweep receipt. */
+  flaggedEarlier?: number;
   duplicates: number;
   quarantined: number;
   skipped: number;
@@ -125,6 +127,14 @@ function indexSentence(s: GovernMessageInput): string {
     : ' Search index not refreshed — install qmd 2.x (on PATH, ~/.bun/bin, or TEAMKB_QMD_BIN) and re-run brain_govern to make new memories searchable.';
 }
 
+/** Flagged items stay in the inbox until reviewed; say how many are only still waiting. */
+function flaggedPart(s: GovernMessageInput): string {
+  const earlier = s.flaggedEarlier ?? 0;
+  return earlier > 0
+    ? `${s.flagged} flagged (${s.flagged - earlier} new, ${earlier} still waiting for review)`
+    : `${s.flagged} flagged`;
+}
+
 export function formatGovernMessage(s: GovernMessageInput): string {
   if (isIdle(s)) {
     return (
@@ -140,7 +150,7 @@ export function formatGovernMessage(s: GovernMessageInput): string {
     `${s.quarantined} quarantined`,
     `${s.rejected} rejected`,
     `${s.duplicates} duplicate`,
-    `${s.flagged} flagged`,
+    flaggedPart(s),
   ];
   if (s.skipped > 0) parts.push(`${s.skipped} skipped`);
   if ((s.held ?? 0) > 0) parts.push(`${s.held} held`);
