@@ -183,6 +183,16 @@ describe('formatGovernMessage — human-escalation holds (K6)', () => {
     expect(msg).toMatch(/neither promoted nor dropped/);
   });
 
+  it('names the rules that rejected or flagged candidates', () => {
+    const msg = formatGovernMessage({
+      ...zeros,
+      processed: 1,
+      rejected: 1,
+      decisions: [{ candidateId: 'a', outcome: 'rejected', rules: ['secret_detection'] }],
+    });
+    expect(msg).toContain('0 flagged. Rejected by secret_detection (1).');
+  });
+
   it('separates newly flagged candidates from ones still waiting for review', () => {
     const base = { ...zeros, processed: 21, promoted: 16, flagged: 5 };
     expect(formatGovernMessage({ ...base, flaggedEarlier: 4 })).toContain(

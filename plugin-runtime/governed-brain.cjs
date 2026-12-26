@@ -65378,6 +65378,46 @@ var init_anchor = __esm({
   }
 });
 
+// src/review-backlog.ts
+function decidingRules(outcome, evidence) {
+  if (evidence === void 0) return [];
+  const ids = outcome === "rejected" && evidence.rejectedBy !== void 0 ? [evidence.rejectedBy] : evidence.flaggedBy ?? [];
+  const names = ids.map((id2) => evidence.evaluations.find((e) => e.ruleId === id2)?.ruleType ?? id2);
+  return [...new Set(names)];
+}
+function ruleSentence(decisions) {
+  const part = (outcome, label) => {
+    const counts = /* @__PURE__ */ new Map();
+    for (const d of decisions ?? []) {
+      if (d.outcome !== outcome) continue;
+      for (const rule of d.rules) counts.set(rule, (counts.get(rule) ?? 0) + 1);
+    }
+    if (counts.size === 0) return "";
+    const list = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return ` ${label} by ${list.map(([rule, n]) => `${rule} (${n})`).join(", ")}.`;
+  };
+  return part("rejected", "Rejected") + part("flagged", "Flagged");
+}
+function summarizeBacklog(inbox, quarantined, now) {
+  let oldest;
+  for (const { capturedAt } of [...inbox, ...quarantined]) {
+    if (oldest === void 0 || Date.parse(capturedAt) < Date.parse(oldest)) oldest = capturedAt;
+  }
+  return {
+    inbox: inbox.length,
+    quarantined: quarantined.length,
+    ...oldest !== void 0 ? {
+      oldestCapturedAt: oldest,
+      oldestDays: Math.max(0, Math.floor((now.getTime() - Date.parse(oldest)) / 864e5))
+    } : {}
+  };
+}
+var init_review_backlog = __esm({
+  "src/review-backlog.ts"() {
+    "use strict";
+  }
+});
+
 // src/write-lock.ts
 function tryFlockExclusive(fd) {
   return new Promise((resolve4) => {
@@ -65505,6 +65545,7 @@ async function runGovernLocked(config2) {
       rejected: curation.rejected,
       flagged: curation.flagged,
       flaggedEarlier: curation.flaggedEarlier,
+      decisions: curation.decisions,
       duplicates: curation.duplicates,
       quarantined: curation.quarantined,
       skipped: curation.skipped,
@@ -65539,6 +65580,7 @@ function sweepInbox(config2, deps) {
     rejected: 0,
     flagged: 0,
     flaggedEarlier: 0,
+    decisions: [],
     duplicates: 0,
     quarantined: 0,
     skipped: 0,
@@ -65599,6 +65641,11 @@ function sweepInbox(config2, deps) {
           if (flaggedBefore.has(candidate.id)) res.flaggedEarlier++;
           if (result.hold?.status === "cap_reached") res.holdCapBlocked++;
           outcomes.push({ candidateId: candidate.id, outcome: "flagged" });
+          res.decisions.push({
+            candidateId: candidate.id,
+            outcome: "flagged",
+            rules: decidingRules("flagged", result.pipelineResult)
+          });
           break;
         case "rejected":
           pendingRejections.push({
@@ -65607,6 +65654,11 @@ function sweepInbox(config2, deps) {
           });
           res.rejected++;
           outcomes.push({ candidateId: candidate.id, outcome: "rejected" });
+          res.decisions.push({
+            candidateId: candidate.id,
+            outcome: "rejected",
+            rules: decidingRules("rejected", result.pipelineResult)
+          });
           break;
       }
     } catch (e) {
@@ -65691,6 +65743,7 @@ var init_govern = __esm({
     init_derived_state();
     init_seed_policy();
     init_anchor();
+    init_review_backlog();
     init_write_lock();
     SWEEP_RECEIPT_MEMORY_ID = "00000000-0000-4000-8000-000000000b10";
   }
@@ -65768,11 +65821,12 @@ function formatGovernMessage(s) {
   ];
   if (s.skipped > 0) parts.push(`${s.skipped} skipped`);
   if ((s.held ?? 0) > 0) parts.push(`${s.held} held`);
-  return `Governed ${s.processed} inbox candidate(s) (${s.ingested} newly ingested): ${parts.join(", ")}.` + intakeSentence(s) + holdSentence(s) + exportSentence(s) + indexSentence(s);
+  return `Governed ${s.processed} inbox candidate(s) (${s.ingested} newly ingested): ${parts.join(", ")}.` + ruleSentence(s.decisions) + intakeSentence(s) + holdSentence(s) + exportSentence(s) + indexSentence(s);
 }
 var init_govern_message = __esm({
   "src/govern-message.ts"() {
     "use strict";
+    init_review_backlog();
   }
 });
 
@@ -65839,6 +65893,18 @@ function honestCleanMessage(totalEvents, forkCount, exceptionCount, anchorCount)
   }
   return `Audit chain verified over ${totalEvents} event(s): ${parts.join(", ")}, consistent with ${anchorCount} external anchor(s).`;
 }
+function readReviewBacklog(db) {
+  try {
+    const candidates = new CandidateRepository(db);
+    return summarizeBacklog(
+      candidates.findByStatus("inbox", config.tenantId),
+      candidates.findByStatus("quarantined", config.tenantId),
+      /* @__PURE__ */ new Date()
+    );
+  } catch {
+    return null;
+  }
+}
 async function startLocalServer() {
   const transport = new StdioServerTransport();
   const shutdown = async (sig) => {
@@ -65877,6 +65943,7 @@ var init_local_server = __esm({
     init_anchor();
     init_write_lock();
     init_subjects();
+    init_review_backlog();
     VERSION2 = "1.3.1";
     config = resolveConfig();
     CATEGORIES2 = [
@@ -65968,7 +66035,7 @@ var init_local_server = __esm({
     );
     server2.tool(
       "brain_status",
-      "Report the health and local storage routing of your governed brain \u2014 counts by lifecycle/category plus tenant and qmd paths. Read-only.",
+      "Report the health and local storage routing of your governed brain \u2014 counts by lifecycle/category, captures waiting for review (with the age of the oldest), plus tenant and qmd paths. Read-only.",
       async () => {
         let db;
         try {
@@ -65989,7 +66056,8 @@ var init_local_server = __esm({
             ...localConfigReceipt(),
             total: repo.count(),
             byLifecycle: repo.countByLifecycle(),
-            byCategory: repo.countByCategory()
+            byCategory: repo.countByCategory(),
+            reviewBacklog: readReviewBacklog(db)
           });
         } finally {
           db.close();

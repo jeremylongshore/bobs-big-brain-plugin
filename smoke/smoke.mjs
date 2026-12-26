@@ -99,6 +99,10 @@ try {
   const st = parse(await client.callTool({ name: 'brain_status', arguments: {} }));
   ok(st.total >= 1, `brain_status total=${st.total}`);
   ok(st.mode === 'local', 'brain_status reports local mode');
+  ok(
+    st.reviewBacklog?.inbox === 0 && st.reviewBacklog?.quarantined === 0,
+    'brain_status reports an empty review backlog',
+  );
   ok(st.tenantId === 'local', 'brain_status reports the bound tenant');
   ok(st.basePath === BASE, 'brain_status reports the configured brain root');
   ok(

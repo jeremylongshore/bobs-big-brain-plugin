@@ -49,7 +49,7 @@ Local lexical retrieval runs on your machine. Optional full compilation sends fi
 | Tool | Kind | What it does |
 |---|---|---|
 | `brain_search` | read | Cited search over your governed memory (`qmd://` source citations), in-process — native FTS5 + qmd lexical fusion, plus configured local dense candidates when the separate embedder/index is available; freshness/category ranking |
-| `brain_status` | read | Counts by lifecycle state + category |
+| `brain_status` | read | Counts by lifecycle state + category, plus captures waiting for review and the age of the oldest |
 | `brain_audit_verify` | read | Verify the audit trail — the SHA-256 hash chain **and** the external anchor log; reports detected chain/anchor breaks within the disclosed local trust boundary |
 | `brain_capture` | write | Capture a fact as a governance **proposal** (to the local spool) |
 | `brain_govern` | write | Drain the spool → dedupe → policy → **promote**, with a hash-chained audit receipt — daemon-free |

@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { join } from 'node:path';
 import {
   createDatabase,
+  CandidateRepository,
   MemoryRepository,
   InvalidSupersessionError,
   AuditRepository,
@@ -47,6 +48,7 @@ import { formatGovernMessage, isIdle } from './govern-message.js';
 import { anchorChainHead, describeWitness, readWitnessPush } from './anchor.js';
 import { acquireWriteLock, WriteLockBusyError } from './write-lock.js';
 import { SUBJECTS_PARAM, validateSubjects } from './subjects.js';
+import { summarizeBacklog, type ReviewBacklog } from './review-backlog.js';
 
 // Keep in lock-step with package.json + .mcp.json (the gybo.4 'one consistent
 // 1.2.0 runtime' cleanup — serverInfo previously lagged at 1.1.0).
@@ -297,9 +299,26 @@ server.tool(
   },
 );
 
+/**
+ * Captures waiting in this tenant's queues. Null means they could not be read:
+ * a damaged queue row must not take the whole status report down, or look empty.
+ */
+function readReviewBacklog(db: ReturnType<typeof createDatabase>): ReviewBacklog | null {
+  try {
+    const candidates = new CandidateRepository(db);
+    return summarizeBacklog(
+      candidates.findByStatus('inbox', config.tenantId),
+      candidates.findByStatus('quarantined', config.tenantId),
+      new Date(),
+    );
+  } catch {
+    return null;
+  }
+}
+
 server.tool(
   'brain_status',
-  'Report the health and local storage routing of your governed brain — counts by lifecycle/category plus tenant and qmd paths. Read-only.',
+  'Report the health and local storage routing of your governed brain — counts by lifecycle/category, captures waiting for review (with the age of the oldest), plus tenant and qmd paths. Read-only.',
   async () => {
     let db;
     try {
@@ -321,6 +340,7 @@ server.tool(
         total: repo.count(),
         byLifecycle: repo.countByLifecycle(),
         byCategory: repo.countByCategory(),
+        reviewBacklog: readReviewBacklog(db),
       });
     } finally {
       db.close();

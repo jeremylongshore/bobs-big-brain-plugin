@@ -391,6 +391,21 @@ test('mixed sweep preserves review flags, human holds, member quarantine and oth
     assert.equal(result.rejected, 1);
     assert.equal(result.flagged, 1);
     assert.equal(result.flaggedEarlier, 0);
+    // The caller learns which rule decided each candidate, without its content.
+    assert.deepEqual(
+      new Map(result.decisions.map((d) => [d.candidateId, d.outcome])),
+      new Map([
+        [rejected.id, 'rejected'],
+        [flagged.id, 'flagged'],
+      ]),
+    );
+    for (const decision of result.decisions) assert.ok(decision.rules.length > 0);
+    const rejection = f.audit.findByMemory(rejected.id)[0];
+    const fired = rejection.details.evaluations.find((e) => e.outcome === 'fail');
+    assert.deepEqual(result.decisions.find((d) => d.outcome === 'rejected').rules, [
+      fired.ruleType,
+    ]);
+    assert.ok(!JSON.stringify(result.decisions).includes(rejected.content));
     assert.equal(result.held, 1);
     assert.equal(result.quarantined, 1);
     for (const [candidate, status] of [
