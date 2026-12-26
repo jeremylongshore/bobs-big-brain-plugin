@@ -8,6 +8,8 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
 ### Added
 
 - `govern` names the rules behind each rejection and flag. The result lists every rejected or flagged

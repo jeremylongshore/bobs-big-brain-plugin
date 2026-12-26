@@ -52,7 +52,7 @@ import { summarizeBacklog, type ReviewBacklog } from './review-backlog.js';
 
 // Keep in lock-step with package.json + .mcp.json (the gybo.4 'one consistent
 // 1.2.0 runtime' cleanup — serverInfo previously lagged at 1.1.0).
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 const config = resolveConfig();
 
 const CATEGORIES = [
