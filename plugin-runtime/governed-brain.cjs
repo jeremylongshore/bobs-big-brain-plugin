@@ -43604,7 +43604,7 @@ var init_remote_server = __esm({
     init_stdio2();
     import_zod3 = __toESM(require_zod(), 1);
     init_subjects();
-    VERSION = "1.3.1";
+    VERSION = "1.4.0";
     API_URL = process.env["TEAMKB_API_URL"];
     API_TOKEN = process.env["TEAMKB_API_TOKEN"];
     CONFIGURED_TENANT = process.env["TEAMKB_TENANT_ID"]?.trim() || void 0;
@@ -65944,7 +65944,7 @@ var init_local_server = __esm({
     init_write_lock();
     init_subjects();
     init_review_backlog();
-    VERSION2 = "1.3.1";
+    VERSION2 = "1.4.0";
     config = resolveConfig();
     CATEGORIES2 = [
       "decision",
