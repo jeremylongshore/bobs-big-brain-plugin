@@ -32,6 +32,7 @@ import type { ExportSummary } from './derived-state.js';
 export type { ExportSummary } from './derived-state.js';
 import { seedDefaultPolicy } from './seed-policy.js';
 import { anchorChainHead } from './anchor.js';
+import { decidingRules, type RuleDecision } from './review-backlog.js';
 import { acquireWriteLock } from './write-lock.js';
 
 /**
@@ -75,6 +76,8 @@ export interface GovernSummary {
    * review backlog, not a result of this run. `flagged - flaggedEarlier` is new.
    */
   flaggedEarlier: number;
+  /** Rejected and flagged candidates with the rules that decided them. Never content. */
+  decisions: RuleDecision[];
   duplicates: number;
   /** Member-authored candidates held back from auto-promotion for admin review. */
   quarantined: number;
@@ -222,6 +225,7 @@ async function runGovernLocked(config: BrainConfig): Promise<GovernSummary> {
       rejected: curation.rejected,
       flagged: curation.flagged,
       flaggedEarlier: curation.flaggedEarlier,
+      decisions: curation.decisions,
       duplicates: curation.duplicates,
       quarantined: curation.quarantined,
       skipped: curation.skipped,
@@ -251,6 +255,7 @@ interface SweepResult {
   rejected: number;
   flagged: number;
   flaggedEarlier: number;
+  decisions: RuleDecision[];
   duplicates: number;
   quarantined: number;
   skipped: number;
@@ -327,6 +332,7 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
     rejected: 0,
     flagged: 0,
     flaggedEarlier: 0,
+    decisions: [],
     duplicates: 0,
     quarantined: 0,
     skipped: 0,
@@ -413,6 +419,11 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
           if (flaggedBefore.has(candidate.id)) res.flaggedEarlier++;
           if (result.hold?.status === 'cap_reached') res.holdCapBlocked++;
           outcomes.push({ candidateId: candidate.id, outcome: 'flagged' });
+          res.decisions.push({
+            candidateId: candidate.id,
+            outcome: 'flagged',
+            rules: decidingRules('flagged', result.pipelineResult),
+          });
           break;
         case 'rejected':
           // Keep the candidate/content, but settle its terminal state with receipts.
@@ -424,6 +435,11 @@ function sweepInbox(config: BrainConfig, deps: SweepDeps): SweepResult {
           });
           res.rejected++;
           outcomes.push({ candidateId: candidate.id, outcome: 'rejected' });
+          res.decisions.push({
+            candidateId: candidate.id,
+            outcome: 'rejected',
+            rules: decidingRules('rejected', result.pipelineResult),
+          });
           break;
       }
     } catch (e) {

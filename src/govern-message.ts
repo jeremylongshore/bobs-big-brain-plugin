@@ -6,6 +6,8 @@
  * and unavailable intake must not look like a healthy no-op. Lifecycle changes
  * also produce no inbox activity while moving files in the export tree.
  */
+import { ruleSentence, type RuleDecision } from './review-backlog.js';
+
 export interface GovernMessageInput {
   ingested: number;
   /** Structural view of the canonical summary keeps this formatter CI-safe. */
@@ -20,6 +22,8 @@ export interface GovernMessageInput {
   flagged: number;
   /** The part of `flagged` already flagged by the previous sweep receipt. */
   flaggedEarlier?: number;
+  /** Rejected and flagged candidates with the rules that decided them. */
+  decisions?: RuleDecision[];
   duplicates: number;
   quarantined: number;
   skipped: number;
@@ -156,6 +160,7 @@ export function formatGovernMessage(s: GovernMessageInput): string {
   if ((s.held ?? 0) > 0) parts.push(`${s.held} held`);
   return (
     `Governed ${s.processed} inbox candidate(s) (${s.ingested} newly ingested): ${parts.join(', ')}.` +
+    ruleSentence(s.decisions) +
     intakeSentence(s) +
     holdSentence(s) +
     exportSentence(s) +

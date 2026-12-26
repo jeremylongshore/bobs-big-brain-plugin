@@ -10,6 +10,13 @@ installable Claude Code plugin (a local stdio MCP server); the engines it bundle
 
 ### Added
 
+- `govern` names the rules behind each rejection and flag. The result lists every rejected or flagged
+  candidate id with its rule types (`decisions`), and the message ends with a count per rule, such as
+  "Rejected by secret_detection (1)". The rule's reason text is left out because it can quote the
+  capture; the audit receipt of a rejection still holds it.
+- Local `brain_status` reports `reviewBacklog`: captures waiting in the inbox and in quarantine, and
+  the age of the oldest, so a growing queue is visible. It is `null` when the queues cannot be read.
+  The bundle is rebuilt from registrar `cc4ad18`.
 - `govern` reports `flaggedEarlier`: how many flagged candidates the previous sweep had already
   flagged. They stay in the inbox until someone reviews them, so the same items used to look like
   new findings every night. The message now reads "5 flagged (1 new, 4 still waiting for review)". The bundle is
